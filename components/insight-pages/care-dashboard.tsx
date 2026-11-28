@@ -43,6 +43,7 @@ import {
 import {
   MAINTENANCE_UPDATED_EVENT,
   type CareStatusLevel,
+  type KnifeCareStatus,
 } from '@/lib/maintenance-due'
 import {
   CARE_TRACK_NAMES,
@@ -991,13 +992,13 @@ function CareSessionCard({
 export function CareHistoryChart({
   events,
   knivesById,
-  knifeLevelById,
+  statusById,
   now,
   isLoading,
 }: {
   events: MaintenanceEvent[]
   knivesById: ReadonlyMap<string, Knife>
-  knifeLevelById: ReadonlyMap<string, CareStatusLevel | null>
+  statusById: ReadonlyMap<string, KnifeCareStatus>
   now: Date
   isLoading: boolean
 }) {
@@ -1034,8 +1035,10 @@ export function CareHistoryChart({
   }
   const close = (key?: string) =>
     setActive((current) => (!key || current?.key === key ? null : current))
+  const [laneRef, laneWidth] = useElementWidth<HTMLDivElement>(600)
   const rows = showAll ? timeline.rows : timeline.rows.slice(0, HISTORY_ROWS)
   const hidden = timeline.rows.length - rows.length
+  const caredToday = timeline.rows.filter((row) => row.daysSince === 0).length
   const monthName = (day: string) =>
     new Date(
       Number(day.slice(0, 4)),
@@ -1114,32 +1117,99 @@ export function CareHistoryChart({
         </p>
       ) : (
         <div className="id-care-log" ref={logRef}>
+          <div className="id-care-log-head" aria-hidden="true">
+            <span />
+            <div ref={laneRef}>
+              <span
+                className="id-care-log-today-label"
+                style={{ left: percent(timeline.todayPosition) }}
+              >
+                <i />
+                {caredToday > 0
+                  ? `Today · ${plural(caredToday, 'knife', 'knives')}`
+                  : 'Today'}
+              </span>
+            </div>
+          </div>
           <ol>
             {rows.map((row) => {
               const knife = knivesById.get(row.knifeId)
-              const level = knifeLevelById.get(row.knifeId) ?? null
+              const status = statusById.get(row.knifeId)
+              const level = status?.level ?? null
               const last = formatCareDate(row.lastDay, now)
+              // Same days as Coming up: past or until the most urgent due
+              // date, not the days since the last care.
+              const dueInDays = status?.worst?.dueInDays ?? null
+              const flagged =
+                (level === 'overdue' || level === 'due-soon') &&
+                dueInDays !== null
+              const statusLabel = !flagged
+                ? null
+                : level === 'overdue'
+                  ? `Overdue ${-dueInDays}d`
+                  : dueInDays === 0
+                    ? 'Due today'
+                    : `Due in ${dueInDays}d`
+              const lastSession = row.sessions.at(-1)
+              // The dashed line runs from the knife's last mark to today; its
+              // label shortens, then drops, when the line gets too short.
+              const sinceWidth = lastSession
+                ? (timeline.todayPosition - lastSession.position) * laneWidth
+                : 0
+              const sinceLabel =
+                sinceWidth >= 72
+                  ? plural(row.daysSince, 'day')
+                  : sinceWidth >= 28
+                    ? `${row.daysSince}d`
+                    : null
               return (
                 <li key={row.knifeId}>
                   <Link
                     href={knifeHref(row.knifeId)}
                     className="id-care-log-name"
                   >
-                    <b>{shortKnifeName(knife)}</b>
+                    <span>
+                      <b>{shortKnifeName(knife)}</b>
+                      {statusLabel && (
+                        <em
+                          className={cn(
+                            'id-care-log-status',
+                            careToneTextClass(level),
+                          )}
+                          title={
+                            status?.worst
+                              ? `${CARE_TRACK_NAMES[status.worst.track]} ${statusLabel.toLowerCase()}`
+                              : undefined
+                          }
+                        >
+                          {statusLabel}
+                        </em>
+                      )}
+                    </span>
                     <small>
                       {[knife?.brand, plural(row.sessions.length, 'session')]
                         .filter(Boolean)
                         .join(' · ')}
                     </small>
-                    <span className="sr-only">
-                      , last care {last}
-                      {level === 'overdue' || level === 'due-soon'
-                        ? `, ${COUNT_WORDS[level]}`
-                        : ''}
-                    </span>
+                    <span className="sr-only">, last care {last}</span>
                   </Link>
                   <div className="id-care-log-lane">
                     {grid}
+                    {lastSession && row.daysSince > 0 && (
+                      <span
+                        className="id-care-log-since"
+                        style={{
+                          left: percent(lastSession.position),
+                          width: percent(
+                            timeline.todayPosition - lastSession.position,
+                          ),
+                        }}
+                        title={`Last care ${last}`}
+                        aria-hidden="true"
+                      >
+                        {sinceLabel && <b>{sinceLabel}</b>}
+                      </span>
+                    )}
                     {row.sessions.map((session) => {
                       const key = `${row.knifeId}|${session.day}`
                       const isActive = active?.key === key
@@ -1160,6 +1230,9 @@ export function CareHistoryChart({
                             aria-describedby={isActive ? cardId : undefined}
                             aria-expanded={isActive}
                             data-active={isActive ? '' : undefined}
+                            data-today={
+                              session.day === timeline.today ? '' : undefined
+                            }
                             onMouseEnter={(event) =>
                               open(key, event.currentTarget)
                             }
@@ -1183,16 +1256,6 @@ export function CareHistoryChart({
                       )
                     })}
                   </div>
-                  <span
-                    className="id-care-log-last"
-                    title={`Last care ${last}`}
-                    aria-hidden="true"
-                  >
-                    {(level === 'overdue' || level === 'due-soon') && (
-                      <i className={careToneDotClass(level)} />
-                    )}
-                    {row.daysSince === 0 ? 'today' : `${row.daysSince}d ago`}
-                  </span>
                 </li>
               )
             })}
@@ -1203,17 +1266,23 @@ export function CareHistoryChart({
               {timeline.months.map((month, index) => {
                 const next =
                   timeline.months[index + 1]?.position ?? timeline.todayPosition
+                const center = (month.position + next) / 2
+                // Leave room for the Today label at the end of the axis.
+                if ((timeline.todayPosition - center) * laneWidth < 56)
+                  return null
                 return (
-                  <span
-                    key={month.day}
-                    style={{ left: percent((month.position + next) / 2) }}
-                  >
+                  <span key={month.day} style={{ left: percent(center) }}>
                     {monthName(month.day)}
                   </span>
                 )
               })}
+              <span
+                className="id-care-log-axis-today"
+                style={{ left: percent(timeline.todayPosition) }}
+              >
+                Today
+              </span>
             </div>
-            <span>Last care</span>
           </div>
           <ul className="id-care-keys">
             {kinds.map((kind) => (
@@ -1229,6 +1298,14 @@ export function CareHistoryChart({
             <li>
               <span className="id-care-log-note" aria-hidden="true" />
               Note or angle
+            </li>
+            <li>
+              <span className="id-care-log-key-today" aria-hidden="true" />
+              Logged today
+            </li>
+            <li>
+              <span className="id-care-log-key-since" aria-hidden="true" />
+              Days since last care
             </li>
           </ul>
           {active && activeSession && (

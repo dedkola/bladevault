@@ -655,6 +655,8 @@
   --id-care-service: #8a6fb8;
   --id-care-other: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
   --id-care-note: #c2553b;
+  --id-care-today: #e8590c;
+  --id-care-since: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
   display: grid;
   gap: 20px;
 }
@@ -1197,9 +1199,10 @@ button.id-care-pin {
   color: var(--muted-foreground);
 }
 .id-care-log li,
+.id-care-log-head,
 .id-care-log-axis {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr) 62px;
+  grid-template-columns: 140px minmax(0, 1fr);
   gap: 0 10px;
   align-items: center;
 }
@@ -1220,8 +1223,27 @@ button.id-care-pin {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.id-care-log-name > span:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 5px;
+  min-width: 0;
+}
 .id-care-log-name b {
+  min-width: 0;
   font-weight: 600;
+}
+.id-care-log-status {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 15px;
+  white-space: nowrap;
 }
 .id-care-log-name small {
   font-size: 10.5px;
@@ -1246,8 +1268,61 @@ button.id-care-pin {
   background: var(--id-line, var(--border));
 }
 .id-care-log-today {
-  border-left: 1.5px dashed var(--id-care-note);
-  opacity: 0.6;
+  width: 18px;
+  margin-left: -9px;
+  background: color-mix(in srgb, var(--id-care-today) 8%, transparent);
+  border-inline: 1px solid
+    color-mix(in srgb, var(--id-care-today) 30%, transparent);
+}
+.id-care-log-head > div {
+  position: relative;
+  height: 24px;
+}
+.id-care-log-today-label {
+  position: absolute;
+  bottom: 4px;
+  transform: translateX(calc(-100% + 9px));
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--id-care-today) 12%, transparent);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.id-care-log-today-label i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--id-care-today);
+}
+.id-care-log-since {
+  position: absolute;
+  top: 50%;
+  height: 0;
+}
+/* The line keeps clear of the last mark and of the today band. */
+.id-care-log-since::before {
+  content: '';
+  position: absolute;
+  inset: 0 10px auto;
+  border-top: 1.5px dashed var(--id-care-since);
+}
+.id-care-log-since b {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 15px;
+  white-space: nowrap;
 }
 .id-care-log {
   position: relative;
@@ -1267,6 +1342,9 @@ button.id-care-pin {
   background: none;
   outline: 2px solid var(--card);
   cursor: pointer;
+}
+.id-care-log-session[data-today] {
+  box-shadow: 0 0 0 4px var(--id-care-today);
 }
 .id-care-log-session:hover,
 .id-care-log-session[data-active] {
@@ -1390,21 +1468,6 @@ button.id-care-pin {
   display: inline-block;
   margin: 0 2px;
 }
-.id-care-log-last {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--muted-foreground);
-  white-space: nowrap;
-}
-.id-care-log-last i {
-  flex-shrink: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
 .id-care-log-axis {
   padding-top: 6px;
   font-size: 10.5px;
@@ -1419,8 +1482,23 @@ button.id-care-pin {
   transform: translateX(-50%);
   white-space: nowrap;
 }
-.id-care-log-axis > span:last-child {
-  text-align: right;
+.id-care-log-axis > div .id-care-log-axis-today {
+  transform: translateX(calc(-100% + 9px));
+  color: var(--foreground);
+  font-weight: 600;
+}
+.id-care-log-key-today {
+  width: 7px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--id-care-sharpening);
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3.5px var(--id-care-today);
+}
+.id-care-log-key-since {
+  width: 18px;
+  border-top: 1.5px dashed var(--id-care-since);
 }
 .id-care-history .id-panel-foot button {
   color: var(--bladevault-title);
@@ -1752,8 +1830,9 @@ button.id-care-pin {
     font-size: 9.5px;
   }
   .id-care-log li,
+  .id-care-log-head,
   .id-care-log-axis {
-    grid-template-columns: 92px minmax(0, 1fr) 48px;
+    grid-template-columns: 100px minmax(0, 1fr);
     gap: 0 8px;
   }
   .id-panel-head:has(> .id-care-log-stats) {
