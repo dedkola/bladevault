@@ -302,11 +302,11 @@ Notes and questions appear only in **Act**, in the Inbox under **System**. Every
 
 ## Find knives at other stores with AI
 
-A knife's own store is often sold out. **Settings → Price monitoring → Other stores** lets AI look for every monitored knife at other stores and add the listings it finds as price sources. The list has Blade HQ (on by default), SMKW (Smoky Mountain Knife Works), DLT Trading, KnifeJoy, Northwest Knives and Amazon (all off until you turn them on). KnifeJoy and Northwest Knives are Shopify stores: BladeVault reads their search and product data directly, without opening the page in a browser, and searches each of them at most once every 15 minutes. Amazon is searched on amazon.com the same way, without a browser, with the US delivery session its price checks use (US prices), at most once every 5 minutes; sponsored results are left out, and a listing is added only when its page shows the knife's model number. Each store has its own switch, and more stores can be added later. It needs [AI assistance](#optional-ai-assistance) connected: with **Use AI** off, or without a base URL and model, nothing is searched.
+A knife's own store is often sold out. **Settings → Price monitoring → Other stores** lets AI look for every monitored knife at other stores and add the listings it finds as price sources. The list has Blade HQ (on by default), SMKW (Smoky Mountain Knife Works), DLT Trading, KnifeJoy, Northwest Knives, White Mountain Knives and Amazon (all off until you turn them on). KnifeJoy and Northwest Knives are Shopify stores: BladeVault reads their search and product data directly, without opening the page in a browser, and searches each of them at most once every 15 minutes. At White Mountain Knives, open-box and returned knives are left out. Amazon is searched on amazon.com the way the Shopify stores are, without a browser, with the US delivery session its price checks use (US prices), at most once every 5 minutes; sponsored results are left out, and a listing is added only when its page shows the knife's model number. Each store has its own switch, and more stores can be added later. It needs [AI assistance](#optional-ai-assistance) connected: with **Use AI** off, or without a base URL and model, nothing is searched.
 
 1. Connect AI in **AI assistance**.
 2. Turn on **Look for knives at other stores**.
-3. Turn on the stores to search: **Blade HQ**, **SMKW**, **DLT Trading**, **KnifeJoy**, **Northwest Knives**, **Amazon**, or any mix of them.
+3. Turn on the stores to search: **Blade HQ**, **SMKW**, **DLT Trading**, **KnifeJoy**, **Northwest Knives**, **White Mountain Knives**, **Amazon**, or any mix of them.
 
 For each knife, AI does the work in three steps:
 

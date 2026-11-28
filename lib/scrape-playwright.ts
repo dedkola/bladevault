@@ -19,6 +19,7 @@ import {
   networkBlockError,
 } from '@/lib/scrape'
 import { waitForSogProductContent } from '@/lib/scrape-sog-browser'
+import { waitForWmkSearch } from '@/lib/scrape-wmk-browser'
 import { isAmazonProductUrl } from '@/lib/scrape-amazon'
 import { ensureAmazonUsDelivery } from '@/lib/scrape-amazon-location'
 import { validateExternalUrl } from '@/lib/url-validation'
@@ -26,6 +27,40 @@ import {
   createBrowserImageFetcher,
   type BrowserImageSession,
 } from '@/lib/scrape-browser-images'
+
+const NO_BODY_YET = 'The page has no body yet.'
+
+function waitForDocument(
+  page: Page,
+  operation: ScrapeOperation,
+): Promise<void> {
+  return page.waitForLoadState('domcontentloaded', {
+    timeout: Math.min(10_000, operation.remainingMs()),
+  })
+}
+
+/**
+ * Runs a read of the page again when the store's script moved it to another
+ * page meanwhile (a search with one result opens the product).
+ */
+async function afterRedirect<T>(
+  page: Page,
+  operation: ScrapeOperation,
+  read: () => Promise<T>,
+): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await read()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : ''
+      const redirecting =
+        message === NO_BODY_YET ||
+        /execution context was destroyed|page is navigating/i.test(message)
+      if (!redirecting || attempt === 3) throw error
+      await waitForDocument(page, operation)
+    }
+  }
+}
 
 export type RenderedPage = {
   html: string
@@ -212,6 +247,7 @@ export async function fetchRenderedHtml(
         if (navigationFailure) throw navigationFailure
         throw error
       }
+      const landedUrl = page.url()
       let serverHtml: string | undefined
       if (options.captureServerHtml && response) {
         serverHtml = await response.text().catch(() => undefined)
@@ -285,11 +321,25 @@ export async function fetchRenderedHtml(
         )
       }
       await waitForSogProductContent(page, operation)
+      await waitForWmkSearch(page, operation)
       await page.waitForTimeout(1000)
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await afterRedirect(page, operation, async () => {
+        const scrolled = await page.evaluate(() => {
+          if (!document.body) return false
+          window.scrollTo(0, document.body.scrollHeight)
+          return true
+        })
+        if (scrolled === false) throw new Error(NO_BODY_YET)
+      })
       await page.waitForTimeout(500)
+      // A script redirect: read the page it led to once it is complete.
+      if (page.url() !== landedUrl)
+        await waitForDocument(page, operation).catch(() => {
+          // A slow page can still contain useful product data.
+          operation.remainingMs()
+        })
       if (options.interact) await options.interact(page, operation)
-      const html = await page.content()
+      const html = await afterRedirect(page, operation, () => page.content())
       const finalUrl = page.url()
       if (isNetworkBlockPage(html)) throw networkBlockError()
       if (isSecurityChallengePage(html)) throw new ScrapeError('challenge')

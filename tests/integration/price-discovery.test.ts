@@ -68,6 +68,7 @@ function enableOtherStores(
     dlttrading: false,
     knifejoy: false,
     northwestknives: false,
+    whitemountainknives: false,
     amazon: false,
   },
 ) {
@@ -209,6 +210,7 @@ describe('Other stores discovery', () => {
       dlttrading: false,
       knifejoy: false,
       northwestknives: false,
+      whitemountainknives: false,
       amazon: false,
     })
     const knifeId = await createKnife({
@@ -265,6 +267,7 @@ describe('Other stores discovery', () => {
       dlttrading: false,
       knifejoy: false,
       northwestknives: true,
+      whitemountainknives: false,
       amazon: false,
     })
     const knifeId = await createKnife({
@@ -402,6 +405,7 @@ describe('Other stores discovery', () => {
       ['dlttrading', false],
       ['knifejoy', false],
       ['northwestknives', false],
+      ['whitemountainknives', false],
       ['amazon', false],
     ])
     const discovery = all.stores[0]

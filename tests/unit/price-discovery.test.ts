@@ -251,6 +251,7 @@ describe('Other stores scheduling and settings', () => {
         dlttrading: false,
         knifejoy: false,
         northwestknives: false,
+        whitemountainknives: false,
         amazon: false,
       },
     })
@@ -265,6 +266,7 @@ describe('Other stores scheduling and settings', () => {
         dlttrading: false,
         knifejoy: false,
         northwestknives: false,
+        whitemountainknives: false,
         amazon: false,
       },
     })
@@ -289,6 +291,7 @@ describe('Other stores scheduling and settings', () => {
         dlttrading: false,
         knifejoy: false,
         northwestknives: false,
+        whitemountainknives: false,
         amazon: true,
       },
     })

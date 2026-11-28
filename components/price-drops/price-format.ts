@@ -128,6 +128,7 @@ const STORE_LABELS: Record<string, string> = {
   'dlttrading.com': 'DLT Trading',
   'knifejoy.com': 'KnifeJoy',
   'northwestknives.com': 'Northwest Knives',
+  'whitemountainknives.com': 'White Mountain Knives',
 }
 
 export function storeLabel(storeName: string): string {

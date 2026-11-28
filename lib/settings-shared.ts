@@ -539,6 +539,7 @@ export const OTHER_STORE_IDS = [
   'dlttrading',
   'knifejoy',
   'northwestknives',
+  'whitemountainknives',
   'amazon',
 ] as const
 export type OtherStoreId = (typeof OTHER_STORE_IDS)[number]
@@ -549,6 +550,7 @@ export const OTHER_STORE_LABELS: Record<OtherStoreId, string> = {
   dlttrading: 'DLT Trading',
   knifejoy: 'KnifeJoy',
   northwestknives: 'Northwest Knives',
+  whitemountainknives: 'White Mountain Knives',
   amazon: 'Amazon',
 }
 
@@ -786,6 +788,7 @@ export const DEFAULT_PRICE_MONITORING: PriceMonitoringSettings = {
       dlttrading: false,
       knifejoy: false,
       northwestknives: false,
+      whitemountainknives: false,
       amazon: false,
     },
   },
