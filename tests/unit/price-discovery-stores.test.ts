@@ -189,6 +189,7 @@ describe('Other stores: Blade HQ', () => {
       'dlttrading',
       'knifejoy',
       'northwestknives',
+      'whitemountainknives',
       'amazon',
     ])
     expect(
@@ -204,6 +205,7 @@ describe('Other stores: Blade HQ', () => {
       dlttrading: false,
       knifejoy: false,
       northwestknives: false,
+      whitemountainknives: false,
       amazon: true,
     })
   })
@@ -234,6 +236,7 @@ describe('Other stores: SMKW', () => {
       dlttrading: false,
       knifejoy: false,
       northwestknives: false,
+      whitemountainknives: false,
       amazon: false,
     })
     expect(
@@ -246,6 +249,7 @@ describe('Other stores: SMKW', () => {
       dlttrading: false,
       knifejoy: false,
       northwestknives: false,
+      whitemountainknives: false,
       amazon: false,
     })
     expect(storeLabel('smkw.com')).toBe('SMKW')
@@ -355,6 +359,7 @@ describe('Other stores: DLT Trading', () => {
       dlttrading: true,
       knifejoy: false,
       northwestknives: false,
+      whitemountainknives: false,
       amazon: false,
     })
     expect(storeLabel('dlttrading.com')).toBe('DLT Trading')
@@ -442,6 +447,90 @@ describe('Other stores: DLT Trading', () => {
     expect(pageShowsModelNumber('A4501', page)).toBe(true)
     // Another variant of the same knife still fails the check.
     expect(pageShowsModelNumber('A4506', page)).toBe(false)
+  })
+})
+
+describe('Other stores: White Mountain Knives', () => {
+  const store = DISCOVERY_STORES.whitemountainknives
+  const SEARCH_URL =
+    'https://whitemountainknives.com/ssearch/?search_query=Spyderco+Para+3'
+  const ITEM_URL =
+    'https://whitemountainknives.com/spyderco-para-3-lightweight-knife-blue-frn-handle-plain-cpm-spy27-blade-c223pcbl/'
+
+  it('has a label and is searched where its robots.txt allows', () => {
+    expect(storeLabel('whitemountainknives.com')).toBe('White Mountain Knives')
+    expect(store.laneKey).toBe('whitemountainknives.com')
+    expect(store.searchUrl('Spyderco Para 3')).toBe(SEARCH_URL)
+  })
+
+  it('reads new products at the selling price, not brand tiles or open-box knives', () => {
+    const html = fixture('wmk-search-para-3.html')
+    expect(html).toContain('Open Box/Returned')
+    const results = store.parseResults(html, SEARCH_URL)
+    expect(results).toHaveLength(2)
+    expect(results[0]).toEqual({
+      id: 1,
+      url: ITEM_URL,
+      title:
+        'Spyderco Para 3 Lightweight Folding Knife Blue FRN Handle 3" Satin SPY27 Clip Point Plain Edge C223PCBL',
+      price: '$147.00',
+    })
+  })
+
+  it('never reads the recommendations of a search without results', () => {
+    const html = fixture('wmk-search-no-results.html')
+    expect(html).toContain('ss__result__inner card')
+    expect(store.parseResults(html, SEARCH_URL)).toEqual([])
+    expect(store.emptySearch?.(html)).toBe('empty')
+  })
+
+  it('tells a page without drawn results from an empty one', () => {
+    const tile =
+      '<article class="card"><img alt="benchmade" /></article><div id="searchspring-content"></div>'
+    expect(store.parseResults(tile, SEARCH_URL)).toEqual([])
+    expect(store.emptySearch?.(tile)).toBe('unreadable')
+    const openBoxOnly =
+      '<ul class="ss__results"><article class="card"><h4 class="card-title"><a href="/x/">Open Box Spyderco Para 3</a></h4></article></ul>'
+    expect(store.parseResults(openBoxOnly, SEARCH_URL)).toEqual([])
+    expect(store.emptySearch?.(openBoxOnly)).toBe('empty')
+  })
+
+  it('takes a search that opens the product as its one result, unless open box', () => {
+    const html = fixture('wmk-item-para-3-c223pcbl.html')
+    expect(store.parseResults(html, ITEM_URL)).toMatchObject([
+      { id: 1, url: ITEM_URL, price: null },
+    ])
+    const openBox = html.replaceAll(
+      'Spyderco Para 3 Lightweight',
+      'Open Box/Returned Spyderco Para 3 Lightweight',
+    )
+    expect(store.parseResults(openBox, ITEM_URL)).toEqual([])
+    expect(store.emptySearch?.(openBox)).toBe('empty')
+  })
+
+  it('reads the maker’s number and brand, and the price', () => {
+    const html = fixture('wmk-item-para-3-c223pcbl.html')
+    const details = store.productDetails(html, ITEM_URL)
+    expect(details?.details).toContain('Brand: Spyderco')
+    expect(details?.details).toContain('MPN: C223PCBL')
+    expect(details?.details).toContain('SKU: SC223PCBL')
+    expect(extractOfferFromHtml(html, ITEM_URL)).toMatchObject({
+      amount: 147,
+      currency: 'USD',
+      availability: 'in_stock',
+    })
+  })
+
+  it('reads a sold-out product without an MPN, at its sale price', () => {
+    const html = fixture('wmk-item-vosteed-raccoon-2-a4906.html')
+    const details = store.productDetails(html, ITEM_URL)
+    expect(details?.details).toContain('Brand: Vosteed')
+    expect(details?.details).toContain('SKU: A4906')
+    expect(extractOfferFromHtml(html, ITEM_URL)).toMatchObject({
+      amount: 48.3,
+      currency: 'USD',
+      availability: 'out_of_stock',
+    })
   })
 })
 

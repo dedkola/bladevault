@@ -69,8 +69,8 @@ import { getVaultAccessState } from '@/lib/vault-access'
 
 /**
  * Other stores: AI looks for a monitored knife at the stores turned on in
- * settings (Blade HQ, SMKW, DLT Trading, KnifeJoy, Northwest Knives,
- * Amazon). It reads the store's search results (Shopify stores: their search
+ * settings (Blade HQ, SMKW, DLT Trading, KnifeJoy, Northwest Knives, White
+ * Mountain Knives, Amazon). It reads the store's search results (Shopify stores: their search
  * JSON; Amazon: plain HTTP with a US delivery session; both without the
  * browser) and
  * picks the knife, then reads the product page and confirms it; only then
@@ -137,6 +137,12 @@ async function browseStore(input: BrowseInput): Promise<BrowseResult> {
     signal: input.signal,
     timeoutMs: limits.budgetMs,
   })
+  const acceptProduct = productPageAcceptor({
+    knife,
+    endpoint,
+    model: settings.model,
+    signal: operation.signal,
+  })
   let result: SolverResult | null = null
   try {
     const storageState = await loadBrowserState(store.laneKey)
@@ -157,12 +163,11 @@ async function browseStore(input: BrowseInput): Promise<BrowseResult> {
             offer.amount !== null || offer.availability === 'out_of_stock',
           signal: operation.signal,
           maxSteps: limits.maxSteps,
-          acceptPage: productPageAcceptor({
-            knife,
-            endpoint,
-            model: settings.model,
-            signal: operation.signal,
-          }),
+          acceptPage: async (product) => {
+            const title = store.productDetails(product.html, product.url)?.title
+            if (title && store.excludesListing?.(title)) return false
+            return acceptProduct(product)
+          },
           search: relinkSearch(knife),
         })
       },

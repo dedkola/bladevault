@@ -38,6 +38,7 @@ const KNOWN_STORES: Record<string, number> = {
   'smkw.com': 2,
   'knifejoy.com': 3,
   'dlttrading.com': 4,
+  'whitemountainknives.com': 5,
 }
 
 export function storeColor(key: string, dark = false): string {

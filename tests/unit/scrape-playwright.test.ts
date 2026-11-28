@@ -37,6 +37,7 @@ function resources() {
     url: vi.fn().mockReturnValue(url),
     waitForSelector: vi.fn().mockResolvedValue(undefined),
     waitForTimeout: vi.fn().mockResolvedValue(undefined),
+    waitForLoadState: vi.fn().mockResolvedValue(undefined),
     waitForFunction: vi.fn().mockResolvedValue(undefined),
     locator: vi.fn().mockReturnValue({ count: vi.fn().mockResolvedValue(1) }),
     evaluate: vi.fn().mockResolvedValue(undefined),
@@ -89,6 +90,35 @@ describe('rendered scrape browser lifecycle', () => {
     finishHydration()
     await expect(pending).resolves.toMatchObject({ html })
     expect(mocks.screenshot).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['the new page has no body yet', false],
+    ['the old page is gone', new Error('Execution context was destroyed')],
+  ])('follows a script redirect when %s', async (_, first) => {
+    const { page } = resources()
+    const product = 'https://retailer.example/found-product'
+    page.url.mockReturnValueOnce(url).mockReturnValue(product)
+    if (first instanceof Error) page.evaluate.mockRejectedValueOnce(first)
+    else page.evaluate.mockResolvedValueOnce(first)
+    await expect(fetchRenderedHtml(url)).resolves.toMatchObject({
+      html,
+      finalUrl: product,
+    })
+    expect(page.waitForLoadState).toHaveBeenCalledWith('domcontentloaded', {
+      timeout: 10_000,
+    })
+    expect(page.evaluate.mock.calls.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('gives up on a page that keeps redirecting, and reports other errors at once', async () => {
+    const { page } = resources()
+    page.evaluate.mockResolvedValue(false)
+    await expect(fetchRenderedHtml(url)).rejects.toThrow('no body')
+    expect(page.evaluate).toHaveBeenCalledTimes(3)
+    page.evaluate.mockClear().mockRejectedValue(new Error('Target crashed'))
+    await expect(fetchRenderedHtml(url)).rejects.toThrow('Target crashed')
+    expect(page.evaluate).toHaveBeenCalledTimes(1)
   })
 
   it('preserves DNS/network failures during guarded navigation', async () => {

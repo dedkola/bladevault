@@ -40,6 +40,8 @@ export type DiscoveryStore = {
    * none. Stores without it: such a page always counts as empty.
    */
   emptySearch?: (html: string) => EmptySearchKind
+  /** Listings that are never the knife new, by title (open box, returned). */
+  excludesListing?: (title: string) => boolean
 }
 
 /**
@@ -287,6 +289,11 @@ function isProductPage($: cheerio.CheerioAPI): boolean {
 export function parseSmkwResults(
   html: string,
   pageUrl: string,
+  options: {
+    /** Where the result cards are. */
+    cards?: string
+    excludes?: (title: string) => boolean
+  } = {},
 ): DiscoveryCandidate[] {
   const $ = cheerio.load(html)
   const base = parseHttpUrl(pageUrl)
@@ -294,13 +301,13 @@ export function parseSmkwResults(
   const lane = laneKeyForUrl(base.href)
   if (isProductPage($)) {
     const details = genericProductDetails(html)
-    if (!details) return []
+    if (!details || options.excludes?.(details.title)) return []
     base.search = ''
     base.hash = ''
     return [{ id: 1, url: base.href, title: details.title, price: null }]
   }
   const byUrl = new Map<string, { title: string; price: string | null }>()
-  $('article.card').each((_, el) => {
+  $(options.cards ?? 'article.card').each((_, el) => {
     const card = $(el)
     if (card.closest('header, nav, footer, [role="navigation"]').length) return
     let url: URL
@@ -325,6 +332,7 @@ export function parseSmkwResults(
         card.find('img').first().attr('alt') ||
         '',
     )
+    if (options.excludes?.(title)) return
     const amount = Number.parseFloat(card.attr('data-product-price') ?? '')
     let price: string | null = null
     if (Number.isFinite(amount) && amount > 0) price = `$${amount.toFixed(2)}`
@@ -370,6 +378,70 @@ export function smkwProductDetails(html: string): ProductPageDetails | null {
       DETAILS_MAX,
     ),
   }
+}
+
+/**
+ * White Mountain Knives lists returned knives next to new ones, under the
+ * same model number: "(Off Center) Open Box/Returned Spyderco Para 3 …".
+ */
+const WMK_OPEN_BOX = /\bopen[\s-]?box\b|\breturned\b/i
+export const isWmkOpenBox = (title: string) => WMK_OPEN_BOX.test(title)
+
+/**
+ * Only the result list: brand tiles and the recommendations of a search
+ * without results are product cards too.
+ */
+const WMK_CARDS =
+  '.ss__results article.card:not(.ss__recommendation--target article)'
+
+export function parseWmkResults(
+  html: string,
+  pageUrl: string,
+): DiscoveryCandidate[] {
+  return parseSmkwResults(html, pageUrl, {
+    cards: WMK_CARDS,
+    excludes: isWmkOpenBox,
+  })
+}
+
+/** Empty: the store says so, or everything it found was left out. */
+export function wmkEmptySearchKind(html: string): EmptySearchKind {
+  const $ = cheerio.load(html)
+  // A search that opened its one product, left out.
+  if (isProductPage($)) return 'empty'
+  const onlyExcluded =
+    parseSmkwResults(html, 'https://whitemountainknives.com/ssearch/', {
+      cards: WMK_CARDS,
+    }).length > 0
+  return onlyExcluded || $('.ss__title--no-results').length > 0
+    ? 'empty'
+    : 'unreadable'
+}
+
+/**
+ * White Mountain Knives has no structured data. The maker's number is in
+ * the page's BCData (its SKU can differ: SC223PCBL for Spyderco C223PCBL)
+ * and the brand in the product's microdata.
+ */
+export function wmkProductDetails(html: string): ProductPageDetails | null {
+  const details = genericProductDetails(html)
+  if (!details) return null
+  const $ = cheerio.load(html)
+  const brand = clean($('.productView-brand [itemprop="name"]').first().text())
+  const data = parseJson(html.match(/\bBCData\s*=\s*(\{.*\});/)?.[1] ?? '') as
+    { product_attributes?: { sku?: unknown; mpn?: unknown } } | undefined
+  const mpn = htmlText(data?.product_attributes?.mpn)
+  const sku = htmlText(data?.product_attributes?.sku)
+  const unprefixed = withoutBrandPrefix(sku, brand || details.title)
+  const lines = [
+    brand && `Brand: ${brand}`,
+    mpn && `MPN: ${mpn}`,
+    sku && `SKU: ${sku}`,
+    unprefixed &&
+      `SKU without the store's brand prefix ${unprefixed.prefix}: ${unprefixed.code}`,
+    details.details,
+  ].filter(Boolean)
+  return { ...details, details: truncate(lines.join('\n'), DETAILS_MAX) }
 }
 
 /** Shopify product links: /products/<handle>, also under a collection. */
@@ -744,6 +816,22 @@ export const DISCOVERY_STORES: Record<OtherStoreId, DiscoveryStore> = {
     'https://northwestknives.com',
     'northwestknives.com',
   ),
+  whitemountainknives: {
+    id: 'whitemountainknives',
+    label: OTHER_STORE_LABELS.whitemountainknives,
+    laneKey: 'whitemountainknives.com',
+    marketplace: 'whitemountainknives.com',
+    // Its own search box; robots.txt rules out BigCommerce's /search.php.
+    searchUrl: (query) => {
+      const url = new URL('https://whitemountainknives.com/ssearch/')
+      url.searchParams.set('search_query', query)
+      return url.href
+    },
+    parseResults: (html, pageUrl) => parseWmkResults(html, pageUrl),
+    emptySearch: wmkEmptySearchKind,
+    excludesListing: isWmkOpenBox,
+    productDetails: (html) => wmkProductDetails(html),
+  },
   amazon: {
     id: 'amazon',
     label: OTHER_STORE_LABELS.amazon,

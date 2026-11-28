@@ -392,6 +392,7 @@ describe('AI supervisor', () => {
             dlttrading: false,
             knifejoy: false,
             northwestknives: false,
+            whitemountainknives: false,
             amazon: false,
           },
         },
