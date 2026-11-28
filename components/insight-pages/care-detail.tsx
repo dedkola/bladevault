@@ -199,7 +199,7 @@ export function CareDetail() {
         <CareHistoryChart
           events={dashboard.events}
           knivesById={dashboard.knivesById}
-          knifeLevelById={knifeLevelById}
+          statusById={statusById}
           now={dashboard.now}
           isLoading={dashboard.isLoading}
         />
