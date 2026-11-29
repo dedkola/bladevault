@@ -247,22 +247,6 @@ export const SORT_KEYS = ['price', 'change', 'paid', 'checked'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
 export type Sort = { key: SortKey; dir: 'asc' | 'desc' } | null
 
-/** The first direction a column sorts in when its header is pressed. */
-export const FIRST_DIR: Record<SortKey, 'asc' | 'desc'> = {
-  price: 'asc',
-  change: 'asc',
-  paid: 'asc',
-  checked: 'desc',
-}
-
-/** Header press: first direction, then the other, then back to default. */
-export function nextSort(current: Sort, key: SortKey): Sort {
-  if (!current || current.key !== key) return { key, dir: FIRST_DIR[key] }
-  if (current.dir === FIRST_DIR[key])
-    return { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
-  return null
-}
-
 /** A row's 30-day trend in percent (-20 is 20% down), when known. */
 export type TrendPct = (source: MonitoredSource) => number | null
 
@@ -439,4 +423,27 @@ export function groupByKnife(
     lead: leadSource(sources),
     sources,
   }))
+}
+
+/**
+ * The knife's stores that sell it now in the row's currency, cheapest
+ * first; the row's own listing leads among equal prices.
+ */
+export function buyableStores(
+  sources: readonly MonitoredSource[],
+  lead: MonitoredSource,
+): MonitoredSource[] {
+  return sources
+    .filter(
+      (source) =>
+        hasBuyablePrice(source) &&
+        source.result !== 'pending' &&
+        source.currency === lead.currency,
+    )
+    .sort(
+      (a, b) =>
+        a.priceMinor! - b.priceMinor! ||
+        Number(b === lead) - Number(a === lead) ||
+        a.storeName.localeCompare(b.storeName),
+    )
 }

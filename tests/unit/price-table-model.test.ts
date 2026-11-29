@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buyableStores,
   groupByKnife,
   isAbovePaid,
   isBelowPaid,
   latestCheckedAt,
   matchesQuery,
-  nextSort,
   parseSection,
   RECENT_KNIVES,
   SECTION_FILTER,
@@ -264,15 +264,7 @@ describe('price table model', () => {
     ])
   })
 
-  it('cycles a column sort and keeps missing values last', () => {
-    expect(nextSort(null, 'price')).toEqual({ key: 'price', dir: 'asc' })
-    expect(nextSort({ key: 'price', dir: 'asc' }, 'price')).toEqual({
-      key: 'price',
-      dir: 'desc',
-    })
-    expect(nextSort({ key: 'price', dir: 'desc' }, 'price')).toBeNull()
-    expect(nextSort(null, 'checked')).toEqual({ key: 'checked', dir: 'desc' })
-
+  it('sorts by a column and keeps missing values last', () => {
     const cheap = source({ priceMinor: 5000 })
     const none = source({ priceMinor: null })
     const dear = source({ priceMinor: 20000 })
@@ -349,6 +341,21 @@ describe('price table model', () => {
     const groups = groupByKnife([a], [a, b])
     expect(groups[0].lead.result).toBe('out_of_stock')
     expect(groups[0].sources).toEqual([a, b])
+  })
+
+  it('lists the stores selling a knife cheapest first, its lead among equals', () => {
+    const knife = source().knife
+    const a = source({ knife, storeName: 'a.com', priceMinor: 6000 })
+    const b = source({ knife, storeName: 'b.com', priceMinor: 6000 })
+    const dear = source({ knife, priceMinor: 7000 })
+    const others = [
+      source({ knife, priceMinor: 5000, result: 'out_of_stock' }),
+      source({ knife, priceMinor: 5000, result: 'attention' }),
+      source({ knife, priceMinor: 5000, result: 'pending' }),
+      source({ knife, priceMinor: 5000, currency: 'EUR' }),
+      source({ knife, priceMinor: null }),
+    ]
+    expect(buyableStores([...others, dear, a, b], b)).toEqual([b, a, dear])
   })
 
   it('lists every store of the knives checked last on Recently checked', () => {
