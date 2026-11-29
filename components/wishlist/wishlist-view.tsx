@@ -19,7 +19,11 @@ import {
   KnifeStoresList,
   knifeStoresLabel,
 } from '@/components/price-drops/knife-stores-list'
-import { money, relativeTime } from '@/components/price-drops/price-format'
+import {
+  money,
+  relativeTime,
+  wholeMoney,
+} from '@/components/price-drops/price-format'
 import {
   regularChipLabel,
   regularGap,
@@ -47,11 +51,7 @@ import { Input } from '@/components/ui/input'
 import { getImageUrl, type Knife } from '@/lib/data'
 import { getSafeExternalUrl } from '@/lib/external-url'
 import { type KnifeMarketSummary } from '@/lib/market-status'
-import {
-  fromMinorUnits,
-  parseStoredPrice,
-  toMinorUnits,
-} from '@/lib/price-monitor/money'
+import { parseStoredPrice, toMinorUnits } from '@/lib/price-monitor/money'
 import {
   WISHLIST_DEAL_LABELS,
   WISHLIST_DEALS,
@@ -184,21 +184,6 @@ function knifeTitle(knife: Knife) {
 
 function storesLabel(sources: number) {
   return `${sources} ${sources === 1 ? 'store' : 'stores'}`
-}
-
-/** "$215" for compact range and chart labels. */
-function wholeMoney(minor: number, currency: string | null): string {
-  if (!currency) return '—'
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(fromMinorUnits(minor, currency))
-  } catch {
-    return money(minor, currency)
-  }
 }
 
 /**

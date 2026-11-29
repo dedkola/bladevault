@@ -2,6 +2,7 @@
 
 import {
   WISHLIST_REGULAR_TOLERANCE,
+  wishlistDayTicks,
   wishlistMoves,
   wishlistTrackedDays,
   type WishlistTrend,
@@ -11,9 +12,6 @@ import { RowPriceChart } from './row-price-chart'
 import { rowChartDirection, type RowChartStore } from './row-price-chart-model'
 import './price-trend.css'
 
-/** Row chart size, as in the approved mockup. */
-export const ROW_CHART_WIDTH = 260
-export const ROW_CHART_HEIGHT = 54
 const NO_STORES: readonly RowChartStore[] = []
 
 /** "21 Nov" for a moment on the chart. */
@@ -111,22 +109,19 @@ function regularGapText(
 }
 
 /**
- * The row chart (mockup variant A, see `rowChartOption`): the best store
- * price as a filled area, coloured by its latest move, a dot in the store's
- * colour for every store reading, and a thin line at the item's regular
- * price. Hovering lists every store's price at that moment. How far the
- * current price is from the regular price is the row's `RegularChip`, in a
- * column of its own so the chart keeps its place in every row.
+ * The row chart, as on the Wishlist (see `rowChartOption`): a line through
+ * every store reading with a dot in the store's colour. Hovering lists every
+ * store's price at that moment. Above it: how far the price is from the
+ * regular price and the last move; under it, a mark per day. It takes the
+ * width it is given.
  *
- * Renders two siblings (chart, caption); the parent lays them out.
+ * Renders three siblings (head, chart, days); the parent lays them out.
  */
 export function PriceTrend({
   trend,
   stores = NO_STORES,
   currentMinor,
   regularMinor,
-  width = ROW_CHART_WIDTH,
-  height = ROW_CHART_HEIGHT,
   label = 'Best store price',
 }: {
   trend: WishlistTrend | undefined
@@ -139,8 +134,6 @@ export function PriceTrend({
   currentMinor?: number | null
   /** The item's regular price, in minor units of the trend's currency. */
   regularMinor?: number | null
-  width?: number
-  height?: number
   /** What the line is, for the chart's accessible name. */
   label?: string
 }) {
@@ -178,15 +171,39 @@ export function PriceTrend({
     .filter(Boolean)
     .join('; ')
 
+  const ticks = wishlistDayTicks(trend)
+
   return (
     <>
-      {/* The cell's width up to the mockup size, so every row's chart
-          starts and ends in the same place. The box needs a width of its
-          own: the chart's canvas is absolute and holds nothing open. */}
-      <div
-        data-trend-spark={rowChartDirection(trend)}
-        style={{ maxWidth: width, height }}
-      >
+      <div data-trend-head>
+        <span>
+          <RegularChip
+            currentMinor={currentMinor}
+            regularMinor={regular}
+            currency={currency}
+          />
+          {gap && gap.direction !== 'flat'
+            ? ` ${gap.direction === 'down' ? 'below' : 'above'} your price`
+            : null}
+        </span>
+        {change ? (
+          <span>
+            Last move{' '}
+            <span data-trend-change={change.delta < 0 ? 'down' : 'up'}>
+              {change.delta < 0 ? '↓' : '↑'}{' '}
+              {money(Math.abs(change.delta), currency)} · {moveDate(change.at)}
+            </span>
+          </span>
+        ) : (
+          <span>No price change</span>
+        )}
+      </div>
+      <div data-trend-spark={rowChartDirection(trend)}>
+        <div data-trend-grid aria-hidden>
+          {ticks.map((tick) => (
+            <span key={tick.at} style={{ left: `${tick.left}%` }} />
+          ))}
+        </div>
         <RowPriceChart
           trend={trend}
           stores={stores}
@@ -194,14 +211,21 @@ export function PriceTrend({
           ariaLabel={ariaLabel}
         />
       </div>
-      <span data-trend-note style={{ maxWidth: width }}>
-        <span>{days}d tracked</span>
-        {regular !== null && (
-          <span data-trend-regular-note>
-            regular {money(regular, currency)}
+      {/* Each label shifts by its own position, so the first and last stay
+          inside the chart. */}
+      <div data-trend-ticks aria-hidden>
+        {ticks.map((tick) => (
+          <span
+            key={tick.at}
+            style={{
+              left: `${tick.left}%`,
+              transform: `translateX(-${tick.left}%)`,
+            }}
+          >
+            {tick.label}
           </span>
-        )}
-      </span>
+        ))}
+      </div>
     </>
   )
 }

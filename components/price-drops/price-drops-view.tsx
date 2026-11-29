@@ -2,19 +2,17 @@
 
 import type { PriceMonitorScopeKind } from '@/lib/settings-shared'
 import Link from 'next/link'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   AppWindow,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
+  ArrowUpRight,
   Bot,
   ChartLine,
   ChevronRight,
-  ExternalLink,
   Loader2,
   RefreshCw,
   Search,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -70,19 +68,26 @@ import {
   nextCheckLabel,
   relativeTime,
   storeLabel,
+  wholeMoney,
 } from './price-format'
-import { PriceTrend, RegularChip, trendNetChange } from './price-trend'
+import {
+  PriceTrend,
+  regularGap,
+  trendNetChange,
+  type RegularGap,
+} from './price-trend'
 import {
   cachedRowChartStores,
+  storeColor,
   type RowChartStore,
 } from './row-price-chart-model'
 import {
+  buyableStores,
   EMPTY_TEXT,
   groupByKnife,
   hasBuyablePrice,
   latestCheckedAt,
   matchesQuery,
-  nextSort,
   parseSection,
   sectionRows,
   SECTION_LABEL,
@@ -90,9 +95,9 @@ import {
   sortRows,
   storeOptions,
   vsPaid,
+  type KnifeGroup,
   type Section,
   type Sort,
-  type SortKey,
 } from './price-table-model'
 import {
   CurrencyMismatch,
@@ -505,9 +510,6 @@ function PriceCell({ source }: { source: MonitoredSource }) {
   )
 }
 
-/** The price table's columns, for rows that span all of them. */
-const PRICE_GRID_COLUMNS = 8
-
 /** Results that are news on their own; drops and rises show as a tag. */
 const STATUS_RESULTS = new Set<MonitoredSource['result']>([
   'restocked',
@@ -535,28 +537,41 @@ function atNinetyDayLow(
 }
 
 /**
- * A row's signals, in their own column after the knife: its stock or check
- * status and a 90-day low. How far below the regular price it is shows
- * once, on the chip before the chart.
+ * A row's signals, under the knife: how far its price is from the regular
+ * one, its stock or check status and a 90-day low.
  */
 function RowSignals({
   source,
   trend,
+  gap,
   now,
   canSolve,
   onResolve,
 }: {
   source: MonitoredSource
   trend: WishlistTrend | undefined
+  /** The row's price against the regular price, when comparable. */
+  gap: RegularGap | null
   now: number
   canSolve: boolean | null
   onResolve: () => void
 }) {
   const status = STATUS_RESULTS.has(source.result)
   const low = atNinetyDayLow(source, trend)
-  if (!status && !low) return null
+  const off = gap && gap.direction !== 'flat' ? gap : null
+  if (!status && !low && !off) return null
   return (
     <span data-price-signals>
+      {off ? (
+        <span
+          className="pd-badge"
+          data-price-signal={off.direction === 'down' ? 'sale' : 'above'}
+        >
+          {off.direction === 'down'
+            ? `On sale −${off.share}%`
+            : `+${off.share}% above regular`}
+        </span>
+      ) : null}
       {status ? (
         <ResultBadge
           source={source}
@@ -580,47 +595,40 @@ function RowSignals({
   )
 }
 
-const iconLink = cn(
-  buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
+const iconButton = cn(
+  buttonVariants({ variant: 'outline', size: 'icon-sm' }),
   'text-muted-foreground hover:text-foreground',
 )
 
-/** Check now, store page, Market tab and Solve, without selecting the row. */
-function RowActions({
+/** Answers and Solve for a listing in trouble, without selecting the row. */
+function RowAttention({
   source,
-  checking,
   canSolve,
   attentionBusy,
-  onCheckNow,
   onResolve,
   onAttention,
 }: {
   source: MonitoredSource
-  checking: boolean
   canSolve: boolean | null
   attentionBusy: boolean
-  onCheckNow: () => void
   onResolve: () => void
   onAttention: (request: AttentionActionRequest) => void
 }) {
+  if (source.result !== 'attention') return null
   const name = knifeName(source)
   const store = storeLabel(source.storeName)
-  const safeUrl = getSafeExternalUrl(source.url)
-  const stop = (event: React.SyntheticEvent) => event.stopPropagation()
   return (
-    <div data-price-row-actions className="flex items-center justify-center">
-      {source.result === 'attention' ? (
-        <AttentionButtons
-          compact
-          sourceId={source.sourceId}
-          status={source.status}
-          verdict={source.attention}
-          label={`${name} at ${store}`}
-          busy={attentionBusy}
-          onAction={onAttention}
-        />
-      ) : null}
-      {source.result === 'attention' && canSolve ? (
+    <>
+      <AttentionButtons
+        compact
+        sourceId={source.sourceId}
+        status={source.status}
+        verdict={source.attention}
+        label={`${name} at ${store}`}
+        busy={attentionBusy}
+        onAction={onAttention}
+      />
+      {canSolve ? (
         <Button
           type="button"
           variant="ghost"
@@ -628,17 +636,40 @@ function RowActions({
           aria-label={`Solve ${store} for ${name} in a browser`}
           title="Solve in browser"
           onClick={(event) => {
-            stop(event)
+            event.stopPropagation()
             onResolve()
           }}
         >
           <AppWindow className="size-3.5" />
         </Button>
       ) : null}
-      <Button
+    </>
+  )
+}
+
+/** Check now, store page and Market tab, without selecting the row. */
+function RowActions({
+  source,
+  checking,
+  onCheckNow,
+  storePage,
+  market,
+}: {
+  source: MonitoredSource
+  checking: boolean
+  onCheckNow: () => void
+  storePage?: boolean
+  market?: boolean
+}) {
+  const name = knifeName(source)
+  const store = storeLabel(source.storeName)
+  const safeUrl = storePage ? getSafeExternalUrl(source.url) : null
+  const stop = (event: React.SyntheticEvent) => event.stopPropagation()
+  return (
+    <div data-price-row-actions>
+      <button
         type="button"
-        variant="ghost"
-        size="icon-xs"
+        className={iconButton}
         aria-label={`Check ${name} at ${store} now`}
         title="Check now"
         disabled={checking}
@@ -652,274 +683,473 @@ function RowActions({
         ) : (
           <RefreshCw className="size-3.5" />
         )}
-      </Button>
+      </button>
       {safeUrl ? (
         <a
           href={safeUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className={iconLink}
+          className={iconButton}
           aria-label={`Open the ${store} page for ${name}`}
           title="Store page"
           onClick={stop}
         >
-          <ExternalLink className="size-3.5" />
+          <ArrowUpRight className="size-3.5" />
         </a>
       ) : null}
-      <Link
-        href={`/collection/${encodeURIComponent(source.knife.id)}?tab=market`}
-        className={iconLink}
-        aria-label={`Open the Market tab for ${name}`}
-        title="Market tab"
-        onClick={stop}
-      >
-        <ChartLine className="size-3.5" />
-      </Link>
+      {market ? (
+        <Link
+          href={`/collection/${encodeURIComponent(source.knife.id)}?tab=market`}
+          className={iconButton}
+          aria-label={`Open the Market tab for ${name}`}
+          title="Market tab"
+          onClick={stop}
+        >
+          <ChartLine className="size-3.5" />
+        </Link>
+      ) : null}
     </div>
   )
 }
 
-function SourceTableRow({
-  source,
-  selected,
-  checked,
-  section,
-  lanes,
-  now,
-  checkingNow,
-  hourCycle,
-  canSolve,
-  trend,
-  chartTrend,
-  chartStores,
-  bestMinor,
-  checkedAt = source.lastCheckedAt,
+/** How many of the cheapest stores a row lists. */
+const BEST_STORES = 3
+
+type RowGroup = {
+  sources: MonitoredSource[]
+  expanded: boolean
+  onToggle: () => void
+}
+
+/** "5 of 8 stores": opens the knife's store rows; "+5 more" does the same. */
+function StoresToggle({
+  name,
   group,
-  child,
-  onSelect,
-  onToggleChecked,
-  onResolve,
-  onCheckNow,
-  attentionBusy,
-  onAttention,
+  label,
+}: {
+  name: string
+  group: RowGroup
+  label: string
+}) {
+  return (
+    <button
+      type="button"
+      data-price-stores
+      aria-expanded={group.expanded}
+      aria-label={`${label}: ${group.expanded ? 'hide' : 'show'} ${group.sources.length} stores for ${name}`}
+      onClick={(event) => {
+        event.stopPropagation()
+        group.onToggle()
+      }}
+    >
+      {label}
+      <ChevronRight aria-hidden="true" />
+    </button>
+  )
+}
+
+/**
+ * The cheapest stores selling the knife now, each linking to its store
+ * page, with the gap to the cheapest; "+N more" opens every store row.
+ */
+function BestStores({
+  lead,
+  group,
+}: {
+  lead: MonitoredSource
+  group: RowGroup
+}) {
+  const name = knifeName(lead)
+  const stores = buyableStores(group.sources, lead)
+  if (!stores.length)
+    return (
+      <span data-price-note>
+        {lead.result === 'out_of_stock'
+          ? 'No store has it in stock'
+          : 'No store price yet'}
+      </span>
+    )
+  const best = stores[0].priceMinor!
+  const shown = stores.slice(0, BEST_STORES)
+  const more = group.sources.length - shown.length
+  return (
+    <div data-price-best-stores>
+      <ul aria-label={`Cheapest stores for ${name}`}>
+        {shown.map((source) => {
+          const url = getSafeExternalUrl(source.url)
+          const diff = source.priceMinor! - best
+          const label = storeLabel(source.storeName)
+          const content = (
+            <>
+              <span data-price-store-name>
+                <StoreDot source={source} />
+                <span className="truncate">{label}</span>
+                {url ? (
+                  <ArrowUpRight aria-hidden className="size-3 shrink-0" />
+                ) : null}
+              </span>
+              <b>{money(source.priceMinor, source.currency)}</b>
+              <span data-price-store-diff>
+                {diff ? `+${money(diff, source.currency)}` : 'best'}
+              </span>
+            </>
+          )
+          return (
+            <li key={source.sourceId} data-best={!diff || undefined}>
+              {url ? (
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Open ${label}`}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {content}
+                </a>
+              ) : (
+                <span>{content}</span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {more > 0 ? (
+        <StoresToggle name={name} group={group} label={`+${more} more`} />
+      ) : null}
+    </div>
+  )
+}
+
+/** The store's colour, as its dots on the chart. */
+function StoreDot({ source }: { source: MonitoredSource }) {
+  return (
+    <i
+      data-price-store-dot
+      aria-hidden
+      style={
+        {
+          '--store-light': storeColor(source.laneKey),
+          '--store-dark': storeColor(source.laneKey, true),
+        } as CSSProperties
+      }
+    />
+  )
+}
+
+/** "90-day $98–$202": the range the price moved in, with the regular price. */
+function RangeNote({
+  source,
+  trend,
 }: {
   source: MonitoredSource
-  selected: boolean
-  /** Ticked for bulk actions: true, false or 'some' for a part group. */
-  checked: boolean | 'some'
+  trend: WishlistTrend | undefined
+}) {
+  if (!trend || !hasBuyablePrice(source) || trend.currency !== source.currency)
+    return null
+  const bounds = [
+    source.priceMinor,
+    source.paidMinor,
+    trend.lowMinor,
+    trend.highMinor,
+  ].filter((value): value is number => value !== null)
+  const low = Math.min(...bounds)
+  const high = Math.max(...bounds)
+  if (high <= low) return null
+  return (
+    <span
+      data-price-note
+      title="Lowest and highest store price in the last 90 days, with the regular price"
+    >
+      90-day {wholeMoney(low, source.currency)}–
+      {wholeMoney(high, source.currency)}
+    </span>
+  )
+}
+
+/** When a listing was checked, or is checked next on Needs attention. */
+function CheckedNote({
+  source,
+  section,
+  paused,
+  checkedAt,
+  now,
+}: {
+  source: MonitoredSource
+  section: Section
+  paused: string | null
+  checkedAt: string | null
+  now: number
+}) {
+  if (paused)
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <StatusDot tone="bad" />
+        {paused}
+      </span>
+    )
+  if (section === 'attention')
+    return source.nextCheckAt ? (
+      <>next check {nextCheckLabel(source.nextCheckAt, now)}</>
+    ) : (
+      <>no next check</>
+    )
+  return checkedAt ? (
+    <>checked {relativeTime(checkedAt, now)}</>
+  ) : (
+    <>not checked yet</>
+  )
+}
+
+type SourceRowProps = {
+  source: MonitoredSource
   section: Section
   lanes: Map<string, QueueLane>
   now: number
   checkingNow: boolean
   hourCycle: 'h12' | 'h23'
   canSolve: boolean | null
-  /**
-   * The row's own history, for its signals (90-day low): the knife's best
-   * price on a grouped row, this store's own on a listing.
-   */
-  trend: WishlistTrend | undefined
-  /**
-   * The row chart: always the knife's best price across all its stores,
-   * the same chart that opens under the row. A listing's own history is
-   * usually one flat price, which drew as two parallel lines.
-   */
-  chartTrend: WishlistTrend | undefined
-  /** Each of the knife's stores' own history, for the chart's dots. */
-  chartStores?: readonly RowChartStore[]
-  /** A store row: the knife's best price, to say how far above it this is. */
-  bestMinor?: number | null
-  /** The Checked time: the knife's newest check on Recently checked. */
-  checkedAt?: string | null
-  /** A grouped knife row: its stores count and expand state. */
-  group?: { count: number; expanded: boolean; onToggle: () => void }
-  /** A store row under an expanded knife. */
-  child?: boolean
   onSelect: () => void
   onToggleChecked: () => void
   onResolve: () => void
   onCheckNow: () => void
   attentionBusy: boolean
   onAttention: (request: AttentionActionRequest) => void
+}
+
+/** A knife: photo, name and signals, price, cheapest stores and its chart. */
+function KnifeRow({
+  source,
+  section,
+  lanes,
+  now,
+  checkingNow,
+  hourCycle,
+  canSolve,
+  selected,
+  checked,
+  trend,
+  chartStores,
+  checkedAt,
+  group,
+  onSelect,
+  onToggleChecked,
+  onResolve,
+  onCheckNow,
+  attentionBusy,
+  onAttention,
+}: SourceRowProps & {
+  selected: boolean
+  /** Ticked for bulk actions: true, false or 'some' for a part group. */
+  checked: boolean | 'some'
+  /** The knife's best price across all its stores: its signals and chart. */
+  trend: WishlistTrend | undefined
+  /** Each of the knife's stores' own history, for the chart's dots. */
+  chartStores?: readonly RowChartStore[]
+  /** The Checked time: the knife's newest check on Recently checked. */
+  checkedAt: string | null
+  group: RowGroup
 }) {
-  const paused = laneNote(lanes, source, hourCycle, now)
-  const showNext = section === 'attention'
   const name = knifeName(source)
   const store = storeLabel(source.storeName)
-  const aboveBest =
-    child &&
-    bestMinor != null &&
-    source.priceMinor !== null &&
-    source.priceMinor > bestMinor
-      ? source.priceMinor - bestMinor
-      : null
+  const count = group.sources.length
+  const buyable = buyableStores(group.sources, source).length
+  const currentMinor = chipPriceIn(source, trend)
+  const regularMinor = regularIn(source, trend)
   return (
-    <tr
+    <div
       data-price-row={source.result}
       data-knife-row={source.knife.id}
       data-selected={selected || undefined}
-      data-child={child || undefined}
       onClick={onSelect}
-      className={cn(
-        'cursor-pointer border-b border-[var(--bladevault-line)]/60 transition-colors hover:bg-[var(--bladevault-surface-soft)]',
-        selected && 'bg-[var(--bladevault-surface-soft)]',
-      )}
     >
-      <td data-col="check" className="py-2.5 pr-2 pl-1">
-        <Checkbox
-          aria-label={
-            group
-              ? `Select ${name}, ${group.count} stores`
-              : `Select ${name} at ${store}`
-          }
-          checked={checked === true}
-          indeterminate={checked === 'some'}
-          onClick={(event) => event.stopPropagation()}
-          onCheckedChange={onToggleChecked}
-        />
-      </td>
-      {/* The knife column takes the free width; `max-w-0` lets long names
-          and specs truncate instead of widening the table off screen. */}
-      <td data-col="knife" className="w-full max-w-0 min-w-[220px] py-2.5 pr-3">
-        {child ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pl-[72px]">
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation()
-                onSelect()
-              }}
-              className="truncate rounded-sm text-left text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label={`${store}: show ${name}`}
-            >
-              {store}
-            </button>
-          </div>
-        ) : (
-          <div className="flex min-w-0 items-center gap-3">
-            <KnifeThumb
-              knife={source.knife}
-              className="h-11 w-[60px] rounded-[10px]"
+      <Checkbox
+        aria-label={
+          count > 1 ? `Select ${name}, ${count} stores` : `Select ${name}`
+        }
+        checked={checked === true}
+        indeterminate={checked === 'some'}
+        onClick={(event) => event.stopPropagation()}
+        onCheckedChange={onToggleChecked}
+      />
+      <KnifeThumb
+        knife={source.knife}
+        className="h-11 w-[60px] rounded-[10px]"
+      />
+      <div data-price-info>
+        <div data-price-title-line>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onSelect()
+            }}
+            aria-pressed={selected}
+            data-price-name
+          >
+            {name}
+          </button>
+          <RowActions
+            source={source}
+            checking={checkingNow}
+            onCheckNow={onCheckNow}
+            // The store list links to every store that sells it.
+            storePage={!buyable}
+            market
+          />
+        </div>
+        {source.knife.subtitle ? (
+          <span
+            data-price-subtitle
+            className="block truncate text-xs text-muted-foreground"
+          >
+            {source.knife.subtitle}
+          </span>
+        ) : null}
+        <span className="block text-xs text-muted-foreground">
+          {count > 1 ? (
+            <StoresToggle
+              name={name}
+              group={group}
+              label={`${buyable} of ${count} stores`}
             />
-            <div className="min-w-0">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onSelect()
-                }}
-                aria-pressed={selected}
-                className="block max-w-full truncate rounded-sm text-left leading-tight font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                {name}
-              </button>
-              {source.knife.subtitle ? (
-                <span
-                  data-price-subtitle
-                  className="block truncate text-xs text-muted-foreground"
-                >
-                  {source.knife.subtitle}
-                </span>
-              ) : null}
-              <span className="block truncate text-xs text-muted-foreground">
-                {group && group.count > 1 ? (
-                  <>
-                    Best at {store} ·{' '}
-                    <button
-                      type="button"
-                      data-price-stores
-                      aria-expanded={group.expanded}
-                      aria-label={`${group.expanded ? 'Hide' : 'Show'} ${group.count} stores for ${name}`}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        group.onToggle()
-                      }}
-                    >
-                      {group.count} stores
-                      <ChevronRight aria-hidden="true" />
-                    </button>
-                  </>
-                ) : (
-                  store
-                )}
-              </span>
-            </div>
-          </div>
-        )}
-      </td>
-      {/* Status and chip columns have no header and stay empty when a row
-          has nothing to say, so the price and chart keep their place. */}
-      <td data-col="status" className="py-2.5 pr-4">
+          ) : (
+            store
+          )}
+          {' · '}
+          <CheckedNote
+            source={source}
+            section={section}
+            paused={laneNote(lanes, source, hourCycle, now)}
+            checkedAt={checkedAt}
+            now={now}
+          />
+        </span>
+        <div data-price-pills>
+          <RowSignals
+            source={source}
+            trend={trend}
+            gap={regularGap(currentMinor, regularMinor)}
+            now={now}
+            canSolve={canSolve}
+            onResolve={onResolve}
+          />
+          <RowAttention
+            source={source}
+            canSolve={canSolve}
+            attentionBusy={attentionBusy}
+            onResolve={onResolve}
+            onAttention={onAttention}
+          />
+        </div>
+      </div>
+      <div data-price-price>
+        <PriceCell source={source} />
+        <RangeNote source={source} trend={trend} />
+      </div>
+      <div data-price-row-stores>
+        <BestStores lead={source} group={group} />
+      </div>
+      <div data-price-trend>
+        <PriceTrend
+          trend={trend}
+          stores={chartStores}
+          currentMinor={currentMinor}
+          regularMinor={regularMinor}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** One store of an expanded knife. */
+function StoreRow({
+  source,
+  section,
+  lanes,
+  now,
+  checkingNow,
+  hourCycle,
+  canSolve,
+  checked,
+  bestMinor,
+  onSelect,
+  onToggleChecked,
+  onResolve,
+  onCheckNow,
+  attentionBusy,
+  onAttention,
+}: SourceRowProps & {
+  checked: boolean
+  /** The knife's best price, to say how far above it this store is. */
+  bestMinor: number | null
+}) {
+  const name = knifeName(source)
+  const store = storeLabel(source.storeName)
+  const aboveBest =
+    bestMinor !== null &&
+    hasBuyablePrice(source) &&
+    source.priceMinor! > bestMinor
+      ? source.priceMinor! - bestMinor
+      : null
+  return (
+    <div data-price-store-row={source.result} onClick={onSelect}>
+      <Checkbox
+        aria-label={`Select ${name} at ${store}`}
+        checked={checked}
+        onClick={(event) => event.stopPropagation()}
+        onCheckedChange={onToggleChecked}
+      />
+      <button
+        type="button"
+        data-price-store-name
+        onClick={(event) => {
+          event.stopPropagation()
+          onSelect()
+        }}
+        aria-label={`${store}: show ${name}`}
+      >
+        <StoreDot source={source} />
+        <span className="truncate">{store}</span>
+      </button>
+      <PriceCell source={source} />
+      <span data-price-note>
+        {aboveBest !== null
+          ? `+${money(aboveBest, source.currency)} vs best`
+          : null}
+      </span>
+      <div data-price-pills>
         <RowSignals
           source={source}
-          trend={child ? undefined : trend}
+          trend={undefined}
+          gap={null}
           now={now}
           canSolve={canSolve}
           onResolve={onResolve}
         />
-      </td>
-      <td data-col="price" className="py-2.5 pr-4">
-        <PriceCell source={source} />
-      </td>
-      <td data-col="chip" className="py-2.5 pr-4">
-        {child ? null : (
-          <RegularChip
-            currentMinor={chipPriceIn(source, chartTrend)}
-            regularMinor={regularIn(source, chartTrend)}
-            currency={chartTrend?.currency ?? null}
-          />
-        )}
-      </td>
-      <td data-col="trend" className="py-2.5 pr-4">
-        <div data-price-trend>
-          {child ? (
-            aboveBest !== null ? (
-              <span className="text-[11.5px] text-muted-foreground">
-                +{money(aboveBest, source.currency)} vs best
-              </span>
-            ) : null
-          ) : (
-            <PriceTrend
-              trend={chartTrend}
-              stores={chartStores}
-              currentMinor={chipPriceIn(source, chartTrend)}
-              regularMinor={regularIn(source, chartTrend)}
-            />
-          )}
-        </div>
-      </td>
-      <td
-        data-col="checked"
-        className="py-2.5 pr-4 text-xs whitespace-nowrap text-muted-foreground"
-      >
-        {paused ? (
-          <span className="inline-flex items-center gap-1.5">
-            <StatusDot tone="bad" />
-            {paused}
-          </span>
-        ) : showNext ? (
-          source.nextCheckAt ? (
-            nextCheckLabel(source.nextCheckAt, now)
-          ) : (
-            '—'
-          )
-        ) : checkedAt ? (
-          relativeTime(checkedAt, now)
-        ) : (
-          'not yet'
-        )}
-      </td>
-      <td data-col="actions" className="py-1 pr-1">
-        <RowActions
+        <RowAttention
           source={source}
-          checking={checkingNow}
           canSolve={canSolve}
           attentionBusy={attentionBusy}
-          onCheckNow={onCheckNow}
           onResolve={onResolve}
           onAttention={onAttention}
         />
-      </td>
-    </tr>
+      </div>
+      <span data-price-note>
+        <CheckedNote
+          source={source}
+          section={section}
+          paused={laneNote(lanes, source, hourCycle, now)}
+          checkedAt={source.lastCheckedAt}
+          now={now}
+        />
+      </span>
+      <RowActions
+        source={source}
+        checking={checkingNow}
+        onCheckNow={onCheckNow}
+        storePage
+      />
+    </div>
   )
 }
 
@@ -937,26 +1167,18 @@ function RetireRow({
 }) {
   if (!source.retireHint) return null
   return (
-    <tr
-      data-price-retire-row
-      className={cn(
-        'border-b border-[var(--bladevault-line)]/60',
-        selected && 'bg-[var(--bladevault-surface-soft)]',
-      )}
-    >
-      <td colSpan={PRICE_GRID_COLUMNS} className="px-1 pb-2.5">
-        <RetireHintNotice
-          hint={source.retireHint}
-          knifeId={source.knife.id}
-          sourceId={source.sourceId}
-          storeName={source.storeName}
-          outOfStockSince={source.since}
-          now={now}
-          onPaused={onPaused}
-          className="max-w-md"
-        />
-      </td>
-    </tr>
+    <div data-price-retire-row data-selected={selected || undefined}>
+      <RetireHintNotice
+        hint={source.retireHint}
+        knifeId={source.knife.id}
+        sourceId={source.sourceId}
+        storeName={source.storeName}
+        outOfStockSince={source.since}
+        now={now}
+        onPaused={onPaused}
+        className="max-w-md"
+      />
+    </div>
   )
 }
 
@@ -1008,53 +1230,9 @@ function RoundProgress({
   )
 }
 
-function SortHeader({
-  label,
-  sortKey,
-  sort,
-  onSort,
-}: {
-  label: string
-  sortKey: SortKey
-  sort: Sort
-  onSort: (key: SortKey) => void
-}) {
-  const active = sort?.key === sortKey ? sort.dir : null
-  const Icon =
-    active === 'asc' ? ArrowUp : active === 'desc' ? ArrowDown : ArrowUpDown
-  return (
-    <th
-      aria-sort={
-        active === 'asc'
-          ? 'ascending'
-          : active === 'desc'
-            ? 'descending'
-            : 'none'
-      }
-      // Centred, like every data column after the knife.
-      className="py-2 pr-4 text-center font-medium"
-    >
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        className={cn(
-          'inline-flex items-center gap-1 rounded-sm uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-          active && 'text-foreground',
-        )}
-      >
-        {label}
-        <Icon
-          className={cn('size-3', !active && 'opacity-40')}
-          aria-hidden="true"
-        />
-      </button>
-    </th>
-  )
-}
-
-/** Sort choices for the narrow layout, where the header row is hidden. */
-const MOBILE_SORTS: Array<{ value: string; label: string; sort: Sort }> = [
-  { value: 'default', label: 'By result', sort: null },
+/** Every order of the list; the default one depends on the tab. */
+const SORTS: Array<{ value: string; label: string; sort: Sort }> = [
+  { value: 'default', label: 'Default', sort: null },
   {
     value: 'price-asc',
     label: 'Price, low first',
@@ -1071,16 +1249,44 @@ const MOBILE_SORTS: Array<{ value: string; label: string; sort: Sort }> = [
     sort: { key: 'change', dir: 'asc' },
   },
   {
+    value: 'change-desc',
+    label: 'Biggest 30-day rise',
+    sort: { key: 'change', dir: 'desc' },
+  },
+  {
     value: 'paid-asc',
     label: 'Furthest below regular price',
     sort: { key: 'paid', dir: 'asc' },
+  },
+  {
+    value: 'paid-desc',
+    label: 'Furthest above regular price',
+    sort: { key: 'paid', dir: 'desc' },
   },
   {
     value: 'checked-desc',
     label: 'Recently checked',
     sort: { key: 'checked', dir: 'desc' },
   },
+  {
+    value: 'checked-asc',
+    label: 'Oldest check first',
+    sort: { key: 'checked', dir: 'asc' },
+  },
 ]
+
+/** What the default order is on each tab. */
+function sortLabel(
+  option: { value: string; label: string } | undefined,
+  section: Section,
+) {
+  if (option && option.value !== 'default') return option.label
+  return section === 'drops'
+    ? 'Biggest saving'
+    : section === 'recent'
+      ? 'Newest check'
+      : 'By result'
+}
 
 function sortValueOf(sort: Sort) {
   return sort ? `${sort.key}-${sort.dir}` : 'default'
@@ -1189,12 +1395,7 @@ export function PriceDropsView({
       (store === 'all' || source.laneKey === store) &&
       matchesQuery(source, query),
   )
-  // A grouped row's signals use the knife's best price; a listing's its
-  // own store. The chart is always the knife's (`knifeTrendOf`).
-  const trendOf = (source: MonitoredSource, byKnife: boolean) =>
-    byKnife
-      ? trends?.knives[source.knife.id]
-      : trends?.sources[String(source.sourceId)]
+  // A row's signals and chart are the knife's, across all its stores.
   const knifeTrendOf = (source: MonitoredSource) =>
     trends?.knives[source.knife.id]
   // Every monitored store of a knife, whatever the tab or search shows, so
@@ -1285,7 +1486,7 @@ export function PriceDropsView({
       centerKnife(list, knifeId, 'instant')
     })
     observer.observe(root)
-    const table = list.querySelector('table')
+    const table = list.querySelector('[data-price-list]')
     if (table) observer.observe(table)
     const userEvents = ['wheel', 'touchstart', 'keydown', 'pointerdown']
     for (const type of userEvents)
@@ -1584,56 +1785,80 @@ export function PriceDropsView({
     visibleIds.length > 0 && visibleIds.every((id) => checked.has(id))
   const someChecked = !allChecked && visibleIds.some((id) => checked.has(id))
 
-  const renderRow = (
-    source: MonitoredSource,
-    options: {
-      group?: { count: number; expanded: boolean; onToggle: () => void }
-      ids?: number[]
-      child?: boolean
-      bestMinor?: number | null
-      checkedAt?: string | null
-    } = {},
-  ) => {
-    const ids = options.ids ?? [source.sourceId]
-    const byKnife = Boolean(options.group)
+  const selectAll = (
+    <label className="inline-flex items-center gap-2.5">
+      <Checkbox
+        aria-label="Select every listing shown"
+        checked={allChecked}
+        indeterminate={someChecked}
+        onCheckedChange={() =>
+          setChecked((current) => {
+            const next = new Set(current)
+            for (const id of visibleIds) {
+              if (allChecked) next.delete(id)
+              else next.add(id)
+            }
+            return next
+          })
+        }
+      />
+      {checkedSources.length ? null : 'Select all shown'}
+    </label>
+  )
+
+  const rowProps = (source: MonitoredSource) => ({
+    source,
+    section,
+    lanes,
+    now,
+    checkingNow: checkingIds.has(source.sourceId),
+    hourCycle,
+    canSolve,
+    onSelect: () => selectRow(source.knife.id),
+    onCheckNow: () => void checkOne(source),
+    attentionBusy,
+    onAttention: (request: AttentionActionRequest) =>
+      void runAttention(request),
+    onResolve: () => {
+      setSelected(source.knife.id)
+      setSolveTarget({
+        sourceId: source.sourceId,
+        url: source.url,
+        storeName: source.storeName,
+        status: source.status,
+      })
+    },
+  })
+
+  const renderKnife = (group: KnifeGroup) => {
+    const { lead } = group
+    const ids = group.sources.map((source) => source.sourceId)
     const ticked = ids.filter((id) => checked.has(id)).length
     return (
-      <SourceTableRow
-        key={`${options.child ? 'c' : 'r'}-${source.sourceId}`}
-        source={source}
-        section={section}
-        selected={!options.child && selectedKnife === source.knife.id}
+      <KnifeRow
+        {...rowProps(lead)}
+        selected={selectedKnife === group.knifeId}
         checked={ticked === ids.length ? true : ticked ? 'some' : false}
-        lanes={lanes}
-        now={now}
-        checkingNow={checkingIds.has(source.sourceId)}
-        hourCycle={hourCycle}
-        canSolve={canSolve}
-        trend={options.child ? undefined : trendOf(source, byKnife)}
-        chartTrend={options.child ? undefined : knifeTrendOf(source)}
-        chartStores={
-          options.child
-            ? undefined
-            : chartStoresOf(knifeSources.get(source.knife.id) ?? [source])
+        trend={knifeTrendOf(lead)}
+        chartStores={chartStoresOf(knifeSources.get(group.knifeId) ?? [lead])}
+        // The knife was checked when any store was.
+        checkedAt={
+          section === 'recent'
+            ? latestCheckedAt(group.sources)
+            : lead.lastCheckedAt
         }
-        bestMinor={options.bestMinor}
-        checkedAt={options.checkedAt ?? source.lastCheckedAt}
-        group={options.group}
-        child={options.child}
-        onSelect={() => selectRow(source.knife.id)}
-        onToggleChecked={() => toggleChecked(ids)}
-        onCheckNow={() => void checkOne(source)}
-        attentionBusy={attentionBusy}
-        onAttention={(request) => void runAttention(request)}
-        onResolve={() => {
-          setSelected(source.knife.id)
-          setSolveTarget({
-            sourceId: source.sourceId,
-            url: source.url,
-            storeName: source.storeName,
-            status: source.status,
-          })
+        group={{
+          sources: group.sources,
+          expanded: expanded.has(group.knifeId),
+          onToggle: () =>
+            setExpanded((current) => {
+              const next = new Set(current)
+              if (next.has(group.knifeId)) next.delete(group.knifeId)
+              else next.add(group.knifeId)
+              return next
+            }),
         }}
+        onToggleChecked={() => toggleChecked(ids)}
       />
     )
   }
@@ -1653,21 +1878,11 @@ export function PriceDropsView({
       onAnswered={setNotice}
     />
   ) : null
-  const detailRow = (knifeId: string) =>
+  const details = (knifeId: string) =>
     !narrow && panel && knifeId === selectedKnife ? (
-      <tr key={`detail-${knifeId}`} data-price-detail-row>
-        <td colSpan={PRICE_GRID_COLUMNS} className="px-4 pt-1 pb-4">
-          {/* Zero intrinsic width: the chart, sized in pixels once drawn,
-              must not widen the table past the screen. */}
-          <div
-            role="region"
-            aria-label="Knife prices"
-            className="w-0 min-w-full"
-          >
-            {panel}
-          </div>
-        </td>
-      </tr>
+      <div role="region" aria-label="Knife prices" data-price-detail-row>
+        {panel}
+      </div>
     ) : null
 
   return (
@@ -1740,86 +1955,44 @@ export function PriceDropsView({
             onSelect={selectFromOutside}
           />
 
-          <Card data-price-table className="mt-4 gap-0 overflow-hidden py-0">
-            <div className="space-y-2 border-b border-[var(--bladevault-line)]/60 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                  role="tablist"
-                  aria-label="Price sections"
-                  className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border border-[var(--bladevault-line)] p-0.5"
+          <div data-price-toolbar>
+            <div role="tablist" aria-label="Price sections" data-price-tabs>
+              {SECTIONS.map((value) => {
+                const count =
+                  value === 'recent'
+                    ? null
+                    : sectionRows(value, filtered, monitored, variantsSelling)
+                        .length
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={!showSupervisor && section === value}
+                    onClick={() => changeSection(value)}
+                    data-price-tab
+                  >
+                    {SECTION_LABEL[value]}
+                    {count ? <span data-price-tab-count>{count}</span> : null}
+                  </button>
+                )
+              })}
+              {hasAgentActivity(agent.state) ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={showSupervisor}
+                  onClick={() => setSupervisorChoice(true)}
+                  data-price-tab
                 >
-                  {SECTIONS.map((value) => {
-                    const count =
-                      value === 'recent'
-                        ? null
-                        : sectionRows(
-                            value,
-                            filtered,
-                            monitored,
-                            variantsSelling,
-                          ).length
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        role="tab"
-                        aria-selected={!showSupervisor && section === value}
-                        onClick={() => changeSection(value)}
-                        className={cn(
-                          'rounded-md px-2.5 py-1 text-xs transition-colors sm:text-sm',
-                          !showSupervisor && section === value
-                            ? 'bg-[var(--bladevault-nav-active-bg)] font-semibold text-[var(--bladevault-nav-active-fg)]'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        {SECTION_LABEL[value]}
-                        {count ? (
-                          <span className="ml-1 text-[11px] opacity-75">
-                            {count}
-                          </span>
-                        ) : null}
-                      </button>
-                    )
-                  })}
-                  {hasAgentActivity(agent.state) ? (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="mx-1 my-1 w-px bg-[var(--bladevault-line)]"
-                      />
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={showSupervisor}
-                        onClick={() => setSupervisorChoice(true)}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors sm:text-sm',
-                          showSupervisor
-                            ? 'bg-[var(--bladevault-nav-active-bg)] font-semibold text-[var(--bladevault-nav-active-fg)]'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        <Bot className="size-3.5" aria-hidden="true" />
-                        Supervisor
-                      </button>
-                    </>
-                  ) : null}
-                </div>
-                <Link
-                  href="/settings?tab=prices"
-                  className="text-xs text-muted-foreground hover:text-foreground"
-                >
-                  Monitoring settings ›
-                </Link>
-              </div>
-              <div
-                data-price-toolbar
-                className={cn(
-                  'flex flex-wrap items-center gap-2',
-                  showSupervisor && 'hidden',
-                )}
-              >
-                <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
+                  <Bot className="size-3.5" aria-hidden="true" />
+                  Supervisor
+                </button>
+              ) : null}
+            </div>
+            <div data-price-controls>
+              <div data-price-tools className={cn(showSupervisor && 'hidden')}>
+                <div className="relative min-w-[12rem] flex-1 sm:w-60 sm:flex-none">
                   <Search
                     className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
@@ -1857,32 +2030,33 @@ export function PriceDropsView({
                     ))}
                   </SelectContent>
                 </Select>
-                <div className="sm:hidden">
-                  <Select
-                    value={sortValueOf(sort)}
-                    onValueChange={(value) =>
-                      setSort(
-                        MOBILE_SORTS.find((option) => option.value === value)
-                          ?.sort ?? null,
-                      )
-                    }
-                  >
-                    <SelectTrigger aria-label="Sort listings">
-                      <SelectValue>
-                        {MOBILE_SORTS.find(
+                <Select
+                  value={sortValueOf(sort)}
+                  onValueChange={(value) =>
+                    setSort(
+                      SORTS.find((option) => option.value === value)?.sort ??
+                        null,
+                    )
+                  }
+                >
+                  <SelectTrigger aria-label="Sort listings">
+                    <SelectValue>
+                      {sortLabel(
+                        SORTS.find(
                           (option) => option.value === sortValueOf(sort),
-                        )?.label ?? 'By result'}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {MOBILE_SORTS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                        ),
+                        section,
+                      )}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SORTS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {sortLabel(option, section)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 {filtering ? (
                   <Button
                     type="button"
@@ -1897,126 +2071,142 @@ export function PriceDropsView({
                   </Button>
                 ) : null}
               </div>
-              {checkedSources.length && !showSupervisor ? (
-                <div
-                  data-price-bulk
-                  role="toolbar"
-                  aria-label="Bulk actions"
-                  className="flex flex-wrap items-center gap-2 rounded-lg bg-[var(--bladevault-surface-soft)] px-2.5 py-1.5 text-sm"
+              <Link
+                href="/settings?tab=prices"
+                className={cn(
+                  buttonVariants({ variant: 'outline', size: 'icon' }),
+                  'text-muted-foreground',
+                )}
+                aria-label="Monitoring settings"
+                title="Monitoring settings"
+              >
+                <SlidersHorizontal className="size-4" />
+              </Link>
+            </div>
+          </div>
+          <Card data-price-table className="gap-0 overflow-hidden py-0">
+            {checkedSources.length && !showSupervisor ? (
+              <div
+                data-price-bulk
+                role="toolbar"
+                aria-label="Bulk actions"
+                data-price-select
+              >
+                {selectAll}
+                <span className="font-medium">
+                  {checkedSources.length}{' '}
+                  {checkedSources.length === 1 ? 'listing' : 'listings'}{' '}
+                  selected
+                </span>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={bulkBusy}
+                  onClick={() => startBulk({ kind: 'check' })}
                 >
-                  <span className="font-medium">
-                    {checkedSources.length}{' '}
-                    {checkedSources.length === 1 ? 'listing' : 'listings'}{' '}
-                    selected
-                  </span>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={bulkBusy}
-                    onClick={() => startBulk({ kind: 'check' })}
-                  >
-                    Check now
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={bulkBusy}
-                    onClick={() => startBulk({ kind: 'pause' })}
-                  >
-                    Pause
-                  </Button>
-                  {checkedTrouble.length ? (
-                    <>
-                      <LaterMenu
-                        disabled={bulkBusy || attentionBusy}
-                        label="Check the selected pages again later"
-                        onLater={(days) =>
-                          void runAttention({
-                            action: 'snooze',
-                            days,
-                            sourceIds: checkedTrouble.map(
-                              (source) => source.sourceId,
-                            ),
-                          })
-                        }
-                      />
-                      {checkedReview.length ? (
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          disabled={bulkBusy || attentionBusy}
-                          title="Confirm the prices AI doubts on the selected pages"
-                          onClick={() =>
-                            void runAttention({
-                              action: 'accept',
-                              sourceIds: checkedReview.map(
-                                (source) => source.sourceId,
-                              ),
-                            })
-                          }
-                        >
-                          Price is right ({checkedReview.length})
-                        </Button>
-                      ) : null}
+                  Check now
+                </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={bulkBusy}
+                  onClick={() => startBulk({ kind: 'pause' })}
+                >
+                  Pause
+                </Button>
+                {checkedTrouble.length ? (
+                  <>
+                    <LaterMenu
+                      disabled={bulkBusy || attentionBusy}
+                      label="Check the selected pages again later"
+                      onLater={(days) =>
+                        void runAttention({
+                          action: 'snooze',
+                          days,
+                          sourceIds: checkedTrouble.map(
+                            (source) => source.sourceId,
+                          ),
+                        })
+                      }
+                    />
+                    {checkedReview.length ? (
                       <Button
                         size="xs"
                         variant="outline"
                         disabled={bulkBusy || attentionBusy}
-                        title="Remove the selected store pages; the knife's own product link is paused instead"
+                        title="Confirm the prices AI doubts on the selected pages"
                         onClick={() =>
                           void runAttention({
-                            action: 'remove',
-                            sourceIds: checkedTrouble.map(
+                            action: 'accept',
+                            sourceIds: checkedReview.map(
                               (source) => source.sourceId,
                             ),
                           })
                         }
                       >
-                        Remove
+                        Price is right ({checkedReview.length})
                       </Button>
-                    </>
-                  ) : null}
-                  <Select
-                    value={null}
-                    onValueChange={(value) => {
-                      if (value)
-                        startBulk({
-                          kind: 'mode',
-                          mode: value as PriceWatchMode,
+                    ) : null}
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={bulkBusy || attentionBusy}
+                      title="Remove the selected store pages; the knife's own product link is paused instead"
+                      onClick={() =>
+                        void runAttention({
+                          action: 'remove',
+                          sourceIds: checkedTrouble.map(
+                            (source) => source.sourceId,
+                          ),
                         })
-                    }}
-                    disabled={bulkBusy}
-                  >
-                    <SelectTrigger size="sm" aria-label="Set monitoring mode">
-                      <SelectValue placeholder="Set mode…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(Object.keys(MODE_LABEL) as PriceWatchMode[]).map(
-                        (mode) => (
-                          <SelectItem key={mode} value={mode}>
-                            {MODE_LABEL[mode]}
-                          </SelectItem>
-                        ),
-                      )}
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    disabled={bulkBusy}
-                    onClick={() => setChecked(new Set())}
-                  >
-                    Clear selection
-                  </Button>
-                  {bulkBusy ? (
-                    <Loader2
-                      className="size-3.5 animate-spin text-muted-foreground"
-                      aria-label="Working"
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </>
+                ) : null}
+                <Select
+                  value={null}
+                  onValueChange={(value) => {
+                    if (value)
+                      startBulk({
+                        kind: 'mode',
+                        mode: value as PriceWatchMode,
+                      })
+                  }}
+                  disabled={bulkBusy}
+                >
+                  <SelectTrigger size="sm" aria-label="Set monitoring mode">
+                    <SelectValue placeholder="Set mode…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(MODE_LABEL) as PriceWatchMode[]).map(
+                      (mode) => (
+                        <SelectItem key={mode} value={mode}>
+                          {MODE_LABEL[mode]}
+                        </SelectItem>
+                      ),
+                    )}
+                  </SelectContent>
+                </Select>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={bulkBusy}
+                  onClick={() => setChecked(new Set())}
+                >
+                  Clear selection
+                </Button>
+                {bulkBusy ? (
+                  <Loader2
+                    className="size-3.5 animate-spin text-muted-foreground"
+                    aria-label="Working"
+                  />
+                ) : null}
+              </div>
+            ) : rows.length && !showSupervisor ? (
+              <div data-price-select>{selectAll}</div>
+            ) : null}
             {showSupervisor ? (
               <div role="tabpanel" aria-label="Supervisor">
                 <AgentActivity
@@ -2042,128 +2232,55 @@ export function PriceDropsView({
                   ref={listRef}
                   role="tabpanel"
                   aria-label={SECTION_LABEL[section]}
-                  className="min-w-0 overflow-x-auto px-3 pb-2"
+                  className="min-w-0"
                 >
                   {rows.length ? (
-                    <table
-                      data-price-grid
-                      className="w-full border-collapse text-sm"
-                    >
-                      <thead>
-                        <tr className="border-b border-[var(--bladevault-line)] text-left text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
-                          <th className="w-7 py-2 pr-2 pl-1 font-medium">
-                            <Checkbox
-                              aria-label="Select every listing shown"
-                              checked={allChecked}
-                              indeterminate={someChecked}
-                              onCheckedChange={() =>
-                                setChecked((current) => {
-                                  const next = new Set(current)
-                                  for (const id of visibleIds) {
-                                    if (allChecked) next.delete(id)
-                                    else next.add(id)
+                    <ul data-price-list>
+                      {groups.map((group) => (
+                        <li key={group.knifeId}>
+                          {renderKnife(group)}
+                          {expanded.has(group.knifeId) &&
+                          group.sources.length > 1 ? (
+                            <div data-price-store-rows>
+                              {group.sources.map((source) => (
+                                <StoreRow
+                                  key={source.sourceId}
+                                  {...rowProps(source)}
+                                  checked={checked.has(source.sourceId)}
+                                  bestMinor={
+                                    hasBuyablePrice(group.lead) &&
+                                    group.lead.currency === source.currency
+                                      ? group.lead.priceMinor
+                                      : null
                                   }
-                                  return next
-                                })
-                              }
-                            />
-                          </th>
-                          <th className="py-2 pr-3 font-medium">Knife</th>
-                          <th className="py-2 pr-4 font-medium">
-                            <span className="sr-only">Status</span>
-                          </th>
-                          <SortHeader
-                            label="Price"
-                            sortKey="price"
-                            sort={sort}
-                            onSort={(key) => setSort(nextSort(sort, key))}
-                          />
-                          <th className="py-2 pr-4 font-medium">
-                            <span className="sr-only">
-                              Against the regular price
-                            </span>
-                          </th>
-                          <SortHeader
-                            label="Trend · 30d"
-                            sortKey="paid"
-                            sort={sort}
-                            onSort={(key) => setSort(nextSort(sort, key))}
-                          />
-                          {section === 'attention' ? (
-                            <th className="py-2 pr-1 text-center font-medium">
-                              Next check
-                            </th>
-                          ) : (
-                            <SortHeader
-                              label="Checked"
-                              sortKey="checked"
-                              sort={sort}
-                              onSort={(key) => setSort(nextSort(sort, key))}
-                            />
-                          )}
-                          <th className="py-2 pr-1 font-medium">
-                            <span className="sr-only">Actions</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {groups.map((group) => {
-                          const open = expanded.has(group.knifeId)
-                          return (
-                            <Fragment key={group.knifeId}>
-                              {renderRow(group.lead, {
-                                ids: group.sources.map((s) => s.sourceId),
-                                // The knife was checked when any store was.
-                                checkedAt:
-                                  section === 'recent'
-                                    ? latestCheckedAt(group.sources)
-                                    : undefined,
-                                group: {
-                                  count: group.sources.length,
-                                  expanded: open,
-                                  onToggle: () =>
-                                    setExpanded((current) => {
-                                      const next = new Set(current)
-                                      if (next.has(group.knifeId))
-                                        next.delete(group.knifeId)
-                                      else next.add(group.knifeId)
-                                      return next
-                                    }),
-                                },
-                              })}
-                              {open && group.sources.length > 1
-                                ? group.sources.map((source) =>
-                                    renderRow(source, {
-                                      child: true,
-                                      bestMinor: group.lead.priceMinor,
-                                    }),
-                                  )
-                                : null}
-                              {/* Needs attention keeps the Pause suggestion
-                                  of each store that may be gone for good. */}
-                              {section === 'attention'
-                                ? group.sources.map((source) => (
-                                    <RetireRow
-                                      key={`${source.sourceId}-retire`}
-                                      source={source}
-                                      selected={
-                                        selectedKnife === source.knife.id
-                                      }
-                                      now={now}
-                                      onPaused={() =>
-                                        setVersion((value) => value + 1)
-                                      }
-                                    />
-                                  ))
-                                : null}
-                              {detailRow(group.knifeId)}
-                            </Fragment>
-                          )
-                        })}
-                      </tbody>
-                    </table>
+                                  onToggleChecked={() =>
+                                    toggleChecked([source.sourceId])
+                                  }
+                                />
+                              ))}
+                            </div>
+                          ) : null}
+                          {/* Needs attention keeps the Pause suggestion of
+                              each store that may be gone for good. */}
+                          {section === 'attention'
+                            ? group.sources.map((source) => (
+                                <RetireRow
+                                  key={`${source.sourceId}-retire`}
+                                  source={source}
+                                  selected={selectedKnife === source.knife.id}
+                                  now={now}
+                                  onPaused={() =>
+                                    setVersion((value) => value + 1)
+                                  }
+                                />
+                              ))
+                            : null}
+                          {details(group.knifeId)}
+                        </li>
+                      ))}
+                    </ul>
                   ) : (
-                    <p className="py-6 text-sm text-muted-foreground">
+                    <p className="px-4 py-6 text-sm text-muted-foreground">
                       {filtering
                         ? 'Nothing here matches the search or store filter.'
                         : EMPTY_TEXT[section]}

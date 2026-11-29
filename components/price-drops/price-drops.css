@@ -484,15 +484,170 @@
   color: var(--price-stock);
 }
 
-/* Price table rows follow the Wishlist row: photo, knife and signals; the
-   price with its latest change and regular-price note; the 30-day chart. */
-[data-price-grid] [data-price-thumb] {
+/* Price rows follow the Wishlist row: photo, knife with its actions and
+   signals; the price with its regular-price note; the cheapest stores; the
+   chart in the rest of the width. */
+[data-price-drops] {
+  --price-saving: var(--bladevault-gold, var(--primary));
+}
+/* Classic's gold is a fill colour; its deep title brown is readable. */
+html[data-theme-style='classic'] [data-price-drops] {
+  --price-saving: var(--bladevault-title);
+}
+[data-price-toolbar] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: 16px 0 12px;
+}
+[data-price-tabs],
+[data-price-tools] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+[data-price-tools] {
+  gap: 8px;
+}
+[data-price-controls] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+[data-price-tab] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-price-tab]:hover {
+  color: var(--foreground);
+  background: var(--accent);
+}
+[data-price-tab][aria-selected='true'] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+[data-price-tab]:focus-visible,
+[data-price-name]:focus-visible,
+[data-price-store-rows] [data-price-store-name]:focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
+  outline-offset: 2px;
+}
+[data-price-tab-count] {
+  font-size: 11px;
+  opacity: 0.75;
+}
+[data-price-table] {
+  container: price-table / inline-size;
+}
+/* Select all, or the bulk actions once something is ticked. */
+[data-price-select] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bladevault-surface-soft);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+[data-price-select][data-price-bulk] {
+  color: var(--foreground);
+  font-size: 13px;
+}
+[data-price-list] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-price-list] > li + li {
+  border-top: 1px solid var(--border);
+}
+[data-price-row] {
+  display: grid;
+  grid-template-columns:
+    16px 60px minmax(230px, 320px) 150px minmax(230px, 280px)
+    minmax(260px, 1fr);
+  gap: 20px;
+  align-items: center;
+  padding: 12px 16px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+[data-price-row]:hover,
+[data-price-store-row]:hover {
+  background: var(--bladevault-surface-soft);
+}
+[data-price-row] > * {
+  min-width: 0;
+}
+[data-price-row] [data-price-thumb] {
   background: var(--muted);
 }
-[data-price-grid] [data-price-thumb] img {
+[data-price-row] [data-price-thumb] img {
   object-fit: contain;
 }
-/* "4 stores ›" expands the knife's store rows. */
+[data-price-title-line] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+[data-price-name] {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-price-name]:hover {
+  text-decoration: underline;
+}
+[data-price-row-actions] {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+[data-price-pills] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+[data-price-info] > [data-price-pills] {
+  margin-top: 4px;
+}
+[data-price-info] > [data-price-pills]:empty {
+  display: none;
+}
+[data-price-signals] {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* "5 of 8 stores" expands the knife's store rows. */
 [data-price-stores] {
   display: inline-flex;
   align-items: center;
@@ -523,48 +678,41 @@
 [data-price-stores][aria-expanded='true'] svg {
   transform: rotate(90deg);
 }
-[data-price-signals] {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
+.pd-badge[data-price-signal='low'],
+.pd-badge[data-price-signal='sale'] {
+  --pd-color: var(--price-drop);
 }
-.pd-badge[data-price-signal='low'] {
-  --pd-color: var(--primary);
+.pd-badge[data-price-signal='above'] {
+  --pd-color: var(--price-rise);
+}
+[data-price-price] {
+  display: grid;
+  justify-items: end;
+  text-align: right;
 }
 [data-price-cell] {
   display: grid;
-  justify-items: center;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+  justify-items: inherit;
   white-space: nowrap;
 }
-[data-price-line] {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-}
 [data-price-line] b {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
 }
 [data-price-cell][data-stale] b {
   color: var(--muted-foreground);
   font-weight: 600;
 }
-[data-price-grid] tr[data-child] [data-price-line] b {
-  font-size: 13.5px;
-  font-weight: 600;
-}
 [data-price-note] {
   color: var(--muted-foreground);
   font-size: 12px;
 }
-[data-price-note]:empty {
+[data-price-cell] [data-price-note]:empty {
   display: none;
 }
 [data-price-save] {
-  color: color-mix(in srgb, var(--price-drop) 85%, var(--foreground));
-  font-weight: 600;
+  color: color-mix(in srgb, var(--price-saving) 85%, var(--foreground));
+  font-weight: 650;
 }
 [data-price-over] {
   color: color-mix(in srgb, var(--price-rise) 85%, var(--foreground));
@@ -572,55 +720,223 @@
 }
 [data-price-trend] {
   display: grid;
+  gap: 5px;
+}
+
+/* The cheapest stores selling it now. */
+[data-price-best-stores],
+[data-price-best-stores] ul {
+  display: grid;
   gap: 2px;
-  text-align: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+}
+[data-price-best-stores] li > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(52px, auto);
+  gap: 10px;
+  align-items: baseline;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+[data-price-best-stores] li > a:hover {
+  background: var(--muted);
+}
+[data-price-best-stores] li > a:focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
+  outline-offset: 1px;
+}
+[data-price-best-stores] li[data-best] > * {
+  background: color-mix(in srgb, var(--price-drop) 10%, transparent);
+  font-weight: 600;
+}
+[data-price-best-stores] li[data-best] > a:hover {
+  background: color-mix(in srgb, var(--price-drop) 16%, transparent);
+}
+[data-price-best-stores] > [data-price-stores] {
+  justify-self: start;
+  margin-left: 6px;
+  color: var(--muted-foreground);
+}
+[data-price-store-name] {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+[data-price-store-name] svg {
+  color: var(--muted-foreground);
+}
+[data-price-store-dot] {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--store-light);
+}
+html.dark [data-price-store-dot],
+html[data-theme-mode='dark'] [data-price-store-dot] {
+  background: var(--store-dark);
+}
+[data-price-store-diff] {
+  color: var(--muted-foreground);
+  text-align: right;
+}
+li[data-best] [data-price-store-diff] {
+  color: color-mix(in srgb, var(--price-drop) 85%, var(--foreground));
 }
 
-/* Every column after the knife is centred. Status and chip take only the
-   width they need and stay empty when a row has nothing to show. The
-   trend column holds the full 260px chart (plus its padding): the knife
-   column takes all spare width, so without a minimum the chart would
-   shrink to its own. */
-[data-price-grid] th,
-[data-price-grid] td[data-col]:not([data-col='check'], [data-col='knife']) {
-  text-align: center;
-}
-[data-price-grid] th:nth-child(-n + 2) {
-  text-align: left;
-}
-[data-price-grid] td[data-col='status'],
-[data-price-grid] td[data-col='chip'] {
-  width: 1%;
-  white-space: nowrap;
-}
-[data-price-grid] td[data-col='trend'] {
-  min-width: 276px;
-}
-
-/* Price table: the selected knife is marked by more than its background,
-   and row actions stay quiet until the row is hovered or focused. */
-[data-price-grid] tr[data-selected] {
-  box-shadow: inset 3px 0 0 var(--bladevault-gold, var(--foreground));
-}
-[data-price-grid] tr[data-child] {
+/* Every store of an expanded knife. */
+[data-price-store-rows] {
+  padding: 2px 16px 8px 112px;
+  border-top: 1px dashed var(--border);
   background: color-mix(
     in srgb,
     var(--bladevault-surface-soft) 55%,
     transparent
   );
 }
-@media (hover: hover) and (min-width: 640px) {
-  [data-price-grid] [data-price-row-actions] {
-    opacity: 0.35;
-    transition: opacity 0.12s;
-  }
-  [data-price-grid] tr:hover [data-price-row-actions],
-  [data-price-grid] tr:focus-within [data-price-row-actions],
-  [data-price-grid] tr[data-selected] [data-price-row-actions] {
-    opacity: 1;
-  }
+[data-price-store-row] {
+  display: grid;
+  grid-template-columns:
+    16px minmax(130px, 220px) 150px 120px minmax(0, 1fr)
+    auto auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+[data-price-store-row] + [data-price-store-row] {
+  border-top: 1px solid var(--border);
+}
+[data-price-store-row] [data-price-line] b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+[data-price-retire-row] {
+  padding: 0 16px 10px 112px;
 }
 
+/* The selected knife is marked by more than its background: the bar keeps
+   the row and its open details one item. */
+[data-price-row][data-selected],
+[data-price-retire-row][data-selected],
+[data-price-detail-row] {
+  background: var(--bladevault-surface-soft);
+  box-shadow: inset 3px 0 0 var(--bladevault-gold, var(--foreground));
+}
+[data-price-row][data-selected]:has(~ [data-price-detail-row]) {
+  background: color-mix(
+    in srgb,
+    var(--foreground) 7%,
+    var(--bladevault-surface-soft)
+  );
+}
+[data-price-detail-row] {
+  min-width: 0;
+  padding: 10px 16px 16px;
+  border-top: 1px dashed var(--border);
+}
+
+/* Widths follow the list, not the window, so the sidebar counts. Rows take
+   two lines, then one column. */
+@container price-table (max-width: 1180px) {
+  [data-price-row] {
+    grid-template-columns: 16px 60px minmax(220px, 270px) minmax(0, 1fr) 150px;
+    row-gap: 10px;
+  }
+  [data-price-info] {
+    grid-column: 3 / 5;
+  }
+  [data-price-price] {
+    grid-row: 1;
+    grid-column: 5;
+  }
+  [data-price-row-stores] {
+    grid-row: 2;
+    grid-column: 3;
+  }
+  [data-price-trend] {
+    grid-row: 2;
+    grid-column: 4 / 6;
+  }
+  [data-price-store-rows],
+  [data-price-retire-row] {
+    padding-left: 16px;
+  }
+}
+@container price-table (max-width: 900px) {
+  [data-price-row] {
+    grid-template-columns: 16px 60px minmax(0, 1fr) auto;
+  }
+  [data-price-info] {
+    grid-column: 3;
+  }
+  [data-price-price] {
+    grid-column: 4;
+  }
+  [data-price-row-stores] {
+    grid-column: 3 / -1;
+    max-width: 360px;
+  }
+  [data-price-trend] {
+    grid-row: 3;
+    grid-column: 3 / -1;
+  }
+  [data-price-store-row] {
+    grid-template-columns: 16px minmax(0, 1fr) auto auto;
+    gap: 2px 12px;
+    padding: 8px 0;
+  }
+  /* Placed by name: the checkbox adds a hidden input beside it. */
+  [data-price-store-row] > [data-price-store-name] {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  [data-price-store-row] > [data-price-cell] {
+    grid-row: 1;
+    grid-column: 3;
+    justify-items: end;
+  }
+  [data-price-store-row] > [data-price-cell] ~ * {
+    grid-column: 2 / -1;
+  }
+  [data-price-store-row] > [data-price-row-actions] {
+    grid-row: 1;
+    grid-column: 4;
+  }
+  [data-price-store-row] > :is([data-price-note], [data-price-pills]):empty {
+    display: none;
+  }
+}
+@container price-table (max-width: 640px) {
+  [data-price-row] {
+    grid-template-columns: 16px 52px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    padding: 12px;
+  }
+  [data-price-row] [data-price-thumb] {
+    width: 52px;
+  }
+  [data-price-info],
+  [data-price-price],
+  [data-price-row-stores],
+  [data-price-trend] {
+    grid-row: auto;
+    grid-column: 3;
+  }
+  [data-price-price] {
+    justify-items: start;
+    text-align: left;
+  }
+}
 /* Price details opened under a table row: a wide chart beside the stats
    and sources, stacked when the table is narrow. */
 [data-price-detail-body] {
@@ -633,103 +949,6 @@
       'chart stats'
       'chart sources'
       'changes sources';
-  }
-}
-/* The open row is the header of its details: a stronger tint and a dashed
-   line mark where clicking collapses it; the gold bar keeps them one item. */
-[data-price-grid] tr[data-selected]:has(+ tr[data-price-detail-row]) {
-  background: color-mix(
-    in srgb,
-    var(--foreground) 7%,
-    var(--bladevault-surface-soft)
-  );
-  border-bottom: 1px dashed var(--bladevault-line);
-}
-[data-price-grid] tr[data-price-detail-row] {
-  background: var(--bladevault-surface-soft);
-  box-shadow: inset 3px 0 0 var(--bladevault-gold, var(--foreground));
-}
-
-/* Narrow screens: each listing is a card so price and change stay visible;
-   the knife panel opens as a sheet instead of below every row. */
-@media (max-width: 639px) {
-  [data-price-grid] thead {
-    display: none;
-  }
-  [data-price-grid] tbody tr {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      'check knife knife'
-      'check status status'
-      'check price chip'
-      'check trend trend'
-      'check checked actions';
-    align-items: center;
-    gap: 4px 10px;
-    padding: 10px 2px;
-  }
-  [data-price-grid] tbody td {
-    padding: 0;
-  }
-  [data-price-grid] td[data-col]:not([data-col='check'], [data-col='knife']) {
-    text-align: left;
-  }
-  [data-price-grid] td[data-col='status']:empty {
-    display: none;
-  }
-  [data-price-grid] td[data-col='check'] {
-    grid-area: check;
-    align-self: start;
-    padding-top: 8px;
-  }
-  [data-price-grid] td[data-col='knife'] {
-    grid-area: knife;
-    width: auto;
-    min-width: 0;
-    max-width: none;
-  }
-  [data-price-grid] td[data-col='knife'] > div {
-    padding-left: 0;
-  }
-  [data-price-grid] td[data-col='status'] {
-    grid-area: status;
-    width: auto;
-  }
-  [data-price-grid] td[data-col='status'] [data-price-signals] {
-    justify-content: flex-start;
-  }
-  [data-price-grid] td[data-col='price'] {
-    grid-area: price;
-  }
-  /* `:is` matches the centring rule's weight, so the chip sits right. */
-  [data-price-grid] td[data-col]:is([data-col='chip']) {
-    grid-area: chip;
-    width: auto;
-    text-align: right;
-  }
-  [data-price-grid] td[data-col='price'] [data-price-cell] {
-    justify-items: start;
-    text-align: left;
-  }
-  [data-price-grid] td[data-col='trend'] {
-    grid-area: trend;
-    min-width: 0;
-  }
-  [data-price-grid] td[data-col='trend'] [data-price-trend] {
-    justify-items: start;
-  }
-  [data-price-grid] td[data-col='trend'] [data-trend-note] {
-    width: auto;
-    margin-inline: 0;
-    justify-content: flex-start;
-    gap: 10px;
-  }
-  [data-price-grid] td[data-col='checked'] {
-    grid-area: checked;
-  }
-  [data-price-grid] td[data-col='actions'] {
-    grid-area: actions;
   }
 }
 [data-price-sheet] {

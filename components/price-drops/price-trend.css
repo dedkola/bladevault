@@ -1,17 +1,56 @@
 /* Row price chart for Price Drops and Wishlist (an ECharts chart, see
    row-price-chart-model.ts). The line takes --trend-down, --trend-up and
    --trend-flat when an ancestor sets them. */
-/* The mockup's row size (the max-width set inline), filling its cell. */
 [data-trend-spark] {
-  width: 100%;
-  margin-inline: auto;
+  position: relative;
+  min-width: 0;
+  height: 84px;
   cursor: crosshair;
   touch-action: pan-y;
 }
-@media (max-width: 639px) {
-  [data-trend-spark] {
-    margin-inline: 0;
-  }
+/* A faint line per day behind the chart, inset like the chart's grid. */
+[data-trend-grid] {
+  position: absolute;
+  inset: 0 3px;
+  pointer-events: none;
+}
+[data-trend-grid] > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--border);
+}
+[data-trend-head] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+[data-trend-change] {
+  font-weight: 650;
+}
+[data-trend-change='down'] {
+  color: color-mix(in srgb, var(--price-drop) 85%, var(--foreground));
+}
+[data-trend-change='up'] {
+  color: color-mix(in srgb, var(--price-rise) 85%, var(--foreground));
+}
+[data-trend-ticks] {
+  position: relative;
+  height: 14px;
+  margin: 0 3px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 14px;
+}
+[data-trend-ticks] > span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
 }
 /* The current price against the regular price; the arrow keeps it
    readable without colour. */
@@ -34,31 +73,15 @@
   color: var(--muted-foreground);
 }
 [data-trend-chip='down'] {
-  --trend-chip: var(--trend-down, var(--price-drop, #2f7d46));
+  --trend-chip: var(--price-saving, var(--price-drop, #2f7d46));
 }
 [data-trend-chip='up'] {
   --trend-chip: var(--trend-up, var(--price-rise, #b4232a));
 }
-[data-trend-note] {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-  margin-inline: auto;
-  color: var(--muted-foreground);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 [data-trend-empty] {
   color: var(--muted-foreground);
   font-size: 11px;
-  text-align: right;
 }
-[data-trend-regular-note] {
-  color: var(--muted-foreground);
-}
-
 /* Row chart tooltip: the moment, the best price, each store, your price. */
 [data-row-chart-tip] {
   display: grid;

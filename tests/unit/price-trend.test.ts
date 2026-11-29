@@ -110,21 +110,21 @@ describe('PriceTrend', () => {
   const render = (props: Parameters<typeof PriceTrend>[0]) =>
     renderToStaticMarkup(createElement(PriceTrend, props))
 
-  it('leaves the chip to its own column and puts the regular price under the chart', () => {
+  it('puts the gap to the regular price above the chart', () => {
     const html = render({
       trend: amazon,
       currentMinor: 12990,
       regularMinor: 20200,
       label: 'Price at Amazon',
     })
-    expect(html).not.toContain('data-trend-chip')
-    expect(html).toContain('regular $202.00')
+    expect(html).toContain('data-trend-chip="down"')
+    expect(html).toContain('below your price')
     expect(html).toContain(
       'now $129.90, $72.10 (36%) below the regular price $202.00',
     )
   })
 
-  it('colours the chart by the latest move, at the mockup row size', () => {
+  it('colours the chart by the latest move and shows it', () => {
     const html = render({
       trend: amazon,
       currentMinor: 12990,
@@ -132,22 +132,19 @@ describe('PriceTrend', () => {
     })
     // $130.46 → $129.90 was the last move: down.
     expect(html).toContain('data-trend-spark="down"')
-    expect(html).toContain('width:260px;height:54px')
+    expect(html).toContain('data-trend-change="down"')
+    expect(html).toContain('data-trend-ticks')
   })
 
-  it('drops the regular price note without a regular price', () => {
-    const html = render({ trend: amazon, currentMinor: 12990 })
-    expect(html).not.toContain('data-trend-regular-note')
-    expect(html).toContain('data-trend-spark="down"')
-  })
-
-  it('keeps the regular price note when the price is not buyable now', () => {
-    const html = render({
-      trend: amazon,
-      currentMinor: null,
-      regularMinor: 20200,
-    })
-    expect(html).toContain('regular $202.00')
+  it('has no gap without a regular price or a price to buy at', () => {
+    for (const prices of [
+      { currentMinor: 12990 },
+      { currentMinor: null, regularMinor: 20200 },
+    ]) {
+      const html = render({ trend: amazon, ...prices })
+      expect(html).not.toContain('data-trend-chip')
+      expect(html).toContain('data-trend-spark="down"')
+    }
   })
 
   it('says when there is nothing to chart', () => {

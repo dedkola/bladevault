@@ -1,4 +1,8 @@
-import { formatMoney, toMinorUnits } from '@/lib/price-monitor/money'
+import {
+  formatMoney,
+  fromMinorUnits,
+  toMinorUnits,
+} from '@/lib/price-monitor/money'
 import type { ChangeEvent } from '@/lib/price-monitor/insights'
 import type {
   Availability,
@@ -9,6 +13,21 @@ import type {
 export function money(minor: number | null, currency: string | null): string {
   if (minor === null || !currency) return '—'
   return formatMoney(minor, currency)
+}
+
+/** "$215" for compact range and chart labels. */
+export function wholeMoney(minor: number, currency: string | null): string {
+  if (!currency) return '—'
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(fromMinorUnits(minor, currency))
+  } catch {
+    return money(minor, currency)
+  }
 }
 
 /**
