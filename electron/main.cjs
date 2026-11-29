@@ -31,6 +31,7 @@ const priceNotifier = require('./price-notifier.cjs')
 const errorReporting = require('./error-reporting.cjs')
 const claudeDesktopConfig = require('./claude-desktop-config.cjs')
 const whatsNew = require('./whats-new.cjs')
+const serverLog = require('./server-log.cjs')
 const desktopPackage = require('../package.json')
 
 const DEV_SERVER_URL = process.env.ELECTRON_START_URL || 'http://127.0.0.1:3000'
@@ -94,10 +95,22 @@ if (errorReportingState.enabled) {
   )
 }
 
-function captureDesktopError(error, context) {
+function captureDesktopError(error, context, server) {
   if (!Sentry) return
   Sentry.withScope((scope) => {
     scope.setTag('desktop_context', context)
+    // The embedded server's last output, scrubbed like the rest of the
+    // event: contexts are not covered by scrubEvent.
+    if (server && Array.isArray(server.serverOutput)) {
+      const homeDir = os.homedir()
+      scope.setContext('embedded_server', {
+        startup_completed: Boolean(server.startupCompleted),
+        output: server.serverOutput
+          .slice(-20)
+          .map((line) => errorReporting.scrubText(line, homeDir))
+          .join('\n'),
+      })
+    }
     Sentry.captureException(error)
   })
 }
@@ -1094,7 +1107,13 @@ async function getPreferredPort() {
   return reservePort(0)
 }
 
-async function waitForServer(url, timeoutMs = 45000) {
+// Waits for the server this launch started. `child` is that server's own
+// process: the shared serverProcess is cleared the moment it exits, so
+// checking it here would miss a server that died while starting.
+async function waitForServer(
+  url,
+  { child = null, onEarlyExit = null, logPath = null, timeoutMs = 45000 } = {},
+) {
   const deadline = Date.now() + timeoutMs
 
   while (Date.now() < deadline) {
@@ -1107,16 +1126,20 @@ async function waitForServer(url, timeoutMs = 45000) {
       // Server is still starting up.
     }
 
-    if (serverProcess && serverProcess.exitCode !== null) {
-      throw new Error(
-        `Embedded server exited early with code ${serverProcess.exitCode}.`,
-      )
+    if (child && childHasExited(child)) {
+      throw onEarlyExit
+        ? onEarlyExit(child)
+        : new Error(
+            `Embedded server exited early with code ${child.exitCode ?? 'none'}.`,
+          )
     }
 
     await delay(400)
   }
 
-  throw new Error(`Timed out waiting for BladeVault to start at ${url}.`)
+  throw new Error(
+    `Timed out waiting for BladeVault to start at ${url}.${logPath ? `\n\nServer log: ${logPath}` : ''}`,
+  )
 }
 
 async function startEmbeddedServer() {
@@ -1147,6 +1170,13 @@ async function startEmbeddedServer() {
     ...errorReporting.getEmbeddedServerEnv(errorReportingState),
   }
 
+  // A packaged Windows app has no console: keep what the server prints, so
+  // a server that dies while starting can say why.
+  const log = serverLog.createServerLog(app.getPath('userData'), {
+    header: `${app.getVersion()}, port ${port}`,
+  })
+  let started = false
+
   const child = spawn(getNodeExecPath(), [serverEntry], {
     cwd: getServerWorkingDir(),
     env,
@@ -1156,14 +1186,23 @@ async function startEmbeddedServer() {
   liveServerChildren.add(child)
 
   child.stdout.on('data', (chunk) => {
+    log.write('stdout', chunk)
     process.stdout.write(`[bladevault-server] ${chunk}`)
   })
 
   child.stderr.on('data', (chunk) => {
+    log.write('stderr', chunk)
     process.stderr.write(`[bladevault-server] ${chunk}`)
   })
 
+  child.once('error', (error) => {
+    log.note(`could not run the server: ${error.message}`)
+  })
+
   child.once('exit', (code, signal) => {
+    log.note(
+      `server exited (code ${code ?? 'none'}, signal ${signal ?? 'none'})`,
+    )
     liveServerChildren.delete(child)
     const wasCurrentServer = serverProcess === child
     if (wasCurrentServer) {
@@ -1177,6 +1216,7 @@ async function startEmbeddedServer() {
           `Embedded server exited unexpectedly (code ${code ?? 'none'}, signal ${signal ?? 'none'}).`,
         ),
         'embedded-server-exit',
+        { serverOutput: log.tail(), startupCompleted: started },
       )
     }
 
@@ -1188,7 +1228,7 @@ async function startEmbeddedServer() {
     ) {
       dialog.showErrorBox(
         'BladeVault server stopped',
-        `The embedded BladeVault server exited with code ${code ?? 'unknown'}.`,
+        `The embedded BladeVault server exited with code ${code ?? 'unknown'}.\n\nIts log: ${log.path}`,
       )
       // A hidden window would leave nothing to recover with: close it for
       // real, so the tray's Open BladeVault starts a fresh server.
@@ -1201,7 +1241,20 @@ async function startEmbeddedServer() {
   })
 
   const url = `http://127.0.0.1:${port}`
-  await waitForServer(url)
+  await waitForServer(url, {
+    child,
+    logPath: log.path,
+    onEarlyExit: (exited) =>
+      new Error(
+        serverLog.describeEarlyExit({
+          code: exited.exitCode,
+          signal: exited.signalCode,
+          tail: log.tail(),
+          logPath: log.path,
+        }),
+      ),
+  })
+  started = true
   serverOrigin = new URL(url).origin
   return url
 }

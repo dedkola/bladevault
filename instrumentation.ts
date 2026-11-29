@@ -1,8 +1,18 @@
 import * as Sentry from '@sentry/nextjs'
 
+// Each optional step below catches its own failure: an error thrown out of
+// register() stops Next from starting at all, and the desktop app can then
+// only report that its server exited.
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    await import('./lib/sentry/server-init')
+    try {
+      await import('./lib/sentry/server-init')
+    } catch (error) {
+      console.error(
+        '[bladevault-server] Could not start error reporting',
+        error,
+      )
+    }
 
     // The desktop app's stdio MCP bridge finds this server through an endpoint
     // file; publish it at startup so the bridge works before any MCP request.
@@ -38,25 +48,38 @@ export async function register() {
       (process.env.NODE_ENV === 'production' ||
         process.env.BLADEVAULT_PRICE_MONITOR_DEV === '1')
     ) {
-      const { startPriceMonitorWorker } =
-        await import('./lib/price-monitor/worker')
-      startPriceMonitorWorker()
+      try {
+        const { startPriceMonitorWorker } =
+          await import('./lib/price-monitor/worker')
+        startPriceMonitorWorker()
+      } catch (error) {
+        console.error('[price-monitor] Could not start price monitoring', error)
+        Sentry.captureException(error)
+      }
     }
 
     // Stop the price worker, release its lease and exit on SIGTERM/SIGINT,
     // and when the desktop app that started this server is gone: Next alone
     // can wait forever on open connections (lib/server-shutdown).
     if (process.env.NEXT_PHASE !== 'phase-production-build') {
-      const { installServerShutdown } = await import('./lib/server-shutdown')
-      const parentPid = Number(process.env.BLADEVAULT_PARENT_PID)
-      installServerShutdown({
-        parentPid: Number.isInteger(parentPid) ? parentPid : null,
-        stopWorker: async (timeoutMs) => {
-          const { getPriceMonitorWorker } =
-            await import('./lib/price-monitor/worker')
-          await getPriceMonitorWorker().stop({ timeoutMs })
-        },
-      })
+      try {
+        const { installServerShutdown } = await import('./lib/server-shutdown')
+        const parentPid = Number(process.env.BLADEVAULT_PARENT_PID)
+        installServerShutdown({
+          parentPid: Number.isInteger(parentPid) ? parentPid : null,
+          stopWorker: async (timeoutMs) => {
+            const { getPriceMonitorWorker } =
+              await import('./lib/price-monitor/worker')
+            await getPriceMonitorWorker().stop({ timeoutMs })
+          },
+        })
+      } catch (error) {
+        console.error(
+          '[bladevault-server] Could not install the shutdown handler',
+          error,
+        )
+        Sentry.captureException(error)
+      }
     }
   }
 }
