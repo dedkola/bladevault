@@ -75,7 +75,6 @@ function enableOtherStores(
   saveSettings({
     priceMonitoring: {
       ...DEFAULT_PRICE_MONITORING,
-      scope: { kind: 'all', knifeIds: [] },
       ai: {
         ...DEFAULT_PRICE_MONITORING.ai,
         enabled: ai,

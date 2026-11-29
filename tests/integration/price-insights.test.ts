@@ -860,7 +860,6 @@ describe('no out-of-stock alerts for the official site', () => {
     saveSettings({
       priceMonitoring: {
         ...DEFAULT_PRICE_MONITORING,
-        scope: { kind: 'all', knifeIds: [] },
         notify: { ...DEFAULT_PRICE_MONITORING.notify, outOfStock: true },
         ignoreOfficialOutOfStock: true,
       },
@@ -962,7 +961,6 @@ describe('other variants of the model (Other stores)', () => {
     saveSettings({
       priceMonitoring: {
         ...DEFAULT_PRICE_MONITORING,
-        scope: { kind: 'all', knifeIds: [] },
         notify: { ...DEFAULT_PRICE_MONITORING.notify, outOfStock: true },
       },
     })

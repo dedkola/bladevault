@@ -374,24 +374,6 @@ export function PriceMonitoringSettings({
           disabled={disabled}
           onChange={(scope) => update({ scope })}
         />
-        {settings.scope.kind !== 'all' ? (
-          <SettingsRow
-            inline
-            label="Check the rest of the collection in free time"
-            description="Knives outside What to monitor are checked between rounds, at most once a day, and Other stores looks for them too. A round of What to monitor always comes first: the collection waits until it is done. Their prices and drops show on Price Drops; set when they notify in Notifications."
-          >
-            <SettingsSwitch
-              aria-label="Check the rest of the collection in free time"
-              checked={settings.collectionPass.enabled}
-              disabled={off}
-              onCheckedChange={(enabled) =>
-                update({
-                  collectionPass: { ...settings.collectionPass, enabled },
-                })
-              }
-            />
-          </SettingsRow>
-        ) : null}
         <SettingsRow
           inline
           label="Skip sold knives"

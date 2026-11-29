@@ -24,8 +24,8 @@ describe('settings persistence', () => {
       priceMonitoring: {
         ...getSettings().priceMonitoring,
         enabled: false,
-        scope: { kind: 'wishlist', knifeIds: ['k1'] },
-        collectionPass: { enabled: true, superSalePercent: 40 },
+        scope: { kind: 'everything', knifeIds: ['k1'] },
+        collectionPass: { superSalePercent: 40 },
         schedule: { intervalHours: 6, slowOutOfStock: false },
         pacing: { minGapSeconds: 90 },
         notify: {
@@ -88,8 +88,8 @@ describe('settings persistence', () => {
       enabled: false,
       skipSoldKnives: true,
       ignoreOfficialOutOfStock: false,
-      scope: { kind: 'wishlist', knifeIds: ['k1'] },
-      collectionPass: { enabled: true, superSalePercent: 40 },
+      scope: { kind: 'everything', knifeIds: ['k1'] },
+      collectionPass: { superSalePercent: 40 },
       schedule: { intervalHours: 6, slowOutOfStock: false },
       pacing: { minGapSeconds: 90 },
       notify: {
@@ -322,5 +322,40 @@ describe('settings persistence', () => {
       .prepare('UPDATE settings SET value = ? WHERE key = ?')
       .run('wide', 'knife_detail_panel_width')
     expect(getSettings().knifeDetailPanelWidth).toBeNull()
+  })
+
+  it('reads What to monitor as saved by 2.6.4', async () => {
+    vault = await createTempVault('bladevault-settings-')
+    const stored = (value: object) => {
+      getLocalDb()
+        .prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+        .run('price_monitoring', JSON.stringify({ enabled: true, ...value }))
+      const { enabled, scope } = getSettings().priceMonitoring
+      return [scope.kind, enabled]
+    }
+    const collectionPass = { enabled: true, superSalePercent: 40 }
+    const scope = (kind: string, ...knifeIds: string[]) => ({ kind, knifeIds })
+    expect(stored({ scope: scope('wishlist'), collectionPass })).toEqual([
+      'everything',
+      true,
+    ])
+    expect(stored({ scope: scope('all') })).toEqual(['everything', true])
+    expect(stored({ scope: scope('selected', 'x'), collectionPass })).toEqual([
+      'selected',
+      true,
+    ])
+    expect(stored({ scope: scope('selected'), collectionPass })).toEqual([
+      'wishlist',
+      false,
+    ])
+    // Turned back on after that, it stays on.
+    saveSettings({
+      priceMonitoring: { ...getSettings().priceMonitoring, enabled: true },
+    })
+    closeLocalDb()
+    expect(getSettings().priceMonitoring).toMatchObject({
+      enabled: true,
+      scope: { kind: 'wishlist' },
+    })
   })
 })

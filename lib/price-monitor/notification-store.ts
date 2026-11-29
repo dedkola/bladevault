@@ -165,17 +165,9 @@ function countActiveStores(
 function readAlertTier(
   database: Database.Database,
   knifeId: string,
-  settings: Partial<Pick<PriceMonitoringSettings, 'scope' | 'collectionPass'>>,
+  settings: Partial<Pick<PriceMonitoringSettings, 'scope'>>,
 ): MonitorTier {
-  if (
-    !settings.scope ||
-    !settings.collectionPass ||
-    !isCollectionPassOn({
-      scope: settings.scope,
-      collectionPass: settings.collectionPass,
-    })
-  )
-    return 'scope'
+  if (!isCollectionPassOn(settings)) return 'scope'
   const ids = readMonitorScopeKnifeIds(database, settings.scope)
   return ids && !ids.has(knifeId) ? 'collection' : 'scope'
 }

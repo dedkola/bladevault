@@ -12,6 +12,7 @@ import { DesktopNotificationSettings } from '@/components/price-drops/desktop-no
 import { DaysInput } from '@/components/maintenance-settings'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import {
+  isCollectionPassOn,
   PRICE_MONITORING_LIMITS,
   type AchievementSettings,
   type BackupNotificationSettings,
@@ -129,11 +130,7 @@ export function NotificationSettings({
   const updateThresholds = (
     patch: Partial<PriceMonitoringSettings['thresholds']>,
   ) => updatePrice({ thresholds: { ...priceMonitoring.thresholds, ...patch } })
-  // The super-sale rule covers knives the collection pass checks: it needs
-  // What to monitor narrower than everything and the pass switched on.
-  const collectionPassOn =
-    priceMonitoring.scope.kind !== 'all' &&
-    priceMonitoring.collectionPass.enabled
+  const collectionPassOn = isCollectionPassOn(priceMonitoring)
   const ai = priceMonitoring.ai
   const aiOff = !ai.enabled
 
@@ -213,7 +210,7 @@ export function NotificationSettings({
         ))}
         <SettingsRow
           label="Minimum change"
-          description="For knives in What to monitor. Price changes smaller than this don't notify and show as No change on Price Drops, with the small move as a hint. Set it to 0 to count every price change. Stock changes always notify."
+          description="For Wishlist or selected knives. Price changes smaller than this don't notify and show as No change on Price Drops, with the small move as a hint. Set it to 0 to count every price change. Stock changes always notify."
         >
           <NumberField
             aria-label="Minimum price change in percent"
@@ -258,20 +255,19 @@ export function NotificationSettings({
 
       <SettingsSection
         title="Rest of the collection"
-        description="Knives outside What to monitor, checked about once a day after What to monitor. They follow their own rule instead of the settings above."
+        description="Knives outside the Wishlist, checked about once a day after it. They follow their own rule instead of the settings above."
       >
         <SettingsRow
           label="Notify only about a super sale"
           description={
             collectionPassOn ? (
               "These knives send an Inbox message only when a price falls at least this far below the knife's regular price, or reaches its own target price. Smaller drops, increases and stock changes stay on Price Drops."
-            ) : priceMonitoring.scope.kind === 'all' ? (
-              'What to monitor is the whole collection, so every knife follows the settings above.'
             ) : (
               <>
-                Applies while the rest of the collection is checked. Turn on{' '}
+                Applies while the rest of the collection is checked. Set What to
+                monitor to{' '}
                 <SettingsLink tab="prices">
-                  Check the rest of the collection once a day
+                  Everything, Wishlist first
                 </SettingsLink>{' '}
                 in Price monitoring first.
               </>

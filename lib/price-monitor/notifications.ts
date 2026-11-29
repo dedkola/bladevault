@@ -29,7 +29,10 @@
 import type { ChangeEvent } from '@/lib/price-monitor/insights'
 import { formatMoney } from '@/lib/price-monitor/money'
 import type { MonitorTier } from '@/lib/price-monitor/shared'
-import type { PriceMonitoringSettings } from '@/lib/settings-shared'
+import {
+  isCollectionPassOn,
+  type PriceMonitoringSettings,
+} from '@/lib/settings-shared'
 
 export type PriceNotificationKind =
   'drop' | 'increase' | 'out_of_stock' | 'back_in_stock'
@@ -378,7 +381,7 @@ export function notifyReason(
   now: Date = new Date(),
 ): NotifyReason | null {
   if (isPriceAlertMuted(context, now)) return null
-  if (context?.tier === 'collection' && settings.collectionPass?.enabled)
+  if (context?.tier === 'collection' && isCollectionPassOn(settings))
     return collectionNotifyReason(event, settings, context)
   return usualNotify(event, settings, context) ? 'alert' : null
 }

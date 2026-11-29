@@ -1686,7 +1686,7 @@ export type CandidateRow = {
   focusIntervalMs: number | null
   /**
    * scope: in What to monitor (the rounds); collection: the rest of the
-   * collection, checked by the collection pass in free time.
+   * collection, checked after the scope's links.
    */
   tier: MonitorTier
   /**

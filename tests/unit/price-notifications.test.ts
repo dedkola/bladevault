@@ -609,7 +609,8 @@ describe('alert rules (shouldNotify)', () => {
 describe('collection pass: super sales only', () => {
   const COLLECTION: PriceNotificationSettings = {
     ...DEFAULTS,
-    collectionPass: { enabled: true, superSalePercent: 50 },
+    scope: { kind: 'everything', knifeIds: [] },
+    collectionPass: { superSalePercent: 50 },
   }
   // Regular price $200: the super-sale line is $100.
   const collection = (patch: Parameters<typeof alertContext>[0] = {}) =>
@@ -663,7 +664,8 @@ describe('collection pass: super sales only', () => {
   it('follows the configured percent', () => {
     const forty: PriceNotificationSettings = {
       ...DEFAULTS,
-      collectionPass: { enabled: true, superSalePercent: 40 },
+      scope: { kind: 'everything', knifeIds: [] },
+      collectionPass: { superSalePercent: 40 },
     }
     // 140 → 115: 42.5% below $200.
     expect(shouldNotify(drop(14_000, 11_500), forty, collection(), NOW)).toBe(

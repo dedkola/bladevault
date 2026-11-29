@@ -3,15 +3,15 @@ import type { EligibilitySettings } from '@/lib/price-monitor/eligibility'
 import type { PriceMonitorScope } from '@/lib/settings-shared'
 
 /**
- * The knives a monitoring scope covers, or null for the whole collection.
- * The Wishlist is read live, so knives added to it later count and removed
+ * The knives a monitoring scope puts first, or null without a scope (every
+ * knife). Everything puts the Wishlist first, like Wishlist only. The Wishlist is read live, so knives added to it later count and removed
  * ones drop out.
  */
 export function readMonitorScopeKnifeIds(
   database: Database.Database,
   scope: PriceMonitorScope | undefined,
 ): Set<string> | null {
-  if (!scope || scope.kind === 'all') return null
+  if (!scope) return null
   if (scope.kind === 'selected') return new Set(scope.knifeIds)
   const rows = database
     .prepare('SELECT knife_id FROM wishlist_items')
@@ -19,7 +19,7 @@ export function readMonitorScopeKnifeIds(
   return new Set(rows.map((row) => row.knife_id))
 }
 
-/** Existing knives a scope covers, or null for the whole collection. */
+/** Existing knives a scope covers, or null without a scope. */
 export function countMonitorScopeKnives(
   database: Database.Database,
   scope: PriceMonitorScope | undefined,

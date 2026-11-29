@@ -35,7 +35,7 @@ describe('getEligibility', () => {
     expect(
       getEligibility(knife('50', false, 'k2'), 'off', 1, scoped).reason,
     ).toBe('off')
-    // An empty scope (Stop monitoring all) covers nothing; null covers all.
+    // An empty scope covers nothing; null covers all.
     expect(
       getEligibility(knife('50'), 'on', 1, {
         ...scoped,
@@ -52,7 +52,7 @@ describe('getEligibility', () => {
     const pass = {
       skipSoldKnives: true,
       scopeKnifeIds: new Set(['k1']),
-      collectionPass: { enabled: true },
+      scope: { kind: 'everything' as const, knifeIds: [] },
     }
     expect(getEligibility(knife('50'), 'auto', 1, pass)).toEqual({
       monitored: true,
@@ -81,10 +81,10 @@ describe('getEligibility', () => {
     expect(
       getEligibility(knife('50', false, 'k2'), 'auto', 1, {
         ...pass,
-        collectionPass: { enabled: false },
+        scope: { kind: 'wishlist', knifeIds: [] },
       }).reason,
     ).toBe('out_of_scope')
-    // The whole collection has no collection tier.
+    // Without a resolved scope there is no collection tier.
     expect(
       getEligibility(knife('50', false, 'k2'), 'auto', 1, {
         ...pass,

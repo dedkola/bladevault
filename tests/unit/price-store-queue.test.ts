@@ -58,6 +58,22 @@ describe('a store’s next link', () => {
     ])
   })
 
+  it('never puts the rest of the collection before What to monitor', () => {
+    const scope = link()
+    const rest = link({ tier: 'collection', nextCheckAt: NOW - 9 * DAY })
+    const fresh = link({
+      tier: 'collection',
+      lastCheckedAt: null,
+      nextCheckAt: null,
+      priority: 1,
+    })
+    const moved = link({ tier: 'collection', priority: 1 })
+    const watched = link({ tier: 'collection', focus: true })
+    for (const other of [rest, fresh, moved, watched])
+      expect(pickForStore([other, scope], NOW)).toBe(scope)
+    expect(pickForStore([rest, fresh], NOW)).toBe(fresh)
+  })
+
   it('takes the most overdue link for its own interval first', () => {
     // Two hours late on a 6-hour interval beats three hours on a day.
     const daily = link({ nextCheckAt: NOW - 3 * HOUR, intervalMs: DAY })

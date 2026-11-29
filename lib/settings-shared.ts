@@ -445,8 +445,8 @@ export type PriceRoundHours = (typeof PRICE_ROUND_HOURS)[number]
 export type ActiveHours = [number, number]
 
 export const PRICE_MONITOR_SCOPE_KINDS = [
-  'all',
   'wishlist',
+  'everything',
   'selected',
 ] as const
 export type PriceMonitorScopeKind = (typeof PRICE_MONITOR_SCOPE_KINDS)[number]
@@ -456,10 +456,11 @@ export const PRICE_MONITOR_SCOPE_MAX_IDS = 20_000
 
 /**
  * A filter on top of each knife's own mode (Auto, Always monitor, Off):
- * - all: the whole collection.
  * - wishlist (default): knives on the Wishlist, read live, so a knife added
  *   to it later is monitored too.
- * - selected: only `knifeIds`; an empty list monitors nothing.
+ * - everything: the Wishlist first; at each store the rest of the collection
+ *   comes after it, at most once a day, and notifies only about a super sale.
+ * - selected: only `knifeIds`.
  * Knives outside the scope are not checked on schedule, even with Always
  * monitor; their sources, history and modes stay as they are.
  */
@@ -486,13 +487,7 @@ export type PriceMonitoringSettings = {
   ignoreOfficialOutOfStock: boolean
   /** Which knives scheduled monitoring covers; Check now works for any. */
   scope: PriceMonitorScope
-  /**
-   * The rest of the collection (knives outside `scope`): at each store
-   * the scope's links come first; the other knives are checked at most
-   * once a day, and they notify only about a super sale
-   * (a drop to at least `superSalePercent` below the regular price). Has no
-   * effect while the scope is the whole collection.
-   */
+  /** When the rest of the collection notifies (scope `everything`). */
   collectionPass: PriceCollectionPassSettings
   /**
    * Price checks run around the clock, store by store (store-queue.ts):
@@ -705,19 +700,15 @@ export type PriceAiUsage = {
 }
 
 export type PriceCollectionPassSettings = {
-  enabled: boolean
   /** Percent below the regular price that counts as a super sale. */
   superSalePercent: number
 }
 
-/**
- * The collection pass runs: switched on and What to monitor leaves part of
- * the collection out (with the whole collection, the scope covers everything).
- */
+/** The rest of the collection is checked too, after the Wishlist. */
 export function isCollectionPassOn(
-  settings: Pick<PriceMonitoringSettings, 'collectionPass' | 'scope'>,
+  settings: Partial<Pick<PriceMonitoringSettings, 'scope'>>,
 ): boolean {
-  return settings.collectionPass.enabled && settings.scope.kind !== 'all'
+  return settings.scope?.kind === 'everything'
 }
 
 export type PriceNotifyCategories = {
@@ -738,7 +729,7 @@ export const DEFAULT_PRICE_MONITORING: PriceMonitoringSettings = {
   skipSoldKnives: true,
   ignoreOfficialOutOfStock: false,
   scope: DEFAULT_PRICE_MONITOR_SCOPE,
-  collectionPass: { enabled: false, superSalePercent: 50 },
+  collectionPass: { superSalePercent: 50 },
   schedule: {
     intervalHours: 24,
     slowOutOfStock: true,
@@ -1168,11 +1159,11 @@ export function normalizePriceMonitorScope(
   fallback: PriceMonitorScope = DEFAULT_PRICE_MONITOR_SCOPE,
 ): PriceMonitorScope {
   const record = plainObject(value)
+  // Whole collection (up to 2.6.4) became Everything, Wishlist first.
+  const kind = record.kind === 'all' ? 'everything' : record.kind
   return {
-    kind: (PRICE_MONITOR_SCOPE_KINDS as readonly unknown[]).includes(
-      record.kind,
-    )
-      ? (record.kind as PriceMonitorScopeKind)
+    kind: (PRICE_MONITOR_SCOPE_KINDS as readonly unknown[]).includes(kind)
+      ? (kind as PriceMonitorScopeKind)
       : fallback.kind,
     knifeIds: uniqueIds(record.knifeIds, fallback.knifeIds),
   }
@@ -1188,9 +1179,23 @@ export function normalizePriceMonitoring(
   const notify = plainObject(record.notify)
   const thresholds = plainObject(record.thresholds)
   const collectionPass = plainObject(record.collectionPass)
+  let scope =
+    'scope' in record
+      ? normalizePriceMonitorScope(record.scope, fallback.scope)
+      : fallback.scope
+  let enabled =
+    typeof record.enabled === 'boolean' ? record.enabled : fallback.enabled
+  // Settings saved up to 2.6.4: the rest of the collection was a switch of
+  // its own, now part of Everything. Next to Selected knives it is dropped.
+  if (scope.kind === 'wishlist' && collectionPass.enabled === true)
+    scope = { ...scope, kind: 'everything' }
+  // Stop monitoring all (up to 2.6.4) saved an empty selection.
+  if (scope.kind === 'selected' && !scope.knifeIds.length) {
+    scope = { ...scope, kind: 'wishlist' }
+    enabled = false
+  }
   return {
-    enabled:
-      typeof record.enabled === 'boolean' ? record.enabled : fallback.enabled,
+    enabled,
     skipSoldKnives:
       typeof record.skipSoldKnives === 'boolean'
         ? record.skipSoldKnives
@@ -1199,15 +1204,8 @@ export function normalizePriceMonitoring(
       typeof record.ignoreOfficialOutOfStock === 'boolean'
         ? record.ignoreOfficialOutOfStock
         : fallback.ignoreOfficialOutOfStock,
-    scope:
-      'scope' in record
-        ? normalizePriceMonitorScope(record.scope, fallback.scope)
-        : fallback.scope,
+    scope,
     collectionPass: {
-      enabled:
-        typeof collectionPass.enabled === 'boolean'
-          ? collectionPass.enabled
-          : fallback.collectionPass.enabled,
       superSalePercent: boundedInteger(
         collectionPass.superSalePercent,
         PRICE_MONITORING_LIMITS.superSalePercent,

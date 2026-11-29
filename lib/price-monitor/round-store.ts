@@ -5,7 +5,7 @@ import { DISCOVERY_STORES } from '@/lib/price-monitor/discovery-stores'
 import { getEligibility } from '@/lib/price-monitor/eligibility'
 import { retryKey, type RetryReason } from '@/lib/price-monitor/rounds'
 import { withMonitorScope } from '@/lib/price-monitor/scope'
-import type { MonitorTier, PriceWatchMode } from '@/lib/price-monitor/shared'
+import type { PriceWatchMode } from '@/lib/price-monitor/shared'
 import {
   OTHER_STORE_IDS,
   type OtherStoreId,
@@ -137,20 +137,6 @@ export function readLastRound(database: Database.Database): Round | null {
 const WISHLIST_ORDER = `CASE w.lane WHEN 'next' THEN 0 WHEN 'saving' THEN 1
   WHEN 'someday' THEN 2 ELSE 3 END`
 
-/**
- * The knives a round goes through, in order (see orderKnives). A knife
- * counts when monitoring covers it (What to monitor, its watch mode, a
- * regular price) and it has an enabled store link, or Other stores can look
- * for it. Knives of the collection pass are left out.
- */
-export function readRoundKnifeIds(
-  database: Database.Database,
-  settings: PriceMonitoringSettings,
-  options: KnifeListOptions,
-): string[] {
-  return readTierKnifeIds(database, settings, options, 'scope')
-}
-
 type KnifeListOptions = {
   /** Other stores searches run in this round or pass. */
   searches: boolean
@@ -225,11 +211,16 @@ function readNeverSearchedKnifeIds(
   return ids
 }
 
-function readTierKnifeIds(
+/**
+ * The knives a round goes through, in order (see orderKnives). A knife
+ * counts when monitoring covers it (What to monitor, its watch mode, a
+ * regular price) and it has an enabled store link, or Other stores can look
+ * for it. With Everything that is the whole collection, the Wishlist first.
+ */
+export function readRoundKnifeIds(
   database: Database.Database,
   settings: PriceMonitoringSettings,
   options: KnifeListOptions,
-  tier: MonitorTier,
 ): string[] {
   const rows = database
     .prepare(
@@ -284,7 +275,7 @@ function readTierKnifeIds(
       1,
       scoped,
     )
-    return eligibility.monitored && eligibility.tier === tier
+    return eligibility.monitored
   })
   return orderKnives(
     eligible.map((row) => ({

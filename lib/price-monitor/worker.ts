@@ -40,7 +40,10 @@ import {
   type CheckSummary,
   type CheckTrigger,
 } from '@/lib/price-monitor/engine'
-import { countMonitorScopeKnives } from '@/lib/price-monitor/scope'
+import {
+  countMonitorScopeKnives,
+  readMonitorScopeKnifeIds,
+} from '@/lib/price-monitor/scope'
 import { fetchCrawlDelay } from '@/lib/price-monitor/robots'
 import { checkClockJump, monitorHoldMs } from '@/lib/price-monitor/power'
 import {
@@ -568,7 +571,7 @@ export class PriceMonitorWorker {
       const search =
         options.roundOnly || (link && recent.at(-1) === 'search')
           ? null
-          : this.nextSearch(laneKey, context)
+          : this.nextSearch(laneKey, context, link?.tier === 'scope')
       if (search) {
         this.remember(laneKey, 'search')
         void this.track(
@@ -628,11 +631,13 @@ export class PriceMonitorWorker {
 
   /**
    * The Other stores search a store runs next, when the store is ready for
-   * one: What to monitor first, then the knife that waited longest.
+   * one: What to monitor first, then the knife that waited longest. With
+   * `scopeOnly` (a What to monitor link is due) the rest waits.
    */
   private nextSearch(
     laneKey: string,
     context: PassContext,
+    scopeOnly: boolean,
   ): { store: OtherStoreId; knifeId: string } | null {
     if (!context.searches) return null
     for (const store of enabledDiscoveryStores(context.settings)) {
@@ -666,12 +671,13 @@ export class PriceMonitorWorker {
         this.considerWake(context.now + DISCOVERY_IDLE_MS)
         continue
       }
-      const scope = new Set(
-        context.candidates
-          .filter((candidate) => candidate.tier === 'scope')
-          .map((candidate) => candidate.knifeId),
+      const scope = readMonitorScopeKnifeIds(
+        getLocalDb(),
+        context.settings.scope,
       )
-      return { store, knifeId: due.find((id) => scope.has(id)) ?? due[0] }
+      const first = due.find((id) => !scope || scope.has(id))
+      if (!first && scopeOnly) continue
+      return { store, knifeId: first ?? due[0] }
     }
     return null
   }
@@ -706,7 +712,10 @@ export class PriceMonitorWorker {
     const round = await startRound({
       settings,
       trigger: 'manual',
-      intervalMs: frequencyMs(settings.schedule),
+      // How long it may run: the whole collection gets at least a day.
+      intervalMs: collectionPassOn(settings)
+        ? Math.max(frequencyMs(settings.schedule), DAY_MS)
+        : frequencyMs(settings.schedule),
       searches: discoveryActive(settings) && now >= this.discoveryNotBefore,
       now,
     })
@@ -738,6 +747,13 @@ export class PriceMonitorWorker {
         .filter((candidate) => candidate.scheduled)
         .map((candidate) => candidate.sourceId),
     )
+    // Retries outside What to monitor wait while one of its links is due.
+    const scope = readMonitorScopeKnifeIds(getLocalDb(), context.settings.scope)
+    const scopeDue = new Set(
+      this.storeLinks(context)
+        .filter((link) => link.tier === 'scope' && isDue(link, context.now))
+        .map((link) => link.laneKey),
+    )
     for (const task of due) {
       if (started.has(task.laneKey) || this.laneBusy(task.laneKey)) continue
       const obsolete =
@@ -754,6 +770,8 @@ export class PriceMonitorWorker {
         )
         continue
       }
+      if (scope && !scope.has(task.knifeId) && scopeDue.has(task.laneKey))
+        continue
       if (task.kind === 'search' && !context.searches) continue
       const availability =
         task.kind === 'check'
@@ -1220,7 +1238,7 @@ export type QueueSnapshot = {
   slowStores: Array<{ laneKey: string; links: number; cycleMs: number }>
   /**
    * What to monitor: the scope kind and how many existing knives it covers
-   * (null for the whole collection).
+   * puts first.
    */
   scope: { kind: PriceMonitorScopeKind; knives: number | null }
   /**

@@ -12,7 +12,7 @@ import {
 import type { DiscoverySummary } from '@/lib/price-monitor/discovery'
 import type { CheckSummary } from '@/lib/price-monitor/engine'
 import { DISCOVERY_STORES } from '@/lib/price-monitor/discovery-stores'
-import { readRetryTasks } from '@/lib/price-monitor/round-store'
+import { queueRetryNow, readRetryTasks } from '@/lib/price-monitor/round-store'
 import { requestSourceChecks } from '@/lib/price-monitor/store'
 import {
   buildQueueSnapshot,
@@ -23,7 +23,10 @@ import {
 import { getSettings, saveSettings } from '@/lib/settings'
 import { DEFAULT_PRICE_MONITORING } from '@/lib/settings-shared'
 import { getVaultAccessState } from '@/lib/vault-access'
-import { monitorWholeCollection } from '@/tests/helpers/monitor-whole-collection'
+import {
+  monitorWholeCollection,
+  monitorWishlistFirst,
+} from '@/tests/helpers/monitor-whole-collection'
 import { createTempVault, type TempVault } from '@/tests/helpers/temp-vault'
 
 const MIN = 60_000
@@ -336,22 +339,6 @@ const nextCheckAt = (sourceId: number) =>
       .get(sourceId) as { next_check_at: string | null }
   ).next_check_at
 
-function wishlistWithCollectionPass(wishlist: string[]) {
-  const at = new Date(Date.UTC(2026, 10, 1)).toISOString()
-  const insert = getLocalDb().prepare(
-    `INSERT INTO wishlist_items (knife_id, lane, position, added_at, updated_at)
-     VALUES (?, 'next', ?, ?, ?)`,
-  )
-  wishlist.forEach((id, index) => insert.run(id, index, at, at))
-  saveSettings({
-    priceMonitoring: {
-      ...getSettings().priceMonitoring,
-      scope: { kind: 'wishlist', knifeIds: [] },
-      collectionPass: { enabled: true, superSalePercent: 50 },
-    },
-  })
-}
-
 describe('store queues', () => {
   it('checks every store at the same time, each at its own pace', async () => {
     await knife(['https://a.example/1', 'https://b.example/1'])
@@ -456,7 +443,7 @@ describe('store queues', () => {
     await knife(['https://shop.example/2'])
     checkedYesterday()
     roundEvery(6)
-    wishlistWithCollectionPass([wished])
+    monitorWishlistFirst([wished])
     const ids = sourceIds()
     const { worker, pending, finish, advance, now } = harness()
     const start = now()
@@ -496,10 +483,33 @@ describe('store queues', () => {
     saveSettings({
       priceMonitoring: {
         ...getSettings().priceMonitoring,
-        collectionPass: { enabled: false, superSalePercent: 50 },
+        scope: { kind: 'wishlist', knifeIds: [] },
       },
     })
     expect(buildQueueSnapshot(now()).collectionPass).toBeNull()
+  })
+
+  it('holds a supervisor retry of the rest of the collection while a Wishlist link is due', async () => {
+    const wished = await knife(['https://shop.example/1'])
+    await knife(['https://shop.example/2'])
+    checkedYesterday()
+    monitorWishlistFirst([wished])
+    const ids = sourceIds()
+    const { worker, pending, finish, advance, now } = harness()
+    const rest = ids.get('https://shop.example/2')!
+    expect(queueRetryNow(getLocalDb(), { sourceId: rest, now: now() })).toBe(
+      true,
+    )
+    worker.start({ scheduled: true })
+    await worker.pass()
+    expect(pending.map((check) => check.sourceId)).toEqual([
+      ids.get('https://shop.example/1'),
+    ])
+    expect(retryKeys()).toHaveLength(1)
+    await finish()
+    advance(MIN)
+    await worker.pass()
+    expect(pending.map((check) => check.sourceId)).toEqual([rest])
   })
 
   it('makes every link due with Check all now, also where checks are not scheduled', async () => {
@@ -538,6 +548,45 @@ describe('store queues', () => {
     const snapshot = buildQueueSnapshot(now())
     expect(snapshot.round).toBeNull()
     expect(snapshot.lastRound).toMatchObject({ knives: 2 })
+  })
+
+  it('checks the whole collection with Check all now, the Wishlist first', async () => {
+    const rest = await knife(['https://shop.example/1'])
+    const wished = await knife(['https://shop.example/2'])
+    monitorWishlistFirst([wished])
+    roundEvery(6)
+    const ids = sourceIds()
+    const { worker, pending, finish, advance, now } = harness()
+    getLocalDb()
+      .prepare(
+        'UPDATE price_sources SET priority = 0, last_checked_at = ?, next_check_at = ?',
+      )
+      .run(
+        new Date(now() - MIN).toISOString(),
+        new Date(now() + 6 * HOUR).toISOString(),
+      )
+    worker.start({ scheduled: true })
+    const round = await worker.startRoundNow()
+    expect(round?.knifeIds).toEqual([wished, rest])
+    // A slow store has a day for the whole collection, not one interval.
+    expect(round?.intervalMs).toBe(24 * HOUR)
+    for (const url of ['https://shop.example/2', 'https://shop.example/1']) {
+      await worker.pass()
+      expect(pending.map((check) => check.sourceId)).toEqual([ids.get(url)])
+      await finish()
+      advance(MIN)
+    }
+    await worker.pass()
+    expect(buildQueueSnapshot(now()).lastRound).toMatchObject({ knives: 2 })
+
+    // Wishlist only: just the Wishlist.
+    saveSettings({
+      priceMonitoring: {
+        ...getSettings().priceMonitoring,
+        scope: { kind: 'wishlist', knifeIds: [] },
+      },
+    })
+    expect((await worker.startRoundNow())?.knifeIds).toEqual([wished])
   })
 
   it('only runs Check now when scheduling is off or not covered', async () => {
@@ -835,6 +884,44 @@ describe('Other stores searches', () => {
     expect(pending.map((check) => [check.sourceId, check.trigger])).toEqual([
       [found, 'scheduled'],
     ])
+  })
+
+  it('searches for the rest of the collection only when no Wishlist check is due', async () => {
+    const rest = await knife([])
+    const wished = await knife(['https://www.bladehq.com/item--Wished--1'])
+    const unlinked = await knife([])
+    checkedYesterday()
+    otherStores({ bladehq: true })
+    monitorWishlistFirst([wished, unlinked])
+    // `rest` is the only one waiting for a search at first.
+    const search = getLocalDb().prepare(
+      `INSERT INTO price_discovery
+         (knife_id, store, marketplace, status, attempts, last_attempt_at,
+          next_attempt_at) VALUES (?, 'bladehq', ?, 'not_found', 1, ?, ?)`,
+    )
+    const { calls, discover } = searches()
+    const { worker, pending, finish, advance, now } = harness({ discover })
+    const marketplace = DISCOVERY_STORES.bladehq.marketplace
+    const soon = new Date(now() + 2 * MIN).toISOString()
+    search.run(
+      unlinked,
+      marketplace,
+      new Date(now() - HOUR).toISOString(),
+      soon,
+    )
+    worker.start({ scheduled: true })
+    await worker.pass()
+    expect(calls).toEqual([])
+    expect(pending.map((check) => check.sourceId)).toEqual([
+      sourceIds().get('https://www.bladehq.com/item--Wished--1'),
+    ])
+    await finish()
+    // A Wishlist knife without any link is searched for before the rest,
+    // although the rest waited longer.
+    advance(10 * MIN)
+    await worker.pass()
+    expect(calls.map((call) => call.knifeId)).toEqual([unlinked])
+    expect(rest).not.toBe(unlinked)
   })
 
   it('waits out a store’s own search gap', async () => {

@@ -24,11 +24,15 @@ The same controls are under **Price monitoring** when you edit the knife.
 
 ### Wishlist first, the rest of the collection once a day
 
-**Settings → Price monitoring → What to monitor** decides which knives scheduled checks cover: the **Wishlist** (the default), **Selected knives**, or the **Whole collection**. Knives outside it are not checked on schedule.
+**Settings → Price monitoring → What to monitor** decides which knives scheduled checks cover:
 
-While What to monitor is the Wishlist or Selected knives, turn on **Check the rest of the collection once a day** to watch everything else too, without losing the Wishlist's pace:
+- **Wishlist only** (the default): knives on the Wishlist, including ones added later.
+- **Everything, Wishlist first**: the Wishlist as above, then the rest of the collection.
+- **Selected knives**: only the knives you choose.
 
-- At every store, links of What to monitor come first. The rest of the collection waits in the same store queues and is checked at most once a day, when the store has no What to monitor link due (see [How checks are scheduled](#how-checks-are-scheduled)).
+To stop all scheduled checks, turn off **Check prices automatically**. With **Everything, Wishlist first**:
+
+- At every store, Wishlist links come first, also before links of the rest of the collection that were never checked. The rest is checked at most once a day, when the store has no Wishlist link due (see [How checks are scheduled](#how-checks-are-scheduled)).
 - **Other stores** looks for these knives too, at each store's usual search pace.
 - Their prices, drops, and charts appear on **Price Drops** and the knife's **Market** tab like any other monitored knife. The Wishlist page still shows only Wishlist knives.
 - They notify only about a super sale: a price at least **Notify only about a super sale** percent (in **Settings → Notifications → Rest of the collection**) below the knife's regular price (50% by default, from 20 to 90), or a drop to the knife's own target price. Smaller drops, increases, and stock changes do not notify. The setting needs a stored regular price in the store's currency to compare with.
@@ -162,7 +166,7 @@ To stop out-of-stock alerts from any notification, select **Stop out-of-stock al
 
 **Minimum change** filters small price moves of knives in What to monitor: a price change notifies only when it moves by at least this percentage of the previous price. The default is 5%. The same threshold decides which moves count as a change on the Price Drops page (see [Small moves and fluctuating prices](#small-moves-and-fluctuating-prices)). Set it to 0 to be notified about every price change. Stock changes always notify when their switch is on.
 
-Knives outside What to monitor (see [Wishlist first, the rest of the collection once a day](#wishlist-first-the-rest-of-the-collection-once-a-day)) follow their own rule, set under **Settings → Notifications → Rest of the collection**: they notify only about a super sale, marked **Super sale · 55% below regular** in the Inbox and titled **Super sale** in desktop notifications. The field is unavailable until **Check the rest of the collection once a day** is on.
+Knives outside What to monitor (see [Wishlist first, the rest of the collection once a day](#wishlist-first-the-rest-of-the-collection-once-a-day)) follow their own rule, set under **Settings → Notifications → Rest of the collection**: they notify only about a super sale, marked **Super sale · 55% below regular** in the Inbox and titled **Super sale** in desktop notifications. The field is available while What to monitor is **Everything, Wishlist first**.
 
 ### Alerts for one knife
 
@@ -211,11 +215,11 @@ Open **Settings → Price monitoring** to control automatic checks:
 - **Pause between requests to a store** — the shortest time between two requests at the same store, 1 minute by default. Different stores never wait for each other.
 - **Check long out-of-stock pages once a day** (on by default) checks a page that has been out of stock for two weeks or more at most once a day, so a restock still shows within a day while stores get fewer requests. **Check now** and **Check all now** still check it right away.
 
-Prices are checked store by store. Every store has its own queue and checks its next due link as soon as its own pace allows, at the same time as every other store, so a slow store never holds up a fast one. Inside a store the next link is, in order: a link moved forward (a link you just added, the supervisor's **Check first** and **Cross-check**), a link never checked, a knife the supervisor [watches closely](#let-ai-supervise-monitoring) (at most one check in three at a store while others wait, so watched knives cannot starve the rest), What to monitor, then the rest of the collection. Within each group, the link most overdue for its own interval goes first.
+Prices are checked store by store. Every store has its own queue and checks its next due link as soon as its own pace allows, at the same time as every other store, so a slow store never holds up a fast one. Inside a store the next link is, in order: a link moved forward (a link you just added, the supervisor's **Check first** and **Cross-check**), a link never checked, a knife the supervisor [watches closely](#let-ai-supervise-monitoring) (at most one check in three at a store while others wait, so watched knives cannot starve the rest), What to monitor, then the rest of the collection (its links moved forward, never checked or watched closely first; none of them goes before What to monitor). Within each group, the link most overdue for its own interval goes first.
 
 Each link is checked about once per **Check each link** interval. Every link also has a fixed place in that interval, by its order among the store's links, and its next check is moved to that place, so a store's checks spread evenly over the day instead of coming in bursts. A check that fails comes back on its own retry delays, a few minutes at first and longer after repeated failures. A store that is paused, waiting out a Retry-After, or cooling down after a bot check simply waits; its links stay due and go first when it is ready.
 
-When a store cannot check all its links within the interval at its pace (for example 150 links with 10 minutes between requests need about 26 hours), its links are checked as often as the store allows, and **Monitoring status** names the store. **Check now** and **Check all sources** check right away, at the front of the store's queue. **Check all now** makes every monitored link due at once, in Wishlist order. BladeVault never sends one store several requests at once.
+When a store cannot check all its links within the interval at its pace (for example 150 links with 10 minutes between requests need about 26 hours), its links are checked as often as the store allows, and **Monitoring status** names the store. **Check now** and **Check all sources** check right away, at the front of the store's queue. **Check all now** makes every monitored link due at once, in Wishlist order; with **Everything, Wishlist first** that is the whole collection, after the Wishlist at each store. BladeVault never sends one store several requests at once.
 
 The pace adapts by itself: a store that answers slowly, rate-limits, or shows a bot check is slowed down or paused, and speeds up again after successful checks. "Slowly" is measured against the store's own usual check time once it has a few checks, so a store read in the browser is not slowed down for being slower than a plain HTTP store. When three pages in a row load without any price at links that had one, the store pauses as if it showed a bot check: that usually means a bot wall the page detection did not recognise, or a store redesign. BladeVault reads each store's `robots.txt` once a day; when it sets a `Crawl-delay`, the store's minimum gap never goes below it.
 
