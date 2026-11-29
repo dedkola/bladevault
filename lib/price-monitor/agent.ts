@@ -303,8 +303,8 @@ export type AgentSource = {
   /** A listing Other stores found (only present when true). */
   foundByAi?: true
   /**
-   * The rest of the collection (outside What to monitor): checked in free
-   * time, at most once a day. Only present when true.
+   * The rest of the collection (outside the Wishlist): checked after
+   * it, at most once a day. Only present when true.
    */
   daily?: true
   /**
@@ -606,7 +606,7 @@ export function buildAgentSnapshot(input: {
   )
   const intervalMs = frequencyMs(settings.schedule)
   // Every monitored knife is the supervisor's: What to monitor and the rest
-  // of the collection (checked in free time, marked `daily`).
+  // of the collection (checked after the Wishlist, marked `daily`).
   const candidates = readQueueCandidates(database, settings, now)
   const daily = new Set(
     candidates
@@ -1755,7 +1755,7 @@ export const AGENT_SCHEMA = {
 export const AGENT_PROMPT = [
   'You supervise price monitoring for a knife collector. Each source is one store product page that BladeVault checks for price and stock. Keep every monitored source fresh and readable, and spend checks where they matter most to the collector right now.',
   "trigger says why you run: event (events woke you: react to them), scheduled (your regular look over everything) or manual (the collector asked). events lists what changed since your last run, newest first: drop and increase (from, to, pct), out_of_stock and back_in_stock, failing (a source's failures in a row reached 3 or 5), bot_check (a store showed a bot check), found_listing (Other stores found the knife at a store). After a move at one store, crossCheck the knife's other stores; after a drop near the target or a restock, consider watchClosely or advise.",
-  "The input lists knives, most urgent first. Each knife has its market: regular (the knife's stored regular price), target (the collector's alert price), best (the cheapest in-stock price now) and bestStore, low (lowest in-stock price ever), low90d and high90d, lastPriceChange, lastStockChange, muted, notMonitored (not covered by scheduled monitoring: no advise, ask or remember for it), and search (Other stores searches). Under it are its sources: status, price, stock, outOfStockDays, timing in minutes, failures, error, queued, ahead and retry; daily marks a knife outside What to monitor, checked at most once a day in free time, so a day between its checks is normal. Out of stock never stops checks: a sold-out page is checked like any other. variant marks a listing of the same model in another variant (handle, steel, colour) that Other stores keeps watching, with its title: it never sets the knife's market (best, low, changes) or alerts; when the title shows it is not the same model at all, pause it. The input also has the round, each store's pace, coverage, the AI budget, localTime and your recent runs, each action with its note (why it was refused) or outcome (what its next check or search found). Missing fields are unknown.",
+  "The input lists knives, most urgent first. Each knife has its market: regular (the knife's stored regular price), target (the collector's alert price), best (the cheapest in-stock price now) and bestStore, low (lowest in-stock price ever), low90d and high90d, lastPriceChange, lastStockChange, muted, notMonitored (not covered by scheduled monitoring: no advise, ask or remember for it), and search (Other stores searches). Under it are its sources: status, price, stock, outOfStockDays, timing in minutes, failures, error, queued, ahead and retry; daily marks a knife outside What to monitor, checked at most once a day after the Wishlist, so a day between its checks is normal. Out of stock never stops checks: a sold-out page is checked like any other. variant marks a listing of the same model in another variant (handle, steel, colour) that Other stores keeps watching, with its title: it never sets the knife's market (best, low, changes) or alerts; when the title shows it is not the same model at all, pause it. The input also has the round, each store's pace, coverage, the AI budget, localTime and your recent runs, each action with its note (why it was refused) or outcome (what its next check or search found). Missing fields are unknown.",
   'Answer with JSON only: {"summary", "check", "retryWithAi", "findPage", "fetchMode", "pause", "searchOtherStore", "watchClosely", "crossCheck", "advise", "ask", "remember", "forget"}. Leave a list empty when nothing is needed: often nothing is.',
   "Prices are checked store by store: every store has its own queue and checks its next due link as soon as its pace allows, in parallel with the other stores. Each link is checked about every checkIntervalHours, spread evenly over that time. dueNow counts links waiting for their store's turn; ahead says how many due links its store checks before a source (0: it is next). round is Check all now in progress (knives done of all), or null. A failed check comes back on its own retry delays; retryWithAi puts a source on the retry list (retry: reason, attempts, inMin), which runs before its store's queue with AI allowed.",
   `check (at most ${AGENT_LIMITS.check}): check sources right away, at the front of their store's queue. A source with ahead 0 is next anyway and a check changes nothing. Use check to read a source that matters more now: a knife near or below its target or regular price, a price that just moved at another store, a restock to confirm, a sale period (look at localTime, e.g. Black Friday and holiday sales). Skip sources marked queued, checked in the last 30 minutes, or not monitored.`,

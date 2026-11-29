@@ -143,7 +143,7 @@ type QueueSnapshot = {
   /** The supervisor's Retry with AI: items waiting, and with a time. */
   retries: { waiting: number; scheduled: number; nextAt: string | null }
   lanes: QueueLane[]
-  /** What to monitor; `knives` is null for the whole collection. */
+  /** What to monitor; `knives` counts the ones that come first. */
   scope?: { kind: PriceMonitorScopeKind; knives: number | null }
   /**
    * The rest of the collection, checked at most once a day; null while off.
@@ -152,7 +152,11 @@ type QueueSnapshot = {
   collectionPass?: { knives: number; done: number } | null
 }
 
-const SCOPE_LABEL = { wishlist: 'Wishlist', selected: 'Selected knives' }
+const SCOPE_LABEL = {
+  wishlist: 'Wishlist',
+  everything: 'Wishlist first',
+  selected: 'Selected knives',
+}
 
 const OVERVIEW_REFRESH_MS = 60_000
 const QUEUE_REFRESH_MS = 10_000
@@ -1695,7 +1699,7 @@ export function PriceDropsView({
                 : ''}
             </span>
           ) : null}
-          {queue?.scope && queue.scope.kind !== 'all' ? (
+          {queue?.scope ? (
             <Link
               href="/settings?tab=prices"
               data-price-scope={queue.scope.kind}
@@ -1704,11 +1708,11 @@ export function PriceDropsView({
             >
               {queue.scope.knives
                 ? `${SCOPE_LABEL[queue.scope.kind]} · ${queue.scope.knives} ${queue.scope.knives === 1 ? 'knife' : 'knives'}`
-                : queue.collectionPass
-                  ? `${SCOPE_LABEL[queue.scope.kind]} is empty`
+                : queue.scope.kind === 'everything'
+                  ? 'Wishlist is empty'
                   : queue.scope.kind === 'wishlist'
                     ? 'Wishlist is empty: nothing is monitored'
-                    : 'Monitoring stopped for every knife'}
+                    : 'No selected knife left: nothing is monitored'}
               <span className="underline">Change</span>
             </Link>
           ) : null}

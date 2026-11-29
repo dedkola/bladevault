@@ -31,16 +31,13 @@ afterEach(async () => {
 })
 
 describe('monitoring scope', () => {
-  it('defaults to the Wishlist; no scope or all covers everything', () => {
+  it('defaults to the Wishlist; no scope covers everything', () => {
     const db = getLocalDb()
     expect(DEFAULT_PRICE_MONITOR_SCOPE.kind).toBe('wishlist')
     expect(readMonitorScopeKnifeIds(db, DEFAULT_PRICE_MONITOR_SCOPE)).toEqual(
       new Set(),
     )
     expect(readMonitorScopeKnifeIds(db, undefined)).toBeNull()
-    expect(
-      readMonitorScopeKnifeIds(db, { kind: 'all', knifeIds: [] }),
-    ).toBeNull()
   })
 
   it('uses the selected knives, and an empty selection covers nothing', () => {
@@ -152,7 +149,7 @@ describe('normalizePriceMonitorScope', () => {
   it('cleans kinds and ids', () => {
     expect(
       normalizePriceMonitorScope({
-        kind: 'everything',
+        kind: 'nonsense',
         knifeIds: [' a ', 'a', 3, '', 'b'],
       }),
     ).toEqual({ kind: 'wishlist', knifeIds: ['a', 'b'] })
@@ -160,6 +157,39 @@ describe('normalizePriceMonitorScope', () => {
     expect(
       normalizePriceMonitorScope({ kind: 'compare', comparisonIds: ['x'] }),
     ).toEqual({ kind: 'wishlist', knifeIds: [] })
+  })
+
+  it('moves settings saved up to 2.6.4 to the three choices', () => {
+    const migrate = (kind: string, knifeIds: string[], enabled: boolean) => {
+      const next = normalizePriceMonitoring({
+        scope: { kind, knifeIds },
+        collectionPass: { enabled, superSalePercent: 40 },
+      })
+      // Reading the migrated settings again changes nothing.
+      expect(normalizePriceMonitoring(next)).toEqual(next)
+      expect(next.collectionPass).toEqual({ superSalePercent: 40 })
+      return [next.scope.kind, next.enabled]
+    }
+    expect(migrate('wishlist', [], false)).toEqual(['wishlist', true])
+    expect(migrate('wishlist', [], true)).toEqual(['everything', true])
+    expect(migrate('all', [], false)).toEqual(['everything', true])
+    expect(migrate('selected', ['a'], true)).toEqual(['selected', true])
+    // Stop monitoring all: checks stay off, with or without the pass.
+    expect(migrate('selected', [], false)).toEqual(['wishlist', false])
+    expect(migrate('selected', [], true)).toEqual(['wishlist', false])
+  })
+
+  it('leaves Everything when Wishlist only is chosen', () => {
+    const current = normalizePriceMonitoring({
+      scope: { kind: 'wishlist' },
+      collectionPass: { enabled: true },
+    })
+    expect(
+      normalizePriceMonitoring(
+        { ...current, scope: { kind: 'wishlist', knifeIds: [] } },
+        current,
+      ).scope.kind,
+    ).toBe('wishlist')
   })
 
   it('merges a partial update over the current settings', () => {

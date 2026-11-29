@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest'
 import { useState } from 'react'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { PriceMonitorScope } from '@/lib/settings-shared'
@@ -43,80 +43,52 @@ function Harness({
   )
 }
 
-const ALL: PriceMonitorScope = { kind: 'all', knifeIds: [] }
-
 afterEach(cleanup)
 
-it('stops monitoring every knife after confirming, and undoes it', async () => {
+const WISHLIST: PriceMonitorScope = { kind: 'wishlist', knifeIds: [] }
+const radio = (name: string) => screen.getByRole('radio', { name })
+
+it('offers three choices and switches between them', async () => {
   const onChange = vi.fn()
   const user = userEvent.setup()
-  render(<Harness initial={ALL} onChange={onChange} />)
-  expect(screen.getByText('Whole collection')).toBeInTheDocument()
+  render(<Harness initial={WISHLIST} onChange={onChange} />)
+  expect(screen.getAllByRole('radio')).toHaveLength(3)
+  expect(radio('Wishlist only')).toBeChecked()
+  expect(screen.getByText('2 knives')).toBeVisible()
 
-  await user.click(screen.getByRole('button', { name: 'Stop monitoring all' }))
-  const dialog = screen.getByRole('dialog')
-  expect(within(dialog).getByText(/Stop monitoring all 3 knives/)).toBeVisible()
-  await user.click(
-    within(dialog).getByRole('button', { name: 'Stop monitoring' }),
-  )
-
+  await user.click(radio('Everything, Wishlist first'))
   expect(onChange).toHaveBeenLastCalledWith({
-    kind: 'selected',
+    kind: 'everything',
     knifeIds: [],
   })
-  expect(screen.getByText(/Nothing: monitoring is stopped/)).toBeVisible()
-  expect(
-    screen.getByRole('button', { name: 'Stop monitoring all' }),
-  ).toBeDisabled()
-
-  await user.click(screen.getByRole('button', { name: 'Undo' }))
-  expect(onChange).toHaveBeenLastCalledWith(ALL)
+  expect(radio('Everything, Wishlist first')).toBeChecked()
 })
 
-it('picks knives with search and applies the selection', async () => {
+it('asks for knives before it switches to an empty selection', async () => {
   const onChange = vi.fn()
   const user = userEvent.setup()
-  render(<Harness initial={ALL} onChange={onChange} />)
+  render(<Harness initial={WISHLIST} onChange={onChange} />)
+  await user.click(radio('Selected knives'))
+  expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(onChange).not.toHaveBeenCalled()
+  expect(radio('Wishlist only')).toBeChecked()
 
-  await user.click(screen.getByRole('button', { name: /Change/ }))
-  await user.click(screen.getByRole('radio', { name: 'Selected knives' }))
+  await user.click(radio('Selected knives'))
   await user.type(screen.getByRole('textbox', { name: 'Search knives' }), 'spy')
-  const list = screen.getByRole('list', { name: 'Knives' })
-  expect(within(list).getAllByRole('listitem')).toHaveLength(2)
   await user.click(screen.getByRole('button', { name: 'Select all shown' }))
-  expect(screen.getByText('2 of 3 selected')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Apply' }))
-
   expect(onChange).toHaveBeenLastCalledWith({
     kind: 'selected',
     knifeIds: ['c', 'a'],
   })
-  expect(screen.getByText(/2 selected knives/)).toBeVisible()
-})
+  expect(radio('Selected knives')).toBeChecked()
 
-it('opens on the Wishlist tab and follows the Wishlist', async () => {
-  const onChange = vi.fn()
-  const user = userEvent.setup()
-  render(<Harness initial={ALL} onChange={onChange} />)
-
-  await user.click(screen.getByRole('button', { name: /Change/ }))
-  expect(screen.getByRole('radio', { name: 'Wishlist' })).toBeChecked()
-  expect(
-    screen.queryByRole('radio', { name: 'Compare lists' }),
-  ).not.toBeInTheDocument()
-  const list = screen.getByRole('list', { name: 'Wishlist knives' })
-  expect(within(list).getAllByRole('listitem')).toHaveLength(2)
-  await user.click(screen.getByRole('button', { name: 'Cancel' }))
-  expect(onChange).not.toHaveBeenCalled()
-
-  await user.click(screen.getByRole('button', { name: /Change/ }))
-  await user.click(screen.getByRole('button', { name: 'Apply' }))
-  expect(onChange).toHaveBeenLastCalledWith({ kind: 'wishlist', knifeIds: [] })
-  expect(screen.getByText(/Wishlist: 2 knives/)).toBeVisible()
-
-  await user.click(screen.getByRole('button', { name: /Change/ }))
-  await user.click(
-    screen.getByRole('button', { name: 'Monitor whole collection' }),
-  )
-  expect(onChange).toHaveBeenLastCalledWith(ALL)
+  // The selection is kept while another choice is on.
+  await user.click(radio('Wishlist only'))
+  await user.click(radio('Selected knives'))
+  expect(onChange).toHaveBeenLastCalledWith({
+    kind: 'selected',
+    knifeIds: ['c', 'a'],
+  })
 })

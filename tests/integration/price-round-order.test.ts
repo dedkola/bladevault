@@ -30,7 +30,11 @@ function useSettings(
   saveSettings({
     priceMonitoring: {
       ...DEFAULT_PRICE_MONITORING,
-      scope: { kind: 'all', knifeIds: [] },
+      // Every knife these tests create.
+      scope: {
+        kind: 'selected',
+        knifeIds: Array.from({ length: 50 }, (_, index) => `knife-${index}`),
+      },
       ai: {
         ...DEFAULT_PRICE_MONITORING.ai,
         enabled: true,

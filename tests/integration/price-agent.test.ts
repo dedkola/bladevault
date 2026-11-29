@@ -32,7 +32,10 @@ import {
 } from '@/lib/settings-shared'
 import { getStorage } from '@/lib/storage'
 import type { SystemMessage } from '@/lib/system-messages'
-import { monitorWholeCollection } from '@/tests/helpers/monitor-whole-collection'
+import {
+  monitorWholeCollection,
+  monitorWishlistFirst,
+} from '@/tests/helpers/monitor-whole-collection'
 import { createTempVault, type TempVault } from '@/tests/helpers/temp-vault'
 
 let vault: TempVault
@@ -107,20 +110,7 @@ describe('AI supervisor', () => {
     enableAgent('observe')
     const wished = await createKnife('Drop Bear', 'https://kizer.example/drop')
     const rest = await createKnife('Mini', 'https://kizer.example/mini')
-    const at = new Date().toISOString()
-    getLocalDb()
-      .prepare(
-        `INSERT INTO wishlist_items (knife_id, lane, position, added_at, updated_at)
-         VALUES (?, 'next', 0, ?, ?)`,
-      )
-      .run(wished.id, at, at)
-    saveSettings({
-      priceMonitoring: {
-        ...getSettings().priceMonitoring,
-        scope: { kind: 'wishlist', knifeIds: [] },
-        collectionPass: { enabled: true, superSalePercent: 40 },
-      },
-    })
+    monitorWishlistFirst([wished.id], 40)
     const snapshot = buildAgentSnapshot({
       database: getLocalDb(),
       settings: getSettings().priceMonitoring,

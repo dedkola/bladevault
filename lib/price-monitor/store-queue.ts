@@ -5,8 +5,9 @@
  * order: a link moved forward (a new link, the supervisor's Check first or
  * Cross-check), a link never checked, a knife watched closely (at most one
  * pick in three, so watched knives cannot starve the rest), What to monitor,
- * then the rest of the collection; inside each group the link that is most
- * overdue for its own interval goes first.
+ * then the rest of the collection: links moved forward, never checked or
+ * watched, then the others. Inside each group the link that is most overdue for its own
+ * interval goes first.
  *
  * Each link also has a fixed slot in its interval (its place among the
  * store's links), and its next check is aligned to that slot, so a store's
@@ -43,10 +44,14 @@ export function isDue(link: StoreLink, now: number): boolean {
 
 /** A link's group: lower goes first. */
 export function linkGroup(link: StoreLink): number {
+  const fresh = link.lastCheckedAt === null
+  // Outside What to monitor nothing goes before it, moved forward or not.
+  if (link.tier === 'collection')
+    return link.priority >= 1 || fresh || link.focus ? 4 : 5
   if (link.priority >= 1) return 0
-  if (link.lastCheckedAt === null) return 1
+  if (fresh) return 1
   if (link.focus) return 2
-  return link.tier === 'scope' ? 3 : 4
+  return 3
 }
 
 /** How overdue a link is, in parts of its interval (never scheduled: most). */

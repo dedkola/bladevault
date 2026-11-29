@@ -129,7 +129,7 @@ describe('normalizePriceMonitoring', () => {
       skipSoldKnives: true,
       ignoreOfficialOutOfStock: false,
       scope: { kind: 'wishlist', knifeIds: [] },
-      collectionPass: { enabled: false, superSalePercent: 20 },
+      collectionPass: { superSalePercent: 20 },
       schedule: { intervalHours: 24, slowOutOfStock: true },
       pacing: { minGapSeconds: 30 },
       notify: {

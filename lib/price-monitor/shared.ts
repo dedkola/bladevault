@@ -119,8 +119,8 @@ export type EligibilityReason =
 
 /**
  * scope: inside What to monitor (rounds on the schedule, every alert).
- * collection: outside it, checked in free time when the collection pass is
- * on, and notifying only about a super sale.
+ * collection: outside it, checked after it when What to monitor is
+ * Everything, and notifying only about a super sale.
  */
 export type MonitorTier = 'scope' | 'collection'
 

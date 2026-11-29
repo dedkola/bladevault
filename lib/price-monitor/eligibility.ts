@@ -1,4 +1,7 @@
-import type { PriceMonitorScope } from '@/lib/settings-shared'
+import {
+  isCollectionPassOn,
+  type PriceMonitorScope,
+} from '@/lib/settings-shared'
 import {
   type MonitorTier,
   normalizeSourceUrl,
@@ -19,11 +22,6 @@ export type EligibilitySettings = {
    * missing covers every knife.
    */
   scopeKnifeIds?: ReadonlySet<string> | null
-  /**
-   * Knives outside the scope are checked in free time (the collection
-   * pass) instead of not at all; see PriceMonitoringSettings.collectionPass.
-   */
-  collectionPass?: { enabled: boolean }
 }
 
 /**
@@ -51,9 +49,9 @@ export const DEFAULT_ELIGIBILITY_SETTINGS: EligibilitySettings = {
  * Whether scheduled monitoring covers a knife.
  * - off: never.
  * - outside the monitoring scope (What to monitor): never, also with
- *   Always monitor, unless the collection pass is on: then the rules below
- *   apply and the knife is covered in the `collection` tier (checked in free
- *   time, notifying only about a super sale).
+ *   Always monitor, unless it is Everything: then the rules below apply and
+ *   the knife is covered in the `collection` tier (checked after the
+ *   Wishlist, notifying only about a super sale).
  * - on: whenever it has an enabled source.
  * - auto: when its stored regular price is above 0, it is not sold (unless
  *   the setting allows sold knives), and it has an enabled source.
@@ -69,7 +67,7 @@ export function getEligibility(
       ? 'collection'
       : 'scope'
   if (mode === 'off') return { monitored: false, reason: 'off', tier }
-  if (tier === 'collection' && !settings.collectionPass?.enabled)
+  if (tier === 'collection' && !isCollectionPassOn(settings))
     return { monitored: false, reason: 'out_of_scope', tier }
   // Only your own choices stop monitoring (Off, Skip sold knives, a paused
   // store); a knife without a regular price is monitored too, it just has
