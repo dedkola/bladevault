@@ -179,7 +179,150 @@ describe('Other stores discovery', () => {
       .prepare('SELECT detail FROM price_discovery WHERE knife_id = ?')
       .get(knifeId) as { detail: string }
     expect(row.detail).toBe(
-      'Blade HQ had no results for “Spyderco Para 3 C223GP” or “Spyderco Para 3”.',
+      'Blade HQ had no results for “Spyderco Para 3 C223GP” or “Spyderco Para 3” or “C223GP”.',
+    )
+  })
+
+  describe('by the model number alone', () => {
+    const otherUrl =
+      'https://www.bladehq.com/item--Spyderco-Para-Military-2-Yellow--22222'
+    const typoUrl =
+      'https://www.bladehq.com/item--Spyderco-Paramilitary-2-Lightweight--33333'
+    const card = (url: string, title: string) =>
+      `<main><div class="card"><a href="${new URL(url).pathname}">${title}</a><span>$151.50</span></div></main>`
+    const yellow = 'Spyderco Para Military 2 Lightweight Yellow C81PYL2'
+    // The store misspells the code in its title.
+    const typo = 'Spyderco Paramilitary 2 Lightweight C81BK2'
+    const verdict = {
+      accepted: false,
+      confidence: 0.9,
+      reason: 'Same model.',
+      kind: 'knife' as const,
+      sameModel: true,
+    }
+
+    async function run(input: {
+      openYellow: boolean
+      sameModel?: boolean
+      code?:
+        | 'empty'
+        | 'unreadable'
+        | 'bad page'
+        | 'blocked search'
+        | 'blocked page'
+        | 'ai timeout'
+    }) {
+      enableOtherStores()
+      const knifeId = await createKnife({
+        name: 'Para Military 2 Lightweight',
+        specs: { price: '$202', modelNumber: 'C81PBK2' },
+      })
+      const fetchPage = vi.fn(async (url: string) => {
+        let html = card(otherUrl, yellow)
+        if (
+          (input.code === 'blocked search' &&
+            url.endsWith('?search=C81PBK2')) ||
+          (input.code === 'blocked page' && url === typoUrl)
+        )
+          throw new ScrapeError('challenge', 'A bot check.')
+        if (url.endsWith('?search=C81PBK2'))
+          html =
+            input.code === 'unreadable'
+              ? '<p>Something else</p>'
+              : input.code === 'empty'
+                ? EMPTY_SEARCH_HTML
+                : card(typoUrl, typo)
+        else if (url === otherUrl) html = productHtml(yellow, 'MagnaCut')
+        else if (url === typoUrl)
+          html =
+            input.code === 'bad page'
+              ? '<p>Something else</p>'
+              : productHtml(typo, 'SKU: C81PBK2')
+        return { html, finalUrl: url }
+      })
+      // AI takes the misspelled title for another variant.
+      const match = vi.fn(async ({ candidates }) => {
+        if (input.code === 'ai timeout' && candidates[0].title === typo)
+          throw new AiClientError('cancelled', 'Timed out.')
+        const open = input.openYellow && candidates[0].title === yellow
+        return {
+          accepted: open,
+          variants: open ? [] : [candidates[0]],
+          confidence: 0.9,
+          reason: 'Another variant.',
+          candidate: open ? candidates[0] : null,
+        }
+      })
+      const testDeps = deps({
+        fetchPage,
+        match,
+        verify: vi.fn(async ({ page }) => ({
+          ...verdict,
+          sameModel: page.title === typo ? (input.sameModel ?? true) : true,
+        })),
+      })
+      const summary = await discoverKnife(knifeId, { deps: testDeps })
+      return { knifeId, fetchPage, summary, testDeps }
+    }
+
+    it('checks the only result when the name searches listed just variants', async () => {
+      const { knifeId, fetchPage, summary, testDeps } = await run({
+        openYellow: false,
+      })
+      expect(summary).toMatchObject({ result: 'found' })
+      expect(fetchPage.mock.calls.map(([url]) => url).slice(1)).toEqual([
+        'https://www.bladehq.com/?search=Spyderco+Para+Military+2+Lightweight',
+        'https://www.bladehq.com/?search=C81PBK2',
+        typoUrl,
+      ])
+      expect(testDeps.browse).not.toHaveBeenCalled()
+      const entry = (await getWatch(knifeId)).sources.filter(
+        (source) => source.url === typoUrl,
+      )
+      expect(entry).toHaveLength(1)
+      expect(entry[0].foundByAi).toBe(true)
+      // The other variant is kept; the knife itself is not one of them.
+      const related = getLocalDb()
+        .prepare('SELECT url FROM price_discovery_variants WHERE knife_id = ?')
+        .all(knifeId)
+      expect(related).toEqual([{ url: otherUrl }])
+    })
+
+    it('goes on after the page a name search led to is turned down', async () => {
+      const { fetchPage, summary } = await run({ openYellow: true })
+      expect(summary).toMatchObject({ result: 'found' })
+      expect(fetchPage.mock.calls.map(([url]) => url)).toEqual([
+        'https://www.bladehq.com/?search=Spyderco+Para+Military+2+Lightweight+C81PBK2',
+        otherUrl,
+        'https://www.bladehq.com/?search=C81PBK2',
+        typoUrl,
+      ])
+    })
+
+    it('does not add another knife that shows the same code', async () => {
+      const { summary } = await run({ openYellow: true, sameModel: false })
+      expect(summary).toMatchObject({ result: 'variant' })
+    })
+
+    it.each(['empty', 'unreadable', 'bad page', 'ai timeout'] as const)(
+      'keeps what the name searches found when the code search is %s',
+      async (code) => {
+        const { summary, testDeps } = await run({ openYellow: true, code })
+        expect(summary).toMatchObject({ result: 'variant' })
+        expect(testDeps.browse).toHaveBeenCalledOnce()
+      },
+    )
+
+    it.each(['blocked search', 'blocked page'] as const)(
+      'keeps what the name searches found and slows the lane on a %s',
+      async (code) => {
+        const { summary, testDeps } = await run({ openYellow: true, code })
+        expect(summary).toMatchObject({
+          result: 'variant',
+          laneOutcome: 'blocked',
+        })
+        expect(testDeps.browse).not.toHaveBeenCalled()
+      },
     )
   })
 

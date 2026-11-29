@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildCodeSearchQueries,
   buildSearchQueries,
   buildSearchQuery,
   judgeProductPage,
@@ -18,17 +19,42 @@ import {
 } from '@/lib/settings-shared'
 
 describe('Other stores search', () => {
-  it('tries the search with and then without the model number', () => {
+  it('tries the search with, without and only with the model number', () => {
     expect(
       buildSearchQueries({
         brand: 'Kizer',
         name: 'Drop Bear',
         modelNumber: 'V3619.2PR3',
       }),
-    ).toEqual(['Kizer Drop Bear V3619.2PR3', 'Kizer Drop Bear'])
+    ).toEqual(['Kizer Drop Bear V3619.2PR3', 'Kizer Drop Bear', 'V3619.2PR3'])
     expect(buildSearchQueries({ brand: 'Kizer', name: 'Drop Bear' })).toEqual([
       'Kizer Drop Bear',
     ])
+  })
+
+  it('searches every code, with the brand when the code is not distinctive', () => {
+    expect(
+      buildCodeSearchQueries({
+        brand: 'Spyderco',
+        name: 'Para 3',
+        modelNumber: 'C223GP / C223GPBK / C223GPCMO',
+      }),
+    ).toEqual(['C223GP', 'C223GPBK'])
+    for (const [code, query] of [
+      ['940', 'Benchmade 940'],
+      ['15535', 'Benchmade 15535'],
+      ['C81', 'Benchmade C81'],
+    ])
+      expect(
+        buildCodeSearchQueries({
+          brand: 'Benchmade',
+          name: 'Osborne',
+          modelNumber: code,
+        }),
+      ).toEqual([query])
+    expect(
+      buildCodeSearchQueries({ brand: 'Kizer', name: 'Drop Bear' }),
+    ).toEqual([])
   })
 
   it('builds a search without repeated words', () => {

@@ -83,16 +83,49 @@ export function buildSearchQuery(
   return truncate(words.join(' '), 150)
 }
 
+/** Searches by model number alone, for a knife with several codes. */
+const MAX_CODE_SEARCHES = 2
+
 /**
- * The searches to try in order: with the model number first, then brand and
- * name only, because store listings often leave the maker's model number out.
+ * Searches by the model number alone. Stores spell names their own way
+ * ("Paramilitary" for "Para Military") and can require every word to match.
+ * A short or all-digit code ("940") is common, so the brand goes with it.
  */
-export function buildSearchQueries(identity: KnifeIdentity): string[] {
+export function buildCodeSearchQueries(identity: KnifeIdentity): string[] {
+  const queries = modelNumberCodes(identity.modelNumber)
+    .slice(0, MAX_CODE_SEARCHES)
+    .map((code) => {
+      const distinctive =
+        /\p{L}/u.test(code) && code.replace(/[^\p{L}\p{N}]/gu, '').length >= 5
+      return truncate(
+        clean(distinctive ? code : `${identity.brand ?? ''} ${code}`),
+        150,
+      )
+    })
+  return [...new Set(queries)]
+}
+
+/** Searches by name: with the model number, then brand and name only. */
+export function buildNameSearchQueries(identity: KnifeIdentity): string[] {
   const queries = [
     buildSearchQuery(identity),
     buildSearchQuery(identity, { modelNumber: false }),
   ].filter(Boolean)
   return [...new Set(queries)]
+}
+
+/**
+ * The searches to try in order: with the model number first, then brand and
+ * name only, because store listings often leave the maker's model number out,
+ * then the model number alone.
+ */
+export function buildSearchQueries(identity: KnifeIdentity): string[] {
+  return [
+    ...new Set([
+      ...buildNameSearchQueries(identity),
+      ...buildCodeSearchQueries(identity),
+    ]),
+  ]
 }
 
 /** One search result as AI sees it. */
