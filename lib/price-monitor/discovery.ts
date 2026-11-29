@@ -11,7 +11,8 @@ import {
   saveBrowserState,
 } from '@/lib/price-monitor/browser-state'
 import {
-  buildSearchQueries,
+  buildCodeSearchQueries,
+  buildNameSearchQueries,
   hasModelNumberCode,
   judgeProductPage,
   knifeIdentity,
@@ -349,15 +350,14 @@ export function nextDiscoveryKnife(
   )
 }
 
-function pageFailure(
-  error: unknown,
-  store: DiscoveryStore,
-): {
+type PageFailure = {
   result: DiscoveryStatus
   laneOutcome: LaneOutcomeKind
   detail: string
   retryAfterMs: number | null
-} {
+}
+
+function pageFailure(error: unknown, store: DiscoveryStore): PageFailure {
   const failure = toScrapeError(error)
   const status = upstreamStatus(error)
   if (isNetworkBlockError(error))
@@ -527,10 +527,15 @@ export async function discoverKnife(
     })
   }
 
+  let concludeNameSearches: (() => Promise<DiscoverySummary>) | null = null
+
   try {
     endpoint.apiKey = await deps.readKey()
-    const queries = buildSearchQueries(identity)
-    if (!queries.length)
+    const nameQueries = buildNameSearchQueries(identity)
+    const codeQueries = buildCodeSearchQueries(identity).filter(
+      (query) => !nameQueries.includes(query),
+    )
+    if (!nameQueries.length && !codeQueries.length)
       return await finish({
         result: 'skipped',
         laneOutcome: 'neutral',
@@ -544,7 +549,7 @@ export async function discoverKnife(
     /** A page load that always ends when the search's time budget does. */
     const load = (url: string) =>
       runWithSignal(signal, () => deps.fetchPage(url, signal, store.laneKey))
-    const loadFailure = (error: unknown) =>
+    const loadFailure = (error: unknown): PageFailure =>
       controller.signal.aborted
         ? {
             result: 'failed' as const,
@@ -558,13 +563,13 @@ export async function discoverKnife(
     // knife's exact model number is tried first; AI picks from the rest and
     // names the results that are other variants of the same model. With
     // the model number first, then brand and name only when that finds
-    // nothing.
+    // nothing, then the model number alone when neither led to the knife.
     const variants: DiscoveryVariant[] = []
     const addVariant = (variant: DiscoveryVariant) => {
       if (!variants.some((item) => item.url === variant.url))
         variants.push(variant)
     }
-    let tries: DiscoveryCandidate[] = []
+    const opened = new Set<string>()
     let match:
       | (AiDecision & {
           candidate: DiscoveryCandidate | null
@@ -573,13 +578,73 @@ export async function discoverKnife(
       | null = null
     let aiNotFound = ''
     const emptyQueries: string[] = []
-    for (const query of queries) {
+    // 2. Check: the product page. With a model number, the exact code on
+    // the page decides and AI only rules out accessories and bundles;
+    // without one, AI confirms the knife (judgeProductPage).
+    const turnedDownDetail = (verdict: VerifyDecision): string => {
+      const kind = verdict.kind ?? null
+      if (kind !== null && kind !== 'knife')
+        return (
+          verdict.reason ||
+          `AI says the ${store.label} page sells ${kind === 'bundle' ? 'a bundle' : 'an accessory'}, not the knife.`
+        )
+      // AI said yes, but the maker's code is missing: the code decides.
+      if (verdict.accepted || !verdict.reason)
+        return hasModelNumberCode(identity)
+          ? `The ${store.label} page does not show model number ${identity.modelNumber}.`
+          : 'AI decided the product page sells another item.'
+      return verdict.reason
+    }
+    let turnedDown: Outcome | null = null
+    /**
+     * What the searches found when none led to the knife. When the store
+     * stopped a search by model number, what the name searches found is
+     * recorded, the store's lane learns why, and AI does not browse a store
+     * that just refused a page.
+     */
+    const conclude = (stopped?: PageFailure): Promise<DiscoverySummary> => {
+      const kind = variants.length ? 'variant' : null
+      const outcome: Outcome = turnedDown
+        ? {
+            ...turnedDown,
+            // Only unreadable pages: try again later instead of a miss.
+            result:
+              turnedDown.result === 'failed' ? 'failed' : (kind ?? 'rejected'),
+            variants,
+          }
+        : {
+            result: kind ?? 'not_found',
+            laneOutcome: 'success',
+            confidence: match?.confidence ?? null,
+            detail:
+              aiNotFound ||
+              `${store.label} had no results for ${emptyQueries
+                .map((query) => `“${query}”`)
+                .join(' or ')}.`,
+            variants,
+          }
+      if (stopped && stopped.laneOutcome !== 'neutral')
+        return finish({
+          ...outcome,
+          laneOutcome: stopped.laneOutcome,
+          retryAfterMs: stopped.retryAfterMs,
+        })
+      return outcome.result === 'failed' ? finish(outcome) : missed(outcome)
+    }
+    for (const query of [...nameQueries, ...codeQueries]) {
+      const byCodeOnly = codeQueries.includes(query)
+      // From here on, running out of time keeps what the name searches found.
+      if (byCodeOnly) concludeNameSearches = conclude
+      // A name search that led to a page is not repeated with fewer words.
+      if (opened.size && !byCodeOnly) continue
       let searchPage: DiscoveryPage
       try {
         searchPage = await load(store.searchUrl(query))
       } catch (error) {
         if (signal.aborted && options.signal?.aborted) throw error
-        return await finish(loadFailure(error))
+        const failure = loadFailure(error)
+        if (byCodeOnly) return await conclude(failure)
+        return await finish({ ...failure, variants })
       }
       const candidates = store.parseResults(
         searchPage.html,
@@ -588,7 +653,11 @@ export async function discoverKnife(
       if (!candidates.length) {
         // A page that is not the store's result list says nothing about the
         // knife: try again later rather than record it as not there.
-        if (store.emptySearch?.(searchPage.html) === 'unreadable')
+        // The name searches were readable, so what they found still counts.
+        if (
+          !byCodeOnly &&
+          store.emptySearch?.(searchPage.html) === 'unreadable'
+        )
           return await finish({
             result: 'failed',
             laneOutcome: 'neutral',
@@ -611,122 +680,109 @@ export async function discoverKnife(
           price: variant.price,
         })
       const [titled] = resultsShowingModelNumber(identity, candidates)
-      tries = [titled, match.candidate].filter(
+      // The only result for the model number is checked whatever its title
+      // says: stores misspell codes in titles and show the right SKU inside.
+      const only = byCodeOnly && candidates.length === 1 ? candidates[0] : null
+      const tries = [titled, match.candidate, only].filter(
         (item, index, list): item is DiscoveryCandidate =>
-          Boolean(item) && list.indexOf(item) === index,
+          Boolean(item) &&
+          list.indexOf(item) === index &&
+          !opened.has(item!.url),
       )
-      if (tries.length) break
-      aiNotFound = match.reason || 'AI found no listing of this knife.'
-    }
-    if (!tries.length)
-      return await missed({
-        result: variants.length ? 'variant' : 'not_found',
-        laneOutcome: 'success',
-        confidence: match?.confidence ?? null,
-        detail:
-          aiNotFound ||
-          `${store.label} had no results for ${emptyQueries
-            .map((query) => `“${query}”`)
-            .join(' or ')}.`,
-        variants,
-      })
-
-    // 2. Check: the product page. With a model number, the exact code on
-    // the page decides and AI only rules out accessories and bundles;
-    // without one, AI confirms the knife (judgeProductPage).
-    const turnedDownDetail = (verdict: VerifyDecision): string => {
-      const kind = verdict.kind ?? null
-      if (kind !== null && kind !== 'knife')
-        return (
-          verdict.reason ||
-          `AI says the ${store.label} page sells ${kind === 'bundle' ? 'a bundle' : 'an accessory'}, not the knife.`
-        )
-      // AI said yes, but the maker's code is missing: the code decides.
-      if (verdict.accepted || !verdict.reason)
-        return hasModelNumberCode(identity)
-          ? `The ${store.label} page does not show model number ${identity.modelNumber}.`
-          : 'AI decided the product page sells another item.'
-      return verdict.reason
-    }
-    let turnedDown: Outcome | null = null
-    for (const chosen of tries) {
-      const url = chosen.url
-      let productPage: DiscoveryPage
-      try {
-        productPage = await load(url)
-      } catch (error) {
-        if (signal.aborted && options.signal?.aborted) throw error
-        return await finish({ ...loadFailure(error), url, variants })
-      }
-      const details = store.productDetails(productPage.html, url)
-      if (!details) {
-        turnedDown ??= {
-          result: 'failed',
-          laneOutcome: 'success',
-          url,
-          title: chosen.title,
-          detail: `The ${store.label} product page could not be read.`,
-        }
+      if (!tries.length) {
+        aiNotFound ||= match.reason || 'AI found no listing of this knife.'
         continue
       }
-      const pageText = `${details.title}\n${details.details}`
-      const verdict = await deps.verify({
-        endpoint,
-        model: settings.ai.model,
-        knife: identity,
-        page: details,
-        signal,
-      })
-      const judged = judgeProductPage(identity, pageText, verdict)
-      if (judged === 'match') {
-        // 3. Parse: from now on the source is checked like any other, with
-        // the page parsers first and AI reading the price when they fail.
-        const byCode = !verdict.accepted
-        return await finish({
-          result: 'found',
+      for (const chosen of tries) {
+        const url = chosen.url
+        opened.add(url)
+        let productPage: DiscoveryPage
+        try {
+          productPage = await load(url)
+        } catch (error) {
+          if (signal.aborted && options.signal?.aborted) throw error
+          const failure = loadFailure(error)
+          if (byCodeOnly) return await conclude(failure)
+          return await finish({ ...failure, url, variants })
+        }
+        const details = store.productDetails(productPage.html, url)
+        if (!details) {
+          if (byCodeOnly) continue
+          turnedDown ??= {
+            result: 'failed',
+            laneOutcome: 'success',
+            url,
+            title: chosen.title,
+            detail: `The ${store.label} product page could not be read.`,
+          }
+          continue
+        }
+        const pageText = `${details.title}\n${details.details}`
+        const verdict = await deps.verify({
+          endpoint,
+          model: settings.ai.model,
+          knife: identity,
+          page: details,
+          signal,
+        })
+        const shown = judgeProductPage(identity, pageText, verdict)
+        // Another maker can use the same code: a search without the knife's
+        // name needs AI to see the same knife or model on the page.
+        const judged =
+          byCodeOnly &&
+          shown === 'match' &&
+          !verdict.accepted &&
+          !verdict.sameModel
+            ? 'other'
+            : shown
+        if (judged === 'match') {
+          // 3. Parse: from now on the source is checked like any other, with
+          // the page parsers first and AI reading the price when they fail.
+          const byCode = !verdict.accepted
+          return await finish({
+            result: 'found',
+            laneOutcome: 'success',
+            url,
+            title: details.title,
+            confidence: byCode
+              ? null
+              : chosen === match?.candidate
+                ? Math.min(match.confidence, verdict.confidence)
+                : verdict.confidence,
+            detail: byCode
+              ? `The ${store.label} page shows model number ${identity.modelNumber}.`
+              : verdict.reason || match?.reason || null,
+            variants,
+          })
+        }
+        if (judged === 'variant')
+          addVariant({ url, title: details.title, price: chosen.price })
+        // The only result for a code can be any item: it says nothing more
+        // about the knife than the name searches did.
+        if (byCodeOnly && judged === 'other') continue
+        turnedDown = {
+          result: 'rejected',
           laneOutcome: 'success',
           url,
           title: details.title,
-          confidence: byCode
-            ? null
-            : chosen === match?.candidate
-              ? Math.min(match.confidence, verdict.confidence)
-              : verdict.confidence,
-          detail: byCode
-            ? `The ${store.label} page shows model number ${identity.modelNumber}.`
-            : verdict.reason || match?.reason || null,
-          variants,
-        })
-      }
-      if (judged === 'variant')
-        addVariant({ url, title: details.title, price: chosen.price })
-      turnedDown = {
-        result: 'rejected',
-        laneOutcome: 'success',
-        url,
-        title: details.title,
-        confidence: verdict.confidence,
-        detail: turnedDownDetail(verdict),
+          confidence: verdict.confidence,
+          detail: turnedDownDetail(verdict),
+        }
       }
     }
-    // Only unreadable pages: try again later instead of recording a miss.
-    if (turnedDown?.result === 'failed')
-      return await finish({ ...turnedDown, variants })
-    return await missed({
-      ...(turnedDown ?? { result: 'rejected', laneOutcome: 'success' }),
-      result: variants.length ? 'variant' : 'rejected',
-      variants,
-    })
+    return await conclude()
   } catch (error) {
     if (error instanceof Error && error.name === 'VaultAccessError') throw error
     if (options.signal?.aborted) throw error
-    if (error instanceof AiClientError && error.code === 'cancelled')
+    if (error instanceof AiClientError && error.code === 'cancelled') {
+      if (concludeNameSearches) return await concludeNameSearches()
       // Our own time budget ran out, not the caller's.
       return await finish({
         result: 'failed',
         laneOutcome: 'neutral',
         detail: 'The search took too long.',
       })
+    }
     if (
       error instanceof AiClientError ||
       (error instanceof Error && error.name === 'PriceAiKeyError')

@@ -314,7 +314,7 @@ A knife's own store is often sold out. **Settings → Price monitoring → Other
 
 For each knife, AI does the work in three steps:
 
-- **Find** — BladeVault opens the store's search for the knife's brand, name, and model number, and AI picks the listing that sells exactly this knife. A result whose title shows the knife's exact model number is checked first. Sheaths, sharpeners, parts, and other models never count.
+- **Find** — BladeVault opens the store's search for the knife's brand, name, and model number, and AI picks the listing that sells exactly this knife. A result whose title shows the knife's exact model number is checked first. When that does not lead to the knife, BladeVault searches for the model number alone (with the brand when the number is short or only digits) and also checks the only result it gets, since stores spell names and numbers in their own way. Sheaths, sharpeners, parts, and other models never count.
 - **Check** — BladeVault opens that product page, and AI confirms it is the same knife. When the page shows the knife's exact model number, it is the knife even if a spec is worded differently; AI only rules out accessories, parts, and bundles. Without a model number, a different steel, blade length, or lock is a different knife.
 - **Parse** — the product becomes a source marked **Found by AI** and is checked like any other source. The page parsers read the price, and AI reads it or resolves the check when the parser cannot (with **Read prices the page parsers miss** and **Resolve check errors** on).
 
