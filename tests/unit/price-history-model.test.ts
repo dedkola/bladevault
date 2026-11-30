@@ -159,7 +159,7 @@ describe('price history model', () => {
     ])
   })
 
-  it('keeps other-variant listings out of the knife’s stock and cheapest store', () => {
+  it('keeps other-variant listings out of the knife’s stock and tooltip', () => {
     const variant = {
       ...source(4, 'bladehq.com', [point(0, 8, 4999)]),
       variantTitle: 'Militaw Blue G10',
@@ -177,7 +177,6 @@ describe('price history model', () => {
     )
     expect(lines.map((line) => [line.label, line.cheapest])).toEqual([
       ['Blade HQ', false],
-      ['Blade HQ (variant: Militaw Blue G10)', false],
     ])
   })
 })

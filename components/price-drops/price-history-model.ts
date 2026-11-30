@@ -148,26 +148,18 @@ const STOCK_NOTE: Partial<Record<HistoryPoint['availability'], string>> = {
   limited: 'limited stock',
 }
 
-/**
- * A store's line name: other-variant and removed listings say so. The
- * tooltip (`withTitle`) also names the variant, since a store can have two.
- */
+/** A store's line name; a removed listing says so. */
 export function historyLineLabel(
-  source: Pick<SourceHistory, 'storeName' | 'removed' | 'variantTitle'>,
-  withTitle = false,
+  source: Pick<SourceHistory, 'storeName' | 'removed'>,
 ): string {
-  const variant = source.variantTitle
-    ? withTitle
-      ? ` (variant: ${source.variantTitle})`
-      : ' (variant)'
-    : ''
-  return `${storeLabel(source.storeName)}${variant}${source.removed ? ' (removed)' : ''}`
+  return `${storeLabel(source.storeName)}${source.removed ? ' (removed)' : ''}`
 }
 
 /**
  * Each store's price and stock at a moment, in legend order; stores with
- * no reading then are left out. With two or more stores selling in the
- * chart's currency, a strictly cheapest one is marked and moved first.
+ * no reading then and listings of other variants are left out. With two or
+ * more stores selling in the chart's currency, a strictly cheapest one is
+ * marked and moved first.
  */
 export function storeLinesAt(
   history: Pick<KnifeHistory, 'sources'>,
@@ -179,24 +171,20 @@ export function storeLinesAt(
   /** In-stock prices in the chart's currency, by line. */
   const selling: Array<{ line: StoreLine; minor: number }> = []
   history.sources.forEach((source, index) => {
+    if (source.variantTitle) return
     const reading = readingAt(source, at, end)
     if (!reading) return
     const out = reading.availability === 'out_of_stock'
     const line: StoreLine = {
       index,
-      label: historyLineLabel(source, true),
+      label: historyLineLabel(source),
       price: money(reading.priceMinor, reading.currency),
       note: STOCK_NOTE[reading.availability] ?? '',
       out,
       cheapest: false,
     }
     lines.push(line)
-    if (
-      !out &&
-      !source.variantTitle &&
-      reading.priceMinor !== null &&
-      reading.currency === currency
-    )
+    if (!out && reading.priceMinor !== null && reading.currency === currency)
       selling.push({ line, minor: reading.priceMinor })
   })
   if (selling.length >= 2) {
