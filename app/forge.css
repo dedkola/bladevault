@@ -2764,6 +2764,11 @@ html[data-theme-variant='phosphor'][data-theme-variant][data-theme-variant]
   a[aria-current='page'],
 html[data-theme-variant='phosphor'][data-theme-variant][data-theme-variant]
   [data-sidebar]
+  [data-comparison-navigation]
+  + div
+  > a[aria-current='page'],
+html[data-theme-variant='phosphor'][data-theme-variant][data-theme-variant]
+  [data-sidebar]
   [data-comparison-navigation][data-selected]:not(
     :has(+ div > a[aria-current='page'])
   ) {
@@ -2774,8 +2779,13 @@ html[data-theme-variant='phosphor'][data-theme-variant][data-theme-variant]
 
 html[data-theme-variant='phosphor'][data-theme-variant][data-theme-variant]
   [data-sidebar]
-  :is(a[aria-current='page'], [data-comparison-navigation][data-selected])
-  :is(svg, [data-sidebar-count]) {
+  :is(
+    a[aria-current='page'],
+    [data-comparison-navigation][data-selected]:not(
+        :has(+ div > a[aria-current='page'])
+      )
+  )
+  :is(svg, [data-sidebar-count], [data-comparison-navigation] > a) {
   color: #0d0b08;
 }
 
