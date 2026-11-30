@@ -300,7 +300,8 @@ function axisMoney(minor: number, currency: string | null): string {
  * (cheapest) to red (dearest), and a dot in the store's colour for every
  * reading, on a scale from zero. Markers
  * show price drops and increases and the lowest price seen; the tooltip
- * lists every store's price and stock at the hovered moment.
+ * lists every store's price and stock at the hovered moment, without
+ * other variants.
  */
 export function PriceHistoryChart({
   history,
