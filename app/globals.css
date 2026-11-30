@@ -2140,7 +2140,7 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
 }
 [data-modern-compare] [data-compare-image] img {
   width: 82% !important;
-  height: auto !important;
+  height: 90% !important;
   top: 50% !important;
   left: 50% !important;
   transform: translate(-50%, -50%);
