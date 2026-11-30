@@ -23,10 +23,11 @@
   color: var(--foreground);
 }
 
+/* Dark styles set their own Studio stage, so the hero follows the tiles. */
 :global(.dark) .hero {
-  --spotlight-highlight: color-mix(in srgb, var(--muted) 8%, white);
-  --spotlight-stage: color-mix(in srgb, var(--muted) 18%, white);
-  --spotlight-stage-edge: color-mix(in srgb, var(--muted) 24%, white);
+  --spotlight-highlight: var(--studio-highlight);
+  --spotlight-stage: var(--studio-stage);
+  --spotlight-stage-edge: var(--studio-stage-edge);
 }
 
 /* The plate carries the stage itself: its animation makes it a stacking
