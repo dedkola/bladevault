@@ -11,26 +11,31 @@ import { deltaLabel, type StatusTone } from './price-format'
 export function KnifeThumb({
   knife,
   className,
+  photoStage = false,
 }: {
   knife: KnifeRef
   className?: string
+  /** Put the photo on the theme's photo stage, like Wishlist rows. */
+  photoStage?: boolean
 }) {
   const [failed, setFailed] = useState(false)
   const initials = (knife.brand || knife.name).slice(0, 2).toUpperCase()
+  const photo = failed ? null : knife.image
   return (
     <span
       data-price-thumb
+      data-photo-stage={photoStage && photo ? '' : undefined}
       className={cn(
         'grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-[var(--bladevault-surface-soft)] text-[11px] font-semibold text-muted-foreground',
         className,
       )}
       aria-hidden="true"
     >
-      {knife.image && !failed ? (
+      {photo ? (
         // Collection images are local files served by the vault API.
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={getImageUrl(knife.image)}
+          src={getImageUrl(photo)}
           alt=""
           className="size-full object-cover"
           onError={() => setFailed(true)}

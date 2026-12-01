@@ -978,6 +978,7 @@ function KnifeRow({
       <KnifeThumb
         knife={source.knife}
         className="h-11 w-[60px] rounded-[10px]"
+        photoStage
       />
       <div data-price-info>
         <div data-price-title-line>

@@ -599,7 +599,10 @@ html[data-theme-style='classic'] [data-price-drops] {
 [data-price-row] > * {
   min-width: 0;
 }
+/* One cell sized to the box, as in Wishlist: with an auto row a tall photo's
+   height: 100% resolves against its own height and its bottom is clipped. */
 [data-price-row] [data-price-thumb] {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   background: var(--muted);
 }
 [data-price-row] [data-price-thumb] img {
