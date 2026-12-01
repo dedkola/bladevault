@@ -1,9 +1,8 @@
 import Database from 'better-sqlite3'
-import { createReadStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pipeline } from 'node:stream/promises'
 import * as tar from 'tar'
+import { verifyGzipFile } from '@/lib/archive-integrity'
 import { validateLocalDatabase } from '@/lib/local-data-restore'
 
 const MAX_ARCHIVE_BYTES = 20 * 1024 * 1024 * 1024
@@ -40,10 +39,11 @@ export async function prepareCloudRestoreArchive(
   let invalid = ''
   let total = 0
   let entries = 0
-  const list = tar.list({
-    gzip: true,
+  await tar.list({
+    file: archivePath,
+    maxReadSize: 64 * 1024,
     strict: true,
-    onReadEntry: (entry) => {
+    onEntry: (entry) => {
       const portablePath = entry.path.replace(/\\/g, '/')
       if (!topDir) topDir = portablePath.split('/')[0]
       entries += 1
@@ -59,29 +59,22 @@ export async function prepareCloudRestoreArchive(
         entries > MAX_ENTRIES
       )
         invalid ||= 'Backup archive exceeds the supported restore size.'
-      entry.resume()
     },
   })
-  await pipeline(
-    createReadStream(archivePath, { highWaterMark: 64 * 1024 }),
-    list,
-  )
   if (invalid) throw new Error(invalid)
   if (!topDir)
     throw new Error('Backup archive does not contain a data directory.')
+  await verifyGzipFile(archivePath)
   await fs.mkdir(extractRoot, { recursive: true, mode: 0o700 })
-  const extract = tar.extract({
+  await tar.extract({
     cwd: extractRoot,
-    gzip: true,
+    file: archivePath,
+    maxReadSize: 64 * 1024,
     strict: true,
     jobs: 1,
     filter: (entryPath) =>
       safeEntry(entryPath, topDir) && !entryPath.split('/').some(ignored),
   })
-  await pipeline(
-    createReadStream(archivePath, { highWaterMark: 64 * 1024 }),
-    extract,
-  )
   const dataDir = path.join(extractRoot, topDir)
   const dbPath = path.join(dataDir, 'bladevault.sqlite')
   validateLocalDatabase(dbPath)

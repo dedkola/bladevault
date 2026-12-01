@@ -1,5 +1,6 @@
 import { getComparisons, mutateComparison } from '@/lib/comparison-storage'
 import fs from 'fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
 import os from 'os'
 import path from 'path'
 import * as tar from 'tar'
@@ -259,6 +260,78 @@ describe('backup archive route', () => {
     expect(
       (await new LocalStorage().getAllKnives()).map((knife) => knife.id),
     ).toEqual(['backup-knife'])
+  })
+
+  // Fixture: a temporary vault archived with tar 7.5.24 (portable, gzip).
+  it('restores an archive written by tar 7', async () => {
+    vault = await createTempVault()
+    const restored = await archiveRoute.PUT(
+      new Request('http://localhost/api/cloud-backup/archive', {
+        method: 'PUT',
+        body: await fs.readFile('tests/fixtures/backup/tar-7.tar.gz'),
+      }),
+    )
+    expect(restored.status).toBe(200)
+    const storage = new LocalStorage()
+    const [knife] = await storage.getAllKnives()
+    expect(knife.name).toBe('Tar 7 Knife')
+    expect((await storage.getImage(knife.images[0])).buffer.toString()).toBe(
+      'hello',
+    )
+    expect(getSettings().theme).toBe('dark')
+  })
+
+  it.each([
+    ['half of the file', (archive: Buffer) => archive.length >> 1],
+    ['the gzip trailer', (archive: Buffer) => archive.length - 8],
+  ])('rejects an archive cut off at %s', async (_label, end) => {
+    vault = await createTempVault()
+    await new LocalStorage().createKnife(input)
+    const archive = await fs.readFile('tests/fixtures/backup/tar-7.tar.gz')
+
+    const response = await archiveRoute.PUT(
+      new Request('http://localhost/api/cloud-backup/archive', {
+        method: 'PUT',
+        body: archive.subarray(0, end(archive)),
+      }),
+    )
+
+    expect(response.status).toBe(500)
+    expect(
+      (await new LocalStorage().getAllKnives()).map((knife) => knife.id),
+    ).toEqual(['backup-knife'])
+  })
+
+  it('fails the export when a vault file disappears instead of leaving it out', async () => {
+    vault = await createTempVault()
+    await new LocalStorage().createKnife(input)
+    const missing = path.join(vault.dataDir, 'vanishing.txt')
+    await fs.writeFile(missing, 'x')
+    const lstat = fs.lstat.bind(fs)
+    const spy = vi.spyOn(fs, 'lstat').mockImplementation((async (
+      file,
+      options,
+    ) => {
+      if (String(file).endsWith('vanishing.txt')) {
+        await fs.rm(missing, { force: true })
+      }
+      return lstat(file, options)
+    }) as typeof fs.lstat)
+    // tar imports lstat by name, so refresh the built-in module's exports.
+    syncBuiltinESMExports()
+
+    try {
+      const exported = await archiveRoute.GET(
+        new Request('http://localhost/api/cloud-backup/archive'),
+      )
+      expect(exported.status).toBe(500)
+      await expect(exported.json()).resolves.toMatchObject({
+        error: expect.stringContaining('vanishing.txt'),
+      })
+    } finally {
+      spy.mockRestore()
+      syncBuiltinESMExports()
+    }
   })
 
   it('rejects archive entries that escape the top-level data directory', async () => {
