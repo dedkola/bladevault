@@ -9,6 +9,7 @@ import { Readable } from 'stream'
 import { pipeline } from 'stream/promises'
 import * as tar from 'tar'
 import { NextResponse } from 'next/server'
+import { verifyGzipFile } from '@/lib/archive-integrity'
 import { clearStorageCache } from '@/lib/storage'
 import { closeLocalDb, getLocalDataDirPath } from '@/lib/local-db'
 import {
@@ -72,6 +73,8 @@ function isSafeTarEntry(entryPath: string, expectedTopDir: string): boolean {
 }
 
 async function createArchive(sourceDir: string, outputPath: string) {
+  let entryError: Error | null = null
+
   await tar.create(
     {
       cwd: path.dirname(sourceDir),
@@ -80,9 +83,15 @@ async function createArchive(sourceDir: string, outputPath: string) {
       gzip: { level: 1 },
       portable: true,
       filter: (entryPath) => !shouldIgnoreBackupEntry(path.basename(entryPath)),
+      // tar only warns when a file disappears and leaves it out of the archive.
+      onwarn: (code, message) => {
+        if (code === 'TAR_ENTRY_ERROR') entryError ??= new Error(message)
+      },
     },
     [path.basename(sourceDir)],
   )
+
+  if (entryError) throw entryError
 }
 
 async function extractArchive(
@@ -96,7 +105,6 @@ async function extractArchive(
     filter: (entryPath) =>
       !shouldIgnoreBackupEntry(path.basename(entryPath)) &&
       isSafeTarEntry(entryPath, expectedTopDir),
-    gzip: true,
     strict: true,
   })
 }
@@ -107,9 +115,8 @@ async function validateArchive(archivePath: string): Promise<string> {
 
   await tar.list({
     file: archivePath,
-    gzip: true,
     strict: true,
-    onReadEntry: (entry) => {
+    onEntry: (entry) => {
       const entryPath = entry.path || String(entry.header?.path)
       const normalized = path.posix.normalize(entryPath.replace(/\\/g, '/'))
       const topDir = normalized.split('/')[0]
@@ -127,6 +134,8 @@ async function validateArchive(archivePath: string): Promise<string> {
   if (!expectedTopDir) {
     throw new Error('Backup archive does not contain a data directory.')
   }
+
+  await verifyGzipFile(archivePath)
 
   return expectedTopDir
 }

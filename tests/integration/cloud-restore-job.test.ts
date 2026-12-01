@@ -146,7 +146,7 @@ async function archiveWithoutImage(archive: Buffer, imagePath: string) {
   const extractRoot = path.join(directory, 'extract')
   await fs.writeFile(originalArchive, archive)
   await fs.mkdir(extractRoot)
-  await tar.extract({ file: originalArchive, gzip: true, cwd: extractRoot })
+  await tar.extract({ file: originalArchive, cwd: extractRoot })
   const [topDir] = await fs.readdir(extractRoot)
   await fs.unlink(path.join(extractRoot, topDir, 'images', imagePath))
   const incompleteArchive = path.join(directory, 'missing-image.tar.gz')
@@ -241,6 +241,36 @@ describe('server-owned cloud restore job', () => {
     expect(getCloudRestoreJobState().id).toBe(completed.id)
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(temporaryDirectories).toHaveLength(1)
+  })
+
+  // Fixture: a temporary vault archived with tar 7.5.24 (portable, gzip).
+  it('restores an archive written by tar 7', async () => {
+    const archive = await fs.readFile('tests/fixtures/backup/tar-7.tar.gz')
+    stubDownload(async () => new Response(new Uint8Array(archive)))
+    expect((await restoreRoute.POST(request())).status).toBe(202)
+    await waitForFinished('success')
+    const [knife] = await new LocalStorage().getAllKnives()
+    expect(knife.name).toBe('Tar 7 Knife')
+    expect(
+      (await new LocalStorage().getImage(knife.images[0])).buffer.toString(),
+    ).toBe('hello')
+    expect(getSettings().theme).toBe('dark')
+  })
+
+  it.each([
+    ['half of the file', (archive: Buffer) => archive.length >> 1],
+    ['the gzip trailer', (archive: Buffer) => archive.length - 8],
+  ])('rejects an archive cut off at %s', async (_label, end) => {
+    const { storage, knife, archive } = await exportedSnapshot()
+    stubDownload(
+      async () =>
+        new Response(new Uint8Array(archive.subarray(0, end(archive)))),
+    )
+    expect((await restoreRoute.POST(request())).status).toBe(202)
+    await waitForFinished('error')
+    await expect(storage.getKnifeById(knife.id)).resolves.toMatchObject({
+      brand: 'Live Brand',
+    })
   })
 
   it('leaves the current vault intact when a valid database references a missing archived image', async () => {

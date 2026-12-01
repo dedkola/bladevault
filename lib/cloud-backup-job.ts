@@ -4,7 +4,6 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { createGzip } from 'node:zlib'
 import Database from 'better-sqlite3'
 import * as tar from 'tar'
 import {
@@ -154,21 +153,18 @@ async function createSnapshotArchive(
     }
   }
 
-  const archive = tar.create(
+  await tar.create(
     {
       cwd: stagingRoot,
+      file: archivePath,
+      mode: 0o600,
+      gzip: { level: 1 },
       portable: true,
       strict: true,
       jobs: 1,
       maxReadSize: 64 * 1024,
     },
     [topDir],
-  )
-
-  await pipeline(
-    archive,
-    createGzip({ level: 1 }),
-    createWriteStream(archivePath, { mode: 0o600 }),
   )
 }
 
