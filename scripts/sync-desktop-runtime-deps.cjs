@@ -233,8 +233,13 @@ function vendorDependencies(aliasSourceDir, aliasDir, standaloneDir) {
 // either step is silently left out. The temp folder is the longer prefix:
 // `C:\Users\<name>\AppData\Local\Temp\nsXXXX.tmp\7z-out\` is 48 characters
 // plus the user name, which Windows caps at 20 characters.
+//
+// The next update is tighter still: its installer runs this version's
+// uninstaller, which moves every file into `%TEMP%\nsXXXX.tmp\old-install\`
+// (5 characters longer than `7z-out\`) and stops with exit code 2 when one
+// can't be moved, so the update fails. That is the prefix the limit uses.
 const WINDOWS_MAX_PATH = 259
-const WINDOWS_INSTALL_PREFIX = 48 + 20
+const WINDOWS_INSTALL_PREFIX = 53 + 20
 const MAX_PACKAGED_PATH_LENGTH = WINDOWS_MAX_PATH - WINDOWS_INSTALL_PREFIX
 // Where the standalone server sits inside the installed app.
 const PACKAGED_STANDALONE_PREFIX = path.join(
@@ -277,7 +282,7 @@ function verifyPackagedPathLengths(
   )
   if (tooLong.length > 0) {
     throw new Error(
-      `${tooLong.length} packaged server file path(s) are longer than ${maxLength} characters, so the Windows installer would leave them out for some user names:\n${tooLong
+      `${tooLong.length} packaged server file path(s) are longer than ${maxLength} characters, so for some user names the Windows installer would leave them out or the next update couldn't replace them:\n${tooLong
         .slice(0, 10)
         .map(({ file, length }) => `  - ${length}: ${file}`)
         .join('\n')}`,
