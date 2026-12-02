@@ -141,46 +141,147 @@ function findInstalledPackage(name, version, nodeModulesDir) {
   )
 }
 
+// A vendored package gets its own dependencies placed by vendorDependencies,
+// so its nested node_modules is left behind: copying it would bring back the
+// deep layout the flat placement avoids.
+function copyPackageWithoutNodeModules(source, destination) {
+  const ownNodeModules = path.join(source, 'node_modules')
+  fs.rmSync(destination, { force: true, recursive: true })
+  fs.mkdirSync(path.dirname(destination), { recursive: true })
+  fs.cpSync(source, destination, {
+    dereference: true,
+    force: true,
+    recursive: true,
+    filter: (file) => file !== ownNodeModules,
+  })
+}
+
+function isInside(file, dir) {
+  const relative = path.relative(dir, file)
+  return (
+    relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+  )
+}
+
+function packageDependencies(packageDir) {
+  const pkg = readPackageJson(packageDir)
+  if (!pkg) {
+    return []
+  }
+  return Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })
+}
+
 // A copied alias resolves its dependencies from its new location, so it can
 // pick up another version, or a trace stub that only holds package.json.
-// Copy every dependency that would resolve differently into the alias's own
-// node_modules, so it loads the same files the real package would.
-function vendorDependencies(
-  sourceDir,
-  copyDir,
+// Copy every dependency that would resolve differently into the alias, so it
+// loads the same files the real package would.
+//
+// Dependencies go flat into the alias's own node_modules, nested under the
+// package that needs one only when that slot already holds another copy.
+// Nesting each level made paths so deep that the Windows installer, which
+// can't write paths over 260 characters, dropped files for users with longer
+// user names, and the server couldn't start.
+function vendorDependencies(aliasSourceDir, aliasDir, standaloneDir) {
+  const aliasNodeModules = path.join(aliasDir, 'node_modules')
+  // Each vendored copy, by the real package it was copied from.
+  const placed = new Map()
+  // Flat slots a package already resolves through to a copy outside the
+  // alias: filling one would change what that package loads.
+  const reserved = new Set()
+  const queue = [{ source: fs.realpathSync(aliasSourceDir), copy: aliasDir }]
+
+  while (queue.length > 0) {
+    const { source, copy } = queue.shift()
+
+    for (const name of packageDependencies(source)) {
+      const expected = findPackageDir(name, source)
+      if (!expected) {
+        continue
+      }
+      const realExpected = fs.realpathSync(expected)
+      const flat = path.join(aliasNodeModules, name)
+      const actual = findPackageDir(name, copy, standaloneDir)
+      if (
+        actual &&
+        (fs.realpathSync(actual) === realExpected ||
+          placed.get(actual) === realExpected)
+      ) {
+        if (!isInside(actual, aliasDir)) {
+          reserved.add(flat)
+        }
+        continue
+      }
+
+      // The alias's own dependencies come first (breadth first), so its
+      // slots are never taken; a deeper package only gets a free one.
+      const flatIsFree =
+        copy === aliasDir ||
+        (!reserved.has(flat) && !fs.existsSync(path.join(flat, 'package.json')))
+      const destination = flatIsFree
+        ? flat
+        : path.join(copy, 'node_modules', name)
+      copyPackageWithoutNodeModules(expected, destination)
+      placed.set(destination, realExpected)
+      queue.push({ source: realExpected, copy: destination })
+    }
+  }
+}
+
+// Windows paths stop at 259 characters. The installer first unpacks the app
+// to `%TEMP%\nsXXXX.tmp\7z-out\` and then copies it to
+// `%LOCALAPPDATA%\Programs\BladeVault\`; a file whose path is longer at
+// either step is silently left out. The temp folder is the longer prefix:
+// `C:\Users\<name>\AppData\Local\Temp\nsXXXX.tmp\7z-out\` is 48 characters
+// plus the user name, which Windows caps at 20 characters.
+const WINDOWS_MAX_PATH = 259
+const WINDOWS_INSTALL_PREFIX = 48 + 20
+const MAX_PACKAGED_PATH_LENGTH = WINDOWS_MAX_PATH - WINDOWS_INSTALL_PREFIX
+// Where the standalone server sits inside the installed app.
+const PACKAGED_STANDALONE_PREFIX = path.join(
+  'resources',
+  'app.asar.unpacked',
+  '.next',
+  'standalone',
+)
+
+// The packaged path of every file in the standalone server, longest first.
+function listPackagedPathLengths(standaloneDir) {
+  const files = []
+  const visit = (dir, packaged) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const entryPath = path.join(dir, entry.name)
+      const packagedPath = path.join(packaged, entry.name)
+      if (entry.isDirectory()) {
+        visit(entryPath, packagedPath)
+      } else if (entry.isFile()) {
+        files.push(packagedPath)
+      }
+    }
+  }
+  if (fs.existsSync(standaloneDir)) {
+    visit(standaloneDir, PACKAGED_STANDALONE_PREFIX)
+  }
+  return files
+    .map((file) => ({ file, length: file.length }))
+    .sort((a, b) => b.length - a.length)
+}
+
+// Fails the build when a file of the packaged server would be too long for
+// the Windows installer to write.
+function verifyPackagedPathLengths(
   standaloneDir,
-  seen = new Set(),
+  maxLength = MAX_PACKAGED_PATH_LENGTH,
 ) {
-  const realSource = fs.realpathSync(sourceDir)
-  const key = `${realSource}->${copyDir}`
-  if (seen.has(key)) {
-    return
-  }
-  seen.add(key)
-
-  const pkg = readPackageJson(sourceDir)
-  if (!pkg) {
-    return
-  }
-
-  const dependencies = Object.keys({
-    ...pkg.dependencies,
-    ...pkg.optionalDependencies,
-  })
-
-  for (const name of dependencies) {
-    const expected = findPackageDir(name, realSource)
-    if (!expected) {
-      continue
-    }
-    const actual = findPackageDir(name, copyDir, standaloneDir)
-    if (actual && fs.realpathSync(actual) === fs.realpathSync(expected)) {
-      continue
-    }
-
-    const destination = path.join(copyDir, 'node_modules', name)
-    copyPackage(expected, destination)
-    vendorDependencies(expected, destination, standaloneDir, seen)
+  const tooLong = listPackagedPathLengths(standaloneDir).filter(
+    ({ length }) => length > maxLength,
+  )
+  if (tooLong.length > 0) {
+    throw new Error(
+      `${tooLong.length} packaged server file path(s) are longer than ${maxLength} characters, so the Windows installer would leave them out for some user names:\n${tooLong
+        .slice(0, 10)
+        .map(({ file, length }) => `  - ${length}: ${file}`)
+        .join('\n')}`,
+    )
   }
 }
 
@@ -343,15 +444,23 @@ function syncDesktopRuntimeDeps(projectRoot = process.cwd()) {
 
   const aliases = materializeTracedAliases(paths)
   verifyServerExternals(paths.standaloneDir, aliases)
+  // Only the Windows installer has the path limit; macOS builds also carry
+  // Electron.app's deep framework paths, which never reach Windows.
+  if (process.platform === 'win32') {
+    verifyPackagedPathLengths(paths.standaloneDir)
+  }
   return aliases
 }
 
 module.exports = {
+  MAX_PACKAGED_PATH_LENGTH,
   findPackageDir,
+  listPackagedPathLengths,
   listTracedAliases,
   materializeTracedAliases,
   listExternalSpecifiers,
   syncDesktopRuntimeDeps,
+  verifyPackagedPathLengths,
   verifyServerExternals,
 }
 
