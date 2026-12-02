@@ -244,9 +244,10 @@ describe('desktop runtime dependencies', () => {
   })
 
   it('fails when a packaged path is too long for the Windows installer', () => {
-    // C:\Users\<20 characters>\AppData\Local\Temp\nsXXXX.tmp\7z-out\ leaves
-    // 191 of Windows' 259 characters.
-    expect(runtimeDeps.MAX_PACKAGED_PATH_LENGTH).toBe(191)
+    // The next update's uninstaller moves files into
+    // C:\Users\<20 characters>\AppData\Local\Temp\nsXXXX.tmp\old-install\,
+    // which leaves 186 of Windows' 259 characters.
+    expect(runtimeDeps.MAX_PACKAGED_PATH_LENGTH).toBe(186)
 
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bladevault-runtime-'))
     tempDirs.push(root)
