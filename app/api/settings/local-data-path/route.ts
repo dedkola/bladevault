@@ -9,7 +9,7 @@ import {
 } from '@/lib/local-db'
 import { updateLocalDataDirectory } from '@/lib/local-data-location'
 import { getSettings } from '@/lib/settings'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 type UpdateLocalDataPathRequest = {
   moveExistingData?: boolean

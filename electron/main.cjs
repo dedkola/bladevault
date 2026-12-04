@@ -28,7 +28,6 @@ const {
 } = require('./scrape-browser.cjs')
 const backgroundMode = require('./background-mode.cjs')
 const priceNotifier = require('./price-notifier.cjs')
-const errorReporting = require('./error-reporting.cjs')
 const claudeDesktopConfig = require('./claude-desktop-config.cjs')
 const whatsNew = require('./whats-new.cjs')
 const serverLog = require('./server-log.cjs')
@@ -51,16 +50,8 @@ const PREFERRED_DESKTOP_PORT = Number.parseInt(
 )
 const FALLBACK_CLOUD_AUTH_URL = 'https://auth.bladevault.pro'
 
-// Error reporting starts only after the user opts in from Settings, and only
-// in release builds that carry DSNs. A changed choice applies after restart.
-const errorReportingState = errorReporting.getErrorReportingState({
-  userDataDir: app.getPath('userData'),
-  packageJson: desktopPackage,
-  isPackaged: app.isPackaged,
-  smokeTest: SMOKE_TEST_MODE,
-})
-// Checked before the error reporting prompt can write to the user-data folder,
-// so a fresh install is not mistaken for an update.
+// Checked before anything writes to the user-data folder, so a fresh install
+// is not mistaken for an update.
 const pendingWhatsNew = whatsNew.getPendingWhatsNew({
   userDataDir: app.getPath('userData'),
   packageJson: desktopPackage,
@@ -84,115 +75,10 @@ const isSecondInstance =
 if (isSecondInstance) {
   app.quit()
 }
-let Sentry = null
-if (errorReportingState.enabled) {
-  Sentry = require('@sentry/electron/main')
-  Sentry.init(
-    errorReporting.getSentryOptions(errorReportingState, {
-      release: `bladevault@${app.getVersion()}`,
-      homeDir: os.homedir(),
-    }),
-  )
-}
-
-function captureDesktopError(error, context, server) {
-  if (!Sentry) return
-  Sentry.withScope((scope) => {
-    scope.setTag('desktop_context', context)
-    // The embedded server's last output, scrubbed like the rest of the
-    // event: contexts are not covered by scrubEvent.
-    if (server && Array.isArray(server.serverOutput)) {
-      const homeDir = os.homedir()
-      scope.setContext('embedded_server', {
-        startup_completed: Boolean(server.startupCompleted),
-        output: server.serverOutput
-          .slice(-20)
-          .map((line) => errorReporting.scrubText(line, homeDir))
-          .join('\n'),
-      })
-    }
-    Sentry.captureException(error)
-  })
-}
-
-function getErrorReportingStatus() {
-  const record = errorReporting.readConsentRecord(app.getPath('userData'))
-  const chosen = errorReportingState.available && record.enabled
-  const chosenUsage = chosen && record.usageMetrics
-  return {
-    available: errorReportingState.available,
-    enabled: chosen,
-    usageMetrics: chosenUsage,
-    // The embedded server reads the usage setting only when it starts.
-    restartRequired:
-      chosen !== errorReportingState.enabled ||
-      chosenUsage !== errorReportingState.usageMetrics,
-  }
-}
-
-// For someone who agreed before usage data existed: crash reports stay on
-// either way, so this asks about the new part only.
-async function askAboutUsageData(userDataDir, version) {
-  const { response } = await dialog.showMessageBox({
-    type: 'question',
-    title: 'BladeVault',
-    message: 'New: anonymous import statistics',
-    detail:
-      'You already send crash reports, and they stay on. BladeVault can now also send anonymous usage data: which shop websites product imports work or fail on, so broken imports get fixed sooner. Your knives, images, notes, and backups are never included.\n\nYou can change this anytime in Settings → About.',
-    buttons: ['Also Send Usage Data', 'Crash Reports Only'],
-    defaultId: 0,
-    cancelId: 1,
-    noLink: true,
-  })
-  const agreed = response === 0
-  errorReporting.writeConsent(userDataDir, true, version, {
-    usageMetrics: agreed,
-  })
-  // Sentry is already running; the embedded server has not started yet, so
-  // it picks up the new setting without a relaunch.
-  errorReportingState.usageMetrics = agreed && errorReportingState.enabled
-}
-
-// Asks on first launch and after each update until the user agrees. Sentry
-// can only start before the app is ready, so a "yes" relaunches BladeVault
-// once, before the window or embedded server starts.
-async function askForErrorReportingConsent() {
-  const userDataDir = app.getPath('userData')
-  const version = app.getVersion()
-  const record = errorReporting.readConsentRecord(userDataDir)
-  if (
-    !errorReporting.shouldAskForConsent(errorReportingState, record, version)
-  ) {
-    return false
-  }
-
-  if (errorReporting.isUsageDataUpgrade(record)) {
-    await askAboutUsageData(userDataDir, version)
-    return false
-  }
-
-  const { response } = await dialog.showMessageBox({
-    type: 'question',
-    title: 'BladeVault',
-    message: 'Help improve BladeVault?',
-    detail:
-      'BladeVault can send crash reports and anonymous usage data to its developer through Sentry. Crash reports include the error, the app version, and basic system details. Usage data counts which shop websites product imports work or fail on, so broken imports get fixed sooner. Your knives, images, notes, and backups are never included.\n\nYou can change this anytime in Settings → About.',
-    buttons: ['Send Reports', 'Don’t Send'],
-    defaultId: 0,
-    cancelId: 1,
-    noLink: true,
-  })
-  const agreed = response === 0
-  errorReporting.writeConsent(userDataDir, agreed, version)
-
-  // Relaunch to start Sentry after a yes, or to stop an already running
-  // session (an earlier yes) after a no.
-  if (agreed || errorReportingState.enabled) {
-    app.relaunch()
-    app.exit(0)
-    return true
-  }
-  return false
+// Startup, tray and notification failures are logged; a packaged app has
+// no console, but they show in the terminal of a development run.
+function logDesktopError(error, context) {
+  console.error(`[bladevault-desktop] ${context}:`, error)
 }
 
 // Shown once per update, over the main window after it appears.
@@ -216,7 +102,7 @@ async function showWhatsNew(window) {
 }
 
 function showStartupError(error) {
-  captureDesktopError(error, 'startup')
+  logDesktopError(error, 'startup')
   dialog.showErrorBox(
     'BladeVault failed to start',
     error instanceof Error ? error.message : 'Unknown error',
@@ -1165,9 +1051,6 @@ async function startEmbeddedServer() {
     NEXT_TELEMETRY_DISABLED: '1',
     NODE_ENV: 'production',
     PORT: String(port),
-    // The embedded server reports only when the user opted in; otherwise
-    // SENTRY_DSN is empty, so it never inherits one from the environment.
-    ...errorReporting.getEmbeddedServerEnv(errorReportingState),
   }
 
   // A packaged Windows app has no console: keep what the server prints, so
@@ -1175,8 +1058,6 @@ async function startEmbeddedServer() {
   const log = serverLog.createServerLog(app.getPath('userData'), {
     header: `${app.getVersion()}, port ${port}`,
   })
-  let started = false
-
   const child = spawn(getNodeExecPath(), [serverEntry], {
     cwd: getServerWorkingDir(),
     env,
@@ -1211,12 +1092,11 @@ async function startEmbeddedServer() {
     }
 
     if (wasCurrentServer && !isQuitting) {
-      captureDesktopError(
+      logDesktopError(
         new Error(
           `Embedded server exited unexpectedly (code ${code ?? 'none'}, signal ${signal ?? 'none'}).`,
         ),
         'embedded-server-exit',
-        { serverOutput: log.tail(), startupCompleted: started },
       )
     }
 
@@ -1254,7 +1134,6 @@ async function startEmbeddedServer() {
         }),
       ),
   })
-  started = true
   serverOrigin = new URL(url).origin
   return url
 }
@@ -1628,7 +1507,7 @@ function showPriceNotification({ title, body, pathname }) {
   notification.on('close', forget)
   notification.on('failed', (_event, error) => {
     forget()
-    captureDesktopError(new Error(String(error)), 'price-notification')
+    logDesktopError(new Error(String(error)), 'price-notification')
   })
   notification.show()
 }
@@ -1674,7 +1553,7 @@ async function pollPriceNotifications() {
       showPriceNotification(item)
     }
   } catch (error) {
-    captureDesktopError(error, 'price-notification-poll')
+    logDesktopError(error, 'price-notification-poll')
   } finally {
     priceNotifyRunning = false
   }
@@ -1755,7 +1634,7 @@ function syncTray() {
       }
     } catch (error) {
       tray = null
-      captureDesktopError(error, 'tray-create')
+      logDesktopError(error, 'tray-create')
     }
     if (!SMOKE_TEST_MODE && !app.hasSingleInstanceLock()) {
       app.requestSingleInstanceLock()
@@ -1851,30 +1730,6 @@ ipcMain.handle('bladevault:get-update-status', () => updateStatus)
 ipcMain.handle('bladevault:check-for-updates', () => checkForUpdates())
 ipcMain.handle('bladevault:download-update', () => downloadUpdate())
 ipcMain.handle('bladevault:install-update', () => installDownloadedUpdate())
-ipcMain.handle('bladevault:get-error-reporting', () =>
-  getErrorReportingStatus(),
-)
-ipcMain.handle(
-  'bladevault:set-error-reporting',
-  (_event, enabled, usageMetrics) => {
-    if (typeof enabled !== 'boolean') {
-      throw new Error('Error reporting choice must be true or false.')
-    }
-    if (usageMetrics !== undefined && typeof usageMetrics !== 'boolean') {
-      throw new Error('Usage data choice must be true or false.')
-    }
-    if (!errorReportingState.available) {
-      throw new Error('Error reporting is not available in this build.')
-    }
-    errorReporting.writeConsent(
-      app.getPath('userData'),
-      enabled,
-      app.getVersion(),
-      { usageMetrics: usageMetrics !== false },
-    )
-    return getErrorReportingStatus()
-  },
-)
 // Footer "Reload data": drop the HTTP cache and reload the window that asked,
 // keeping cookies and storage so App Lock and preferences survive.
 ipcMain.handle('bladevault:reload-window', async (event) => {
@@ -1911,10 +1766,6 @@ ipcMain.handle('bladevault:set-price-notifications', (_event, enabled) => {
     enabled: priceNotificationsEnabled,
     supported: Notification.isSupported(),
   }
-})
-ipcMain.handle('bladevault:restart-app', () => {
-  app.relaunch()
-  app.quit()
 })
 async function createMainWindow(pathname) {
   let startUrl = DEV_SERVER_URL
@@ -2065,10 +1916,6 @@ app
     })
 
     if (isSecondInstance) {
-      return
-    }
-
-    if (await askForErrorReportingConsent()) {
       return
     }
 

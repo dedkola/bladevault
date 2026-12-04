@@ -1,7 +1,7 @@
 /**
  * Secret values this process has seen (the price AI key), so error messages
- * and Sentry events can redact them. Dependency-free on purpose: the Sentry
- * setup imports it without loading SQLite or the filesystem helpers.
+ * can redact them. Dependency-free on purpose, so it loads without SQLite or
+ * the filesystem helpers.
  */
 const REGISTRY = Symbol.for('bladevault.price-monitor.secrets')
 const REDACTED = '[redacted]'

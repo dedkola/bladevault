@@ -9,7 +9,7 @@ import {
 } from '@/lib/bulk-edit'
 import { getSettings } from '@/lib/settings'
 import { getStorage } from '@/lib/storage'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 export async function PATCH(request: Request) {
   return withVaultMutationRequest(request, async () => {

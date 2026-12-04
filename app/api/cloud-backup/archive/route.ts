@@ -17,7 +17,7 @@ import {
   withLocalRestoreLease,
 } from '@/lib/local-data-restore'
 import type { VaultRestoreLease } from '@/lib/vault-access'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 function shouldIgnoreBackupEntry(name: string): boolean {
   return (

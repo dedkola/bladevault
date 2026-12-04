@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAppUnlock } from '@/lib/app-lock'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { selectDesktopPriceAlerts } from '@/lib/price-monitor/notifications'
 import { getPriceNotifications } from '@/lib/price-monitor/notification-store'
 

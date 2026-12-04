@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireAppUnlock } from '@/lib/app-lock'
 import { getLocalDb } from '@/lib/local-db'
 import { buildMarketSummaries } from '@/lib/price-monitor/market-summary'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { getSettings } from '@/lib/settings'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 

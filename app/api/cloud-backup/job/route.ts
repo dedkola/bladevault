@@ -6,7 +6,7 @@ import {
   startCloudBackupJob,
 } from '@/lib/cloud-backup-job'
 import { isDriveConnected } from '@/lib/drive-backup'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

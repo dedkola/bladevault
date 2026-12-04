@@ -2,7 +2,7 @@ import { requireAppUnlock } from '@/lib/app-lock'
 import { NextResponse } from 'next/server'
 import { getStorage } from '@/lib/storage'
 import { dockerJsonResponse } from '@/lib/server-json-response'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 /** Latest maintenance date per knife and type, for derived care status. */
 export async function GET(request: Request) {

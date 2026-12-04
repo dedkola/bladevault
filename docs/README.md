@@ -22,7 +22,6 @@
 | Connect an AI client to my collection                    | [MCP](reference/mcp.md)                                                    |
 | Find my data, back it up, or lock the app                | [Your data](reference/data.md)                                             |
 | Back up to Google Drive                                  | [Cloud backup](reference/cloud-backup.md)                                  |
-| Send error reports from a server to Sentry               | [Error reporting](reference/error-reporting.md)                            |
 
 ## What it does
 

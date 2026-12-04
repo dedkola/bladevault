@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { AiClientError } from '@/lib/price-monitor/ai-client'
 import { PriceAiKeyError } from '@/lib/price-monitor/secrets'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 /** JSON error responses for the price AI routes; messages never hold the key. */
 export function priceAiErrorResponse(error: unknown, route: string) {

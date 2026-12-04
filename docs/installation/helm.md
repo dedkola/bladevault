@@ -52,10 +52,6 @@ helm install bladevault bladevault/bladevault \
   --set persistence.existingClaim=bladevault-data
 ```
 
-## Error reports
-
-The official image asks once in the app whether to send crash reports and anonymous usage data. To turn this off for good, add `BLADEVAULT_ERROR_REPORTING` with the value `off` to the chart's `env` list. See [Error reporting](../reference/error-reporting.md).
-
 ## Price monitoring
 
 [Price Drops](../guides/price-drops.md) runs inside the BladeVault pod. Keep `replicaCount` at 1: the vault is a single SQLite database, and a second pod's price checks would stay idle anyway. To set the time zone used for checking hours, turn off background checks, or provide the optional AI key from a Secret, add entries to the chart's `env` list:

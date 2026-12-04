@@ -5,10 +5,6 @@ import { validateExternalUrl } from '@/lib/url-validation'
 import { ScrapeError, scrapeErrorResponse } from '@/lib/scrape-errors'
 import { createScrapeOperation } from '@/lib/scrape-operation'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
-import {
-  recordScrapeFailure,
-  recordScrapeSuccess,
-} from '@/lib/sentry/scrape-metrics'
 import { scrapeProductPage } from '@/lib/services/product-scrape-service'
 import { renderProductPageInBrowser } from '@/lib/services/product-page-browser'
 
@@ -18,7 +14,6 @@ export async function POST(request: Request) {
     if (locked) return locked
 
     const operation = createScrapeOperation({ signal: request.signal })
-    let attemptedUrl: URL | undefined
     try {
       return await operation.run(async () => {
         const body = await operation
@@ -45,22 +40,18 @@ export async function POST(request: Request) {
           )
         }
 
-        attemptedUrl = validation.url
-
-        const { result, renderer, screenshot, screenshotWarning } =
+        const { result, screenshot, screenshotWarning } =
           await scrapeProductPage(validation.url, operation, {
             renderPage: renderProductPageInBrowser,
             // Photos behind the page's bot check download in its browser.
             inlineImages: true,
           })
         if (screenshot) result.product.images.push(screenshot)
-        recordScrapeSuccess('url', attemptedUrl, result, renderer)
         return NextResponse.json({ ...result, screenshotWarning })
       })
     } catch (error) {
       const vaultResponse = vaultAccessErrorResponse(error)
       if (vaultResponse) return vaultResponse
-      recordScrapeFailure('url', attemptedUrl, error)
       return scrapeErrorResponse(error)
     } finally {
       operation.dispose()

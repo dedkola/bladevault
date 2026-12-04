@@ -1,7 +1,7 @@
 import { getLocalDb } from '@/lib/local-db'
 import { readPriceAlertContext } from '@/lib/price-monitor/notification-store'
 import { syncPriceAttention } from '@/lib/price-monitor/attention'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import {
   aiConfigured,
   aiFallbackAllowed,

@@ -8,7 +8,7 @@ import {
   type PriceExportKind,
 } from '@/lib/price-monitor/export'
 import { HISTORY_RANGES, type HistoryRange } from '@/lib/price-monitor/insights'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 
 function badRequest(error: string) {

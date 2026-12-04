@@ -1,6 +1,6 @@
 import { requireAppUnlock } from '@/lib/app-lock'
 import { getDriveBackupStatus, isDriveConnected } from '@/lib/drive-backup'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

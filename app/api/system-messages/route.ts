@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireAppUnlock } from '@/lib/app-lock'
 import { withVaultMutationRequest } from '@/lib/vault-mutation-request'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 import {
   answerPriceQuestion,

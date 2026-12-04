@@ -1,12 +1,10 @@
 'use client'
 
-import * as Sentry from '@sentry/nextjs'
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import './globals.css'
 
-// Replaces the root layout when it fails to render. Reports the error only
-// when the server enabled error reporting (see instrumentation-client.ts).
+// Replaces the root layout when it fails to render.
 export default function GlobalError({
   error,
   reset,
@@ -15,7 +13,7 @@ export default function GlobalError({
   reset: () => void
 }) {
   useEffect(() => {
-    Sentry.captureException(error)
+    console.error(error)
   }, [error])
 
   return (

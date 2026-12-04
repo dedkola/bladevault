@@ -21,7 +21,7 @@ import {
 } from '@/lib/price-monitor/shared'
 import { readQueueCandidates, setSourcePaused } from '@/lib/price-monitor/store'
 import { getLocalDb } from '@/lib/local-db'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { getSettings } from '@/lib/settings'
 import {
   readSystemMessages,

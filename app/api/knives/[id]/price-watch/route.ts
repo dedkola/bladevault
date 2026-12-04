@@ -13,7 +13,7 @@ import {
   PriceWatchError,
   syncAutoSource,
 } from '@/lib/price-monitor/store'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { getSettings } from '@/lib/settings'
 import { getStorage } from '@/lib/storage'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'

@@ -114,10 +114,6 @@ The first time you open BladeVault after an update, it shows a short list of new
 
 The list comes from the `feat`, `fix`, and `perf` commit titles since the previous release, features first, at most five. It is built into the app when the release is made, so showing it needs no network.
 
-## Error reports
-
-On first launch and after updates, the desktop app asks whether to send crash reports and anonymous usage data. It sends nothing unless you agree, and you can change your answer in **Settings → About → Send error reports**. See [Error reporting](../reference/error-reporting.md) for what is sent.
-
 ## Desktop development
 
 If you want to run or package the desktop shell from a checkout, the source guide lists every script:

@@ -49,14 +49,6 @@ import { AppLockSession } from '@/components/app-lock-session'
 import { BackupProgressNotice } from '@/components/vault-task-notice'
 import { VaultRestoreProvider } from '@/components/providers/vault-restore-provider'
 import { getVaultAccessState } from '@/lib/vault-access'
-import {
-  getErrorReportingConfig,
-  getErrorReportingMode,
-  isErrorReportingAllowed,
-} from '@/lib/sentry/server'
-import { getErrorReportingConsent } from '@/lib/error-reporting-consent'
-import { ErrorReportingPrompt } from '@/components/error-reporting-prompt'
-import { ERROR_REPORTING_ATTRIBUTE } from '@/lib/sentry/shared'
 
 const geistSans = Geist({ subsets: ['latin'], variable: '--font-sans' })
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-mono' })
@@ -117,24 +109,6 @@ function getInitialTheme() {
   }
 }
 
-// Reads the vault's answer in consent mode, which also refreshes the copy the
-// server's Sentry hooks check. A failed read counts as "not answered".
-function getInitialErrorReporting() {
-  const mode = getErrorReportingMode()
-  let promptForConsent = false
-  if (mode === 'consent') {
-    try {
-      promptForConsent = getErrorReportingConsent() === 'unset'
-    } catch {
-      promptForConsent = false
-    }
-  }
-  return {
-    config: isErrorReportingAllowed() ? getErrorReportingConfig() : null,
-    promptForConsent,
-  }
-}
-
 function getInitialThemeStyle() {
   try {
     return getSettings().themeStyle
@@ -155,8 +129,6 @@ export default async function RootLayout({
     appLockEnabled: isAppLockEnabled(),
   }
   const unlocked = isAppUnlocked((await cookies()).get(APP_LOCK_COOKIE)?.value)
-  const { config: errorReporting, promptForConsent } =
-    getInitialErrorReporting()
 
   return (
     <html
@@ -165,9 +137,6 @@ export default async function RootLayout({
       data-theme-variant={getModernThemeVariant(themeStyle)}
       data-theme-palette={getThemePalette(themeStyle)}
       data-theme-mode={theme}
-      {...(errorReporting
-        ? { [ERROR_REPORTING_ATTRIBUTE]: JSON.stringify(errorReporting) }
-        : {})}
       className={cn(
         geistSans.variable,
         geistMono.variable,
@@ -207,7 +176,6 @@ export default async function RootLayout({
                             <BackupProgressNotice />
                             <AchievementCelebration />
                             <InboxPopups />
-                            {promptForConsent ? <ErrorReportingPrompt /> : null}
                           </TooltipProvider>
                         </SmartCollectionsProvider>
                       </CareInboxProvider>

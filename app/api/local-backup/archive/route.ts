@@ -14,7 +14,7 @@ import * as unzipper from 'unzipper'
 import { ZipFile } from 'yazl'
 import pkg from '@/package.json'
 import { clearStorageCache } from '@/lib/storage'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import {
   beginLocalRestore,
   closeLocalDb,

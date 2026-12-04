@@ -8,7 +8,7 @@ import {
   getSmartCollections,
   saveSmartCollection,
 } from '@/lib/smart-collections-storage'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 const inputSchema = z.object({
   id: z.string().uuid().optional(),

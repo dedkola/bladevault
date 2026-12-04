@@ -6,7 +6,7 @@ import {
 } from '@/lib/webpage-screenshot-service'
 import { getLocalDb } from '@/lib/local-db'
 import { withVaultMutationRequest } from '@/lib/vault-mutation-request'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 export const runtime = 'nodejs'
 

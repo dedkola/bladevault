@@ -58,7 +58,7 @@ function copyPackage(source, destination) {
 }
 
 // Turbopack names its externals aliases `<name>-<hash>` and can put them in a
-// scope directory, e.g. `@sentry/server-runtime-injection-<hash>`.
+// scope directory, e.g. `@scope/name-<hash>`.
 function listTracedAliases(tracedNodeModules) {
   if (!fs.existsSync(tracedNodeModules)) {
     return []
@@ -337,7 +337,7 @@ function materializeTracedAliases({
 }
 
 // The ids the server's chunks load from `.next/node_modules`, such as
-// `@sentry/server-runtime-injection-<hash>/register`.
+// `@scope/name-<hash>/register`.
 function listExternalSpecifiers(standaloneDir, aliases) {
   const serverDir = path.join(standaloneDir, '.next', 'server')
   const aliasNames = aliases.map((aliasPath) =>

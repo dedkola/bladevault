@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import { toKnifeListItem } from '@/lib/data'
 import { getStorage } from '@/lib/storage'
 import { dockerJsonResponse } from '@/lib/server-json-response'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 export async function GET(request: Request) {
   return withUnproxiedVaultRequest(request, async () => {

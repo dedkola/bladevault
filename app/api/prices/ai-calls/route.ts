@@ -4,7 +4,7 @@ import { getLocalDb } from '@/lib/local-db'
 import { readAiCallSummary } from '@/lib/price-monitor/ai-journal'
 import { NO_STORE } from '@/lib/price-monitor/ai-route'
 import { readRecoveryStats } from '@/lib/price-monitor/store'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 
 export const runtime = 'nodejs'

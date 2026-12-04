@@ -4,7 +4,7 @@ import { getLocalDb } from '@/lib/local-db'
 import { buildPriceOverview } from '@/lib/price-monitor/insights'
 import { frequencyMs } from '@/lib/price-monitor/schedule'
 import { readStorePlan } from '@/lib/price-monitor/store-plan'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { getSettings } from '@/lib/settings'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 

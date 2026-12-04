@@ -8,7 +8,7 @@ import {
 } from '@/lib/price-monitor/discovery-store'
 import { DISCOVERY_STORES } from '@/lib/price-monitor/discovery-stores'
 import { getPriceMonitorWorker } from '@/lib/price-monitor/worker'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { getSettings } from '@/lib/settings'
 import { OTHER_STORE_IDS } from '@/lib/settings-shared'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
