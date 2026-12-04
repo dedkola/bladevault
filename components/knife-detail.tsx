@@ -14,6 +14,7 @@ import {
   AlertCircle,
   ExternalLink,
   Pin,
+  History,
   IdCard,
   Ruler,
   Layers,
@@ -25,6 +26,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { KnifePricePanel } from '@/components/price-drops/knife-price-panel'
+import { KnifeHistoryPanel } from '@/components/knife-history-panel'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import { CompareIcon } from '@/components/icons/compare-icon'
 import { useKnives } from '@/components/providers/knives-provider'
@@ -233,7 +235,7 @@ export default function KnifeDetail({
 }: {
   knife: Knife
   initialEditing?: boolean
-  initialTab?: 'details' | 'maintenance' | 'market'
+  initialTab?: 'details' | 'maintenance' | 'market' | 'history'
   /** Saved info-panel width from the server; undefined loads it client-side. */
   initialPanelWidth?: number | null
 }) {
@@ -715,14 +717,21 @@ export default function KnifeDetail({
 
         <Tabs
           id={infoPanelId}
+          data-folder-tabs-root
           defaultValue={initialTab}
-          className="order-2 min-w-0 gap-4 lg:order-none"
+          className="order-2 min-w-0 gap-0 lg:order-none"
         >
-          <TabsList className="w-full">
+          <TabsList data-folder-tabs>
             <TabsTrigger value="details">
               <IdCard aria-hidden="true" />
               Details
             </TabsTrigger>
+            {hasServerRuntime() ? (
+              <TabsTrigger value="market">
+                <TrendingDown aria-hidden="true" />
+                Market
+              </TabsTrigger>
+            ) : null}
             <TabsTrigger value="maintenance">
               <Wrench aria-hidden="true" />
               Maintenance
@@ -739,12 +748,10 @@ export default function KnifeDetail({
                 />
               ) : null}
             </TabsTrigger>
-            {hasServerRuntime() ? (
-              <TabsTrigger value="market">
-                <TrendingDown aria-hidden="true" />
-                Market
-              </TabsTrigger>
-            ) : null}
+            <TabsTrigger value="history">
+              <History aria-hidden="true" />
+              History
+            </TabsTrigger>
           </TabsList>
 
           {hasServerRuntime() ? (
@@ -756,6 +763,14 @@ export default function KnifeDetail({
               </Card>
             </TabsContent>
           ) : null}
+
+          <TabsContent value="history">
+            <Card size="sm" className="border border-border/65 ring-0">
+              <CardContent>
+                <KnifeHistoryPanel knife={knife} />
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           <TabsContent value="maintenance" keepMounted>
             <MaintenanceSection knifeId={knife.id} />

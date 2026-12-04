@@ -233,7 +233,7 @@ export function MaintenanceSection({ knifeId }: { knifeId: string }) {
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-[var(--bladevault-line)] bg-background shadow-none">
+    <section className="overflow-hidden rounded-xl border border-[var(--bladevault-line)] bg-card shadow-none">
       <p className="sr-only" role="status" aria-live="polite">
         {statusMessage}
       </p>
