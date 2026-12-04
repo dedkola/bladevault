@@ -2840,3 +2840,103 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
     display: none !important;
   }
 }
+
+/* Knife page: folder tabs. The selected tab joins the panel card below it,
+ * so the strip reads as tabs rather than as a segmented filter. */
+[data-slot='tabs-list'][data-folder-tabs] {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  height: auto;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 4px;
+  /* Scrolls sideways when the panel is too narrow for every tab. The 1px
+   * bottom padding keeps the selected tab's overlap with the card inside the
+   * scroll box, and the negative margin lays that overlap on the card edge. */
+  margin-bottom: -1px;
+  padding: 0 0 1px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+[data-slot='tabs-list'][data-folder-tabs] > [data-slot='tabs-trigger'] {
+  flex: 0 0 auto;
+  height: 38px;
+  min-height: 0;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  /* Nudged toward the ink so it differs from the card in every theme. */
+  background: color-mix(in srgb, var(--muted) 94%, var(--foreground));
+  box-shadow: none;
+  /* --muted-foreground alone is below 4.5:1 on --muted in some light themes. */
+  color: color-mix(in srgb, var(--foreground) 40%, var(--muted-foreground));
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    color 150ms,
+    background-color 150ms;
+}
+[data-slot='tabs-list'][data-folder-tabs] > [data-slot='tabs-trigger']:hover {
+  color: var(--foreground);
+}
+[data-slot='tabs-list'][data-folder-tabs]
+  > [data-slot='tabs-trigger']:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: -3px;
+}
+[data-slot='tabs-list'][data-folder-tabs]
+  > [data-slot='tabs-trigger'][data-active] {
+  height: 44px;
+  margin-bottom: -1px;
+  background: var(--card);
+  /* A 2px accent outline on the top and both sides, down to the card. The
+   * inset shadow adds the second pixel so the tab keeps the 1px border box
+   * of the other tabs and nothing shifts when the selection moves. */
+  border-color: var(--primary);
+  box-shadow:
+    inset 1px 1px 0 var(--primary),
+    inset -1px 0 0 var(--primary);
+  color: var(--foreground);
+  font-weight: 600;
+}
+[data-slot='tabs-list'][data-folder-tabs]
+  > [data-slot='tabs-trigger'][data-active]
+  > svg {
+  color: var(--bladevault-title);
+}
+[data-slot='tabs-list'][data-folder-tabs] > [data-slot='tabs-trigger']::after {
+  display: none;
+}
+/* A narrow info panel drops the icons first, then tightens the tabs. */
+[data-slot='tabs'][data-folder-tabs-root] {
+  container-type: inline-size;
+}
+@container (max-width: 440px) {
+  [data-slot='tabs-list'][data-folder-tabs] {
+    gap: 2px;
+    padding-left: 8px;
+  }
+  [data-slot='tabs-list'][data-folder-tabs] > [data-slot='tabs-trigger'] {
+    padding: 0 12px;
+  }
+  [data-slot='tabs-list'][data-folder-tabs] > [data-slot='tabs-trigger'] > svg {
+    display: none;
+  }
+}
+@container (max-width: 360px) {
+  [data-slot='tabs-list'][data-folder-tabs] {
+    padding-left: 4px;
+  }
+  [data-slot='tabs-list'][data-folder-tabs] > [data-slot='tabs-trigger'] {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+}

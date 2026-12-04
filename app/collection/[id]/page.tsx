@@ -27,7 +27,9 @@ export default async function KnifeDetailPage({
       initialEditing={query.edit === '1'}
       initialPanelWidth={getSettings().knifeDetailPanelWidth}
       initialTab={
-        query.tab === 'maintenance' || query.tab === 'market'
+        query.tab === 'maintenance' ||
+        query.tab === 'market' ||
+        query.tab === 'history'
           ? query.tab
           : 'details'
       }

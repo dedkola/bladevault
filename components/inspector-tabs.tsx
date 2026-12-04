@@ -29,7 +29,7 @@ type MaintenanceState = {
  * are keyed by knife id so a previously selected knife's events never appear
  * while the next one loads.
  */
-function useMaintenanceEvents(knifeId: string, enabled: boolean) {
+export function useMaintenanceEvents(knifeId: string, enabled: boolean) {
   const [state, setState] = useState<MaintenanceState | null>(null)
   const externalChangeKey = useVaultExternalChangeKey()
   useEffect(() => {
@@ -64,7 +64,7 @@ type NotesState = {
 }
 
 /** Loads a knife's own dated notes for the History tab, keyed by knife id. */
-function useKnifeNotes(knifeId: string, enabled: boolean) {
+export function useKnifeNotes(knifeId: string, enabled: boolean) {
   const [state, setState] = useState<NotesState | null>(null)
   useEffect(() => {
     if (!enabled) return
@@ -126,7 +126,7 @@ function MaintenanceList({
   ))
 }
 
-type HistoryRow = {
+export type HistoryRow = {
   key: string
   label: string
   detail: string
@@ -159,7 +159,7 @@ function startOfDay(isoString: string): number {
  * Merges record milestones, maintenance entries and the collector's notes into one list ordered
  * newest first, so the History tab reads like a reverse-chronological log.
  */
-function buildHistoryRows(
+export function buildHistoryRows(
   knife: Knife,
   events: MaintenanceEvent[],
   notes: KnifeNote[] = [],

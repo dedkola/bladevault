@@ -6,7 +6,7 @@ import { useEffect } from 'react'
 export const SEGMENTED_SELECTOR = [
   '[data-modern-collection-scopes]',
   '[data-modern-collection-tools] > [data-collection-view-toggle]',
-  "[data-slot='tabs-list']",
+  "[data-slot='tabs-list']:not([data-folder-tabs])",
   "[data-studio] [class*='segmented']",
   "[data-logs-filter-row] [aria-label='Filter history event type']",
   "[data-modern-insights] [class*='range']",
