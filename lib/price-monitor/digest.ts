@@ -21,7 +21,7 @@ import type { EligibilitySettings } from '@/lib/price-monitor/eligibility'
 import { readPriceAiKey } from '@/lib/price-monitor/secrets'
 import { readAttentionSources } from '@/lib/price-monitor/attention'
 import { readQueueCandidates } from '@/lib/price-monitor/store'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { getSettings } from '@/lib/settings'
 import type { PriceMonitoringSettings } from '@/lib/settings-shared'
 import {

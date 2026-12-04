@@ -7,7 +7,7 @@ import {
   getComparisons,
   mutateComparison,
 } from '@/lib/comparison-storage'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 export function GET(request: Request) {
   const locked = requireAppUnlock(request)

@@ -5,7 +5,7 @@ import {
   readAttentionList,
 } from '@/lib/price-monitor/attention-actions'
 import { parseAttentionActionRequest } from '@/lib/price-monitor/attention-filter'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import {
   getVaultAccessState,
   vaultAccessErrorResponse,

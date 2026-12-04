@@ -1,16 +1,15 @@
 const fs = require('fs')
 const path = require('path')
-const { CONSENT_FILE } = require('./error-reporting.cjs')
 
 // "What's new" after an update. The list is written into the packaged
 // package.json at build time (scripts/release-highlights.cjs); the last
-// version the user saw lives in the user-data folder, next to the error
-// reporting choice.
+// version the user saw lives in the user-data folder.
 
 const STATE_FILE = 'whats-new.json'
-// Written by the error reporting prompt since 2.2.0. Its presence on a launch
-// with no STATE_FILE means this is an update, not a fresh install.
-const EARLIER_INSTALL_MARKER = CONSENT_FILE
+// Written by the error reporting prompt in 2.2.0-2.6.8 (no longer written).
+// Its presence on a launch with no STATE_FILE means this is an update from
+// one of those versions, not a fresh install.
+const EARLIER_INSTALL_MARKER = 'error-reporting.json'
 const RELEASES_URL = 'https://github.com/dedkola/bladevault/releases/tag'
 const MAX_ITEM_LENGTH = 120
 
@@ -109,6 +108,7 @@ function getDialogOptions(pending) {
 }
 
 module.exports = {
+  EARLIER_INSTALL_MARKER,
   STATE_FILE,
   getDialogOptions,
   getPendingWhatsNew,

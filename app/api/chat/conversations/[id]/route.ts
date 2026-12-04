@@ -9,7 +9,7 @@ import {
   getConversation,
   updateConversation,
 } from '@/lib/chat/store'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 import { withVaultMutationRequest } from '@/lib/vault-mutation-request'
 

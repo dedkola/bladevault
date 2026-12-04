@@ -26,7 +26,7 @@ import {
 } from '@/lib/chat/store'
 import { AiClientError, type ChatMessage } from '@/lib/price-monitor/ai-client'
 import { PriceAiKeyError } from '@/lib/price-monitor/secrets'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 import { withVaultMutationRequest } from '@/lib/vault-mutation-request'
 

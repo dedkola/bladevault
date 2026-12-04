@@ -10,7 +10,7 @@ import {
   isContainerizedRuntime,
 } from '@/lib/local-db'
 import { AppSettings, getSettings, saveSettings } from '@/lib/settings'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 export async function GET(request: Request) {
   const locked = requireAppUnlock(request)

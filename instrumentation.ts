@@ -1,19 +1,8 @@
-import * as Sentry from '@sentry/nextjs'
-
 // Each optional step below catches its own failure: an error thrown out of
 // register() stops Next from starting at all, and the desktop app can then
 // only report that its server exited.
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    try {
-      await import('./lib/sentry/server-init')
-    } catch (error) {
-      console.error(
-        '[bladevault-server] Could not start error reporting',
-        error,
-      )
-    }
-
     // The desktop app's stdio MCP bridge finds this server through an endpoint
     // file; publish it at startup so the bridge works before any MCP request.
     if (process.env.BLADEVAULT_MCP_DISCOVERY_FILE) {
@@ -54,7 +43,6 @@ export async function register() {
         startPriceMonitorWorker()
       } catch (error) {
         console.error('[price-monitor] Could not start price monitoring', error)
-        Sentry.captureException(error)
       }
     }
 
@@ -78,10 +66,7 @@ export async function register() {
           '[bladevault-server] Could not install the shutdown handler',
           error,
         )
-        Sentry.captureException(error)
       }
     }
   }
 }
-
-export const onRequestError = Sentry.captureRequestError

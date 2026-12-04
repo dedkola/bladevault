@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireAppUnlock } from '@/lib/app-lock'
 import { readChatStatus } from '@/lib/chat/config'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 
 export const runtime = 'nodejs'

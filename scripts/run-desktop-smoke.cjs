@@ -278,11 +278,6 @@ async function main() {
       claudeDesktopKeys: Object.keys(
         window.bladevaultDesktop?.claudeDesktop ?? {},
       ).sort(),
-      errorReportingKeys: Object.keys(
-        window.bladevaultDesktop?.errorReporting ?? {},
-      ).sort(),
-      errorReportingStatus:
-        await window.bladevaultDesktop?.errorReporting?.get(),
       hasNodeProcess: typeof window.process !== 'undefined',
       hasRequire: typeof window.require !== 'undefined',
     }))
@@ -290,7 +285,6 @@ async function main() {
       'checkForUpdates',
       'claudeDesktop',
       'downloadUpdate',
-      'errorReporting',
       'getBackgroundMode',
       'getPriceNotifications',
       'getUpdateStatus',
@@ -310,14 +304,6 @@ async function main() {
       'open',
     ])
     assert.deepEqual(boundary.claudeDesktopKeys, ['connect'])
-    assert.deepEqual(boundary.errorReportingKeys, ['get', 'restart', 'set'])
-    // Smoke runs never report: the option must be unavailable and off.
-    assert.deepEqual(boundary.errorReportingStatus, {
-      available: false,
-      enabled: false,
-      restartRequired: false,
-      usageMetrics: false,
-    })
     assert.equal(boundary.hasNodeProcess, false)
     assert.equal(boundary.hasRequire, false)
 

@@ -5,7 +5,7 @@ import {
   buildKnifeHistory,
   parseHistoryRange,
 } from '@/lib/price-monitor/insights'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 
 /** One knife's price history per source: ?knifeId=…&range=7d|1m|3m|6m|1y|all */

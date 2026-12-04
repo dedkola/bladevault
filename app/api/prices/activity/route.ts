@@ -6,7 +6,7 @@ import {
   readDailyActivity,
   readRecentProblems,
 } from '@/lib/price-monitor/store'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 
 function dayString(date: Date): string {

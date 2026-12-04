@@ -2,7 +2,7 @@ import { withVaultMutationRequest } from '@/lib/vault-mutation-request'
 import { requireAppUnlock } from '@/lib/app-lock'
 import { NextResponse } from 'next/server'
 import { getStorage } from '@/lib/storage'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 export async function POST(request: Request) {
   return withVaultMutationRequest(request, async () => {

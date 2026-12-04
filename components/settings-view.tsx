@@ -80,13 +80,11 @@ import {
 import type { DriveBackupStatus } from '@/lib/drive-backup-shared'
 import { ScreenshotBackfill } from '@/components/screenshot-backfill'
 import { AppLockSettings } from '@/components/app-lock-settings'
-import { DesktopErrorReportingSettings } from '@/components/desktop-error-reporting-settings'
 import { ClaudeDesktopMcpSettings } from '@/components/claude-desktop-mcp-settings'
 import {
   buildClaudeCodeMcpCommand,
   buildClaudeDesktopMcpConfig,
 } from '@/lib/mcp-client-setup'
-import { ServerErrorReportingSettings } from '@/components/server-error-reporting-settings'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { KnifeCardDetails } from '@/components/knife-card-details'
@@ -3104,11 +3102,6 @@ export default function SettingsView() {
                       </Button>
                     </SettingsRow>
                   </SettingsSection>
-                  {isDesktop ? (
-                    <DesktopErrorReportingSettings />
-                  ) : (
-                    <ServerErrorReportingSettings />
-                  )}
                 </div>
               )}
             </div>

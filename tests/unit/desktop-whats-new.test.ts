@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 const loadCommonJs = createRequire(import.meta.url)
 const whatsNew = loadCommonJs('../../electron/whats-new.cjs')
-const { CONSENT_FILE } = loadCommonJs('../../electron/error-reporting.cjs')
 const { buildReleaseHighlights } = loadCommonJs(
   '../../scripts/release-highlights.cjs',
 )
@@ -23,7 +22,10 @@ function makeUserDataDir({ earlierInstall = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bladevault-whats-new-'))
   tempDirs.push(dir)
   if (earlierInstall) {
-    fs.writeFileSync(path.join(dir, CONSENT_FILE), '{"enabled":true}')
+    fs.writeFileSync(
+      path.join(dir, whatsNew.EARLIER_INSTALL_MARKER),
+      '{"enabled":true}',
+    )
   }
   return dir
 }

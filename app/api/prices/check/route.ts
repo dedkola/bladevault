@@ -12,7 +12,7 @@ import {
   requestPriceChecks,
 } from '@/lib/price-monitor/worker'
 import { getSettings } from '@/lib/settings'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { getStorage } from '@/lib/storage'
 import { getVaultAccessState } from '@/lib/vault-access'
 import { withVaultMutationRequest } from '@/lib/vault-mutation-request'

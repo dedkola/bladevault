@@ -3,7 +3,7 @@ import { withUnproxiedVaultRequest } from '@/lib/vault-request-guard'
 import { NextResponse } from 'next/server'
 import { KnifeUpdates } from '@/lib/data'
 import { getStorage } from '@/lib/storage'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 export async function GET(
   _request: Request,

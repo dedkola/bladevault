@@ -25,7 +25,7 @@ import {
 } from '@/lib/price-monitor/store'
 import { getPriceMonitorWorker } from '@/lib/price-monitor/worker'
 import { getLocalDb } from '@/lib/local-db'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import { getSettings } from '@/lib/settings'
 import { withVaultWrite } from '@/lib/vault-access'
 

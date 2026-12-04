@@ -19,16 +19,6 @@ contextBridge.exposeInMainWorld('bladevaultDesktop', {
   claudeDesktop: {
     connect: () => ipcRenderer.invoke('bladevault:connect-claude-desktop'),
   },
-  errorReporting: {
-    get: () => ipcRenderer.invoke('bladevault:get-error-reporting'),
-    set: (enabled, usageMetrics) =>
-      ipcRenderer.invoke(
-        'bladevault:set-error-reporting',
-        enabled === true,
-        usageMetrics !== false,
-      ),
-    restart: () => ipcRenderer.invoke('bladevault:restart-app'),
-  },
   scrapeBrowser: {
     open: (url) => ipcRenderer.invoke('bladevault:scrape-browser-open', url),
     capture: () => ipcRenderer.invoke('bladevault:scrape-browser-capture'),

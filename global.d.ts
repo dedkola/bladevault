@@ -22,13 +22,6 @@ declare global {
     message?: string
   }
 
-  type BladeVaultErrorReportingStatus = {
-    available: boolean
-    enabled: boolean
-    usageMetrics: boolean
-    restartRequired: boolean
-  }
-
   type BladeVaultPriceNotificationStatus = {
     enabled: boolean
     supported: boolean
@@ -46,14 +39,6 @@ declare global {
             }
           | { ok: false; error: string }
         >
-      }
-      errorReporting?: {
-        get: () => Promise<BladeVaultErrorReportingStatus>
-        set: (
-          enabled: boolean,
-          usageMetrics?: boolean,
-        ) => Promise<BladeVaultErrorReportingStatus>
-        restart: () => Promise<void>
       }
       selectDirectory: () => Promise<string | null>
       saveBackupFile: (defaultName: string) => Promise<boolean>

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireAppUnlock } from '@/lib/app-lock'
 import { parseAchievementAction } from '@/lib/achievements/unlocks'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 import {
   getAchievementState,
   syncAchievements,

@@ -6,7 +6,7 @@ import {
   McpSettingManagedError,
   updateMcpRuntimeSettings,
 } from '@/lib/mcp/config'
-import { reportServerError } from '@/lib/sentry/server'
+import { reportServerError } from '@/lib/server-error-log'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
