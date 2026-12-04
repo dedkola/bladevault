@@ -10,7 +10,21 @@
       "Bash(npx eslint *)",
       "Bash(npx prettier --check *)",
       "Bash(npm run lint)",
-      "Bash(npm run build)"
+      "Bash(npm run build)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx tsc --noEmit *)",
+      "Bash(npx vitest run *)",
+      "mcp__Claude_Browser__find",
+      "mcp__Claude_Browser__read_console_messages",
+      "mcp__Claude_Browser__preview_logs",
+      "mcp__Claude_Browser__preview_list",
+      "mcp__Claude_Browser__tabs_context",
+      "mcp__Context7__query-docs",
+      "mcp__Context7__resolve-library-id",
+      "mcp__bladevault-docker__get_price_watch",
+      "mcp__bladevault-docker__search_knives",
+      "mcp__bladevault-docker__get_price_history",
+      "mcp__bladevault__list_price_watches"
     ],
     "ask": ["Bash(gh pr merge *)"],
     "deny": ["Read(./.env)", "Read(./.env.local)"]
