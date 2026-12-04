@@ -14,7 +14,7 @@
 
 ## Library docs
 
-- For complex or unfamiliar library work (Next.js App Router, React, Electron, electron-builder, better-sqlite3, Playwright, MCP SDK, or any version-sensitive API), look up current docs with the Context7 MCP (`resolve-library-id`, then `get-library-docs`) before writing code, matching the versions in `package.json`. Skip it for small fixes and theme/CSS tweaks.
+- For complex or unfamiliar library work (Next.js App Router, React, Electron, electron-builder, better-sqlite3, Playwright, MCP SDK, or any version-sensitive API), look up current docs with the Context7 MCP (`resolve-library-id`, then `query-docs`) before writing code, matching the versions in `package.json`. Skip it for small fixes and theme/CSS tweaks.
 
 ## Architecture and runtime boundaries
 
