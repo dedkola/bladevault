@@ -104,13 +104,32 @@ The Inbox also holds app messages, such as a failed Google Drive backup. Use the
 
 ## Review care across the collection
 
-Select the **Care status** card on **Insights** for the full care page:
+Open **Maintenance** in the main navigation, or select the **Care status** card on **Insights**, for the full care page:
 
 - Overdue, due-soon and up-to-date counts, the next deadline, and how many entries you logged this month.
 - A card for each kind of care with its interval, the most overdue knife, the next deadline, the last entry, and how often you usually do it. When you usually wait clearly longer than the interval, the card suggests changing it.
 - **Coming up**: overdue jobs, then the deadlines in the next 30 days.
 - Entries per month for the last six months, and the latest entries with their notes and sharpening angle.
 - Lists of the knives that need attention and of every tracked knife.
+
+**View all care logs** at the bottom of the page lists every maintenance entry in the vault.
+
+### Reschedule a job
+
+**Coming up** shows overdue jobs on the left and the next 30 days on the right, one pin per job. Select a pin to push that job later without logging care: **Tomorrow**, **Next week**, **Next month**, or **Pick a day** (the pin is then marked **Rescheduled**). **Skip this time** moves it one full interval ahead. **Go to knife page** opens the knife. Logging the care resets the job as usual.
+
+### Set the intervals
+
+Open **Settings → Maintenance**:
+
+| Setting                           | Default                                                                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Default intervals**             | Sharpening every 90 days, cleaning every 60, lubrication every 180. Each kind of care can also be switched off.                 |
+| **Stropping counts as edge care** | On: a stropping entry counts as sharpening                                                                                      |
+| **Skip sold knives**              | On: sold knives get no reminders                                                                                                |
+| **Per-knife intervals**           | None. Set them from **Customize…** in a knife's **Maintenance** section; **Settings → Maintenance** lists them and resets them. |
+
+The care page's **Change interval** link opens the same settings.
 
 Open **History** and select **Maintenance** to see maintenance activity for all knives. Expand an event to inspect its details. History also records edits and deletions, so it is useful when you need to understand a change to the history.
 

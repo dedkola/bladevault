@@ -2,7 +2,7 @@
 
 [![Watch the Customize Appearance walkthrough on YouTube](https://img.youtube.com/vi/iFuS-uAehS4/hqdefault.jpg)](https://youtu.be/iFuS-uAehS4)
 
-Choose the details you want to see while browsing and adjust BladeVault's theme, measurement units, time format, and pinned ordering. Open **Settings → Appearance** for the preferences that apply across the vault.
+Choose the details you want to see while browsing and adjust BladeVault's style, color mode, measurement units, time format, start page, and pinned ordering. Open **Settings → Appearance** for the preferences that apply across the vault.
 
 ## Choose the details on knife cards
 
@@ -47,7 +47,7 @@ Card density is a control on the Collection page. It is separate from the appear
 
 ## Choose measurement units
 
-Open **Settings → Appearance → Measurement units** and choose **Metric (mm, g)**, **Imperial (in, oz)**, or **Both (metric + imperial)**. The preference applies to displayed lengths, thicknesses, and weights, Insights charts, and measurement fields in Add, Edit, and bulk editing. Existing inch/mm preferences automatically use ounces/grams for weight.
+Open **Settings → Appearance → Measurement units** and choose **Metric** (mm, g), **Imperial** (in, oz), or **Both**. The preference applies to displayed lengths, thicknesses, and weights, Insights charts, and measurement fields in Add, Edit, and bulk editing. Existing inch/mm preferences automatically use ounces/grams for weight.
 
 Choose **Both** to see separate metric and imperial inputs for overall length, blade length, blade thickness, handle length, and weight. Lengths use mm/in and weights use g/oz. Enter a value in either field and BladeVault calculates the other. Imported values containing both units populate their matching fields; when only one unit is available, BladeVault converts the missing counterpart.
 
@@ -62,22 +62,41 @@ The preference saves automatically. Changing it does not rewrite saved measureme
 
 Disable the preference to follow each view's normal order. This changes ordering; it does not remove any pins. To pin or unpin a knife, use its pin control, or use [bulk actions](bulk-actions.md) for several records.
 
-## Change the theme, color mode, and time format
+## Choose a style, color mode, and time format
 
-In **Settings → Appearance**:
+In **Settings → Appearance → Theme**:
 
-1. Under **Theme**, choose **Classic**, **Modern**, or **Alloy**.
-   - **Classic** is the default warm BladeVault palette.
-   - **Modern** is the new cool graphite palette. It also opens Collection in a compact table with a docked inspector on the right (switch to gallery view from the collection toolbar), and rebuilds Insights as the **Collection pulse** dashboard with the current data.
-   - **Alloy** pairs black and gold with a neutral photo stage.
-2. Under **Color mode**, choose **Light** or **Dark**.
-3. Under **Time format**, choose **12-hour** or **24-hour**.
+1. Under **Style**, pick one of twelve styles. Each one has a preview swatch and a short note.
+2. Under **Color mode**, choose **Light** or **Dark**. A few styles have a single color mode, and Settings says so.
+3. Under **Preferences → Time format**, choose **12-hour** or **24-hour**.
    ![The Theme, Color mode, and Time format controls in Settings → Appearance](../images/customize-appearance-theme-time.png)
 
-All preferences save automatically. The color mode and theme work independently, so every theme can be used in light or dark mode. The time format controls how times are displayed, including activity and backup timestamps; it does not change the dates stored in your records.
+| Style        | Look                    | Layout                                                                                                              |
+| ------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Classic**  | Warm gold (the default) | Card gallery with the pinned sidebar.                                                                               |
+| **Modern**   | Cool graphite           | Compact table with a docked inspector; Insights becomes the **Collection pulse** dashboard.                         |
+| **Alloy**    | Black and gold          | A neutral photo stage that lets knife photos stand out.                                                             |
+| **Forge**    | Graphite and ember      | Modern layout.                                                                                                      |
+| **Titanium** | Anodized gradient       | Modern layout.                                                                                                      |
+| **Field**    | Stone and acid lime     | Modern layout.                                                                                                      |
+| **Lumen**    | White and orange        | Modern layout, light only.                                                                                          |
+| **Espresso** | Cream and dark roast    | Modern layout, light only.                                                                                          |
+| **Phosphor** | Amber terminal          | Modern layout, dark only.                                                                                           |
+| **Atrium**   | Gallery and dock        | Its own photo gallery with a dock, light only. **j**/**k** step through knives and **←**/**→** through photos.      |
+| **Shelf**    | Ivory and oxblood       | Its own shell with a **⌘K**/**Ctrl+K** command palette.                                                             |
+| **Ledger**   | Green-bar ledger        | A list with a document pane, driven by the keyboard (see [Keyboard shortcuts](../reference/keyboard-shortcuts.md)). |
+
+To try styles quickly, use the theme button in the footer: it lists every style and switches at once.
+
+All preferences save automatically. Styles change how BladeVault looks and how the collection is laid out; they never change your data. The time format controls how times are displayed, including activity and backup timestamps; it does not change the dates stored in your records.
+
+## Choose the start page
+
+**Settings → Appearance → Preferences → Start page** sets the page BladeVault opens on: **Insights** (the default), **Studio**, **Collection**, **Wishlist**, or **Price Drops**. Wishlist and Price Drops need the BladeVault server, so the static web app does not offer them.
 
 ## Related
 
 - [Add and manage custom fields](custom-fields.md) — create extra details for cards and records.
 - [Browse model families and variants](model-families.md) — switch between individual knives and grouped models.
 - [Search, filter, and sort your collection](search-and-filter.md) — choose which knives to display and how to order them.
+- [Show off your collection in Studio](studio.md) — a photo-first wall that works in every style.
