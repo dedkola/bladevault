@@ -43,7 +43,7 @@ Each knife record can hold specifications, pricing, provenance, notes, links, an
 
 ## Notes
 
-Add a dated note from **My notes** on a record, then format it with the toolbar: bold, italic, strikethrough, a heading, quote block, bulleted or numbered list, inline code, code block, link, table, and divider. **Preview** shows how the note will read, and `Ctrl`/`Cmd`+`B`, `I`, and `K` apply bold, italic, and link to the selection. Notes are stored as Markdown, so plain notes keep their original line breaks and older notes render unchanged. Notes stay within the vault and are limited to 10,000 characters each.
+Add a dated note from **My notes** on a record, then format it with the toolbar: bold, italic, strikethrough, a heading, quote block, bulleted or numbered list, inline code, code block, link, table, and divider. **Preview** shows how the note will read, and `Ctrl`/`Cmd`+`B`, `I`, and `K` apply bold, italic, and link to the selection. Notes are stored as Markdown, so plain notes keep their original line breaks and older notes render unchanged. Notes stay within the vault and are limited to 10,000 characters each. See [Keep notes on a knife](notes.md) for dates, photos, and where notes appear.
 
 ## Maintenance history
 

@@ -15,13 +15,16 @@
 | Build and run from source                                | [Run from source](installation/from-source.md)                             |
 | Learn the collection, comparison, and insights workflows | [Organize your collection](guides/collection.md)                           |
 | Log cleaning, sharpening, or other care                  | [Maintenance](guides/log-maintenance.md)                                   |
-| Watch store prices and get price-drop alerts             | [Price Drops](guides/price-drops.md)                                       |
+| Keep a list of knives to buy and spot deals              | [Wishlist](guides/wishlist.md)                                             |
+| Watch store prices and get price-drop alerts             | [Price Drops quickstart](guides/price-drops-quickstart.md)                 |
 | Ask questions about my collection and prices             | [Chat](guides/chat.md)                                                     |
 | Find gaps or inconsistent values in my records           | [Improve collection data quality](guides/improve-data-quality.md)          |
 | Back up the vault or restore a saved copy                | [Back up and restore your vault](guides/back-up-and-restore-your-vault.md) |
 | Connect an AI client to my collection                    | [MCP](reference/mcp.md)                                                    |
 | Find my data, back it up, or lock the app                | [Your data](reference/data.md)                                             |
 | Back up to Google Drive                                  | [Cloud backup](reference/cloud-backup.md)                                  |
+| Look up a setting and its default                        | [Settings](reference/settings.md)                                          |
+| Fix a problem or find a quick answer                     | [FAQ and troubleshooting](reference/faq.md)                                |
 
 ## What it does
 
@@ -31,10 +34,11 @@
 - **Browse** — save filters as Smart Collections that update with your records, or browse variants together in Model families. Global search understands model names and `/model A4301` for model numbers.
 - **Showcase** — open Studio for a photo-first wall of your collection, filtered by folding, fixed, pinned, or any Smart Collection, with search, focus mode, and a self-playing split-flap showcase. Select any knife for a quick look with its full photo gallery.
 - **Compare** — create named shortlists, add a knife to several lists, show only the differences, and print or export comparisons as PDF.
-- **Watch prices** — monitor store prices for the knives you own, with price history per store, gentle per-store pacing, and Inbox alerts for price drops and restocks. Optional AI help reads prices the page parsers miss.
+- **Wishlist** — keep a list of knives you plan to buy, grouped by deal, with the best store price against the regular price and a 90-day range.
+- **Watch prices** — monitor store prices for your Wishlist or the whole collection, with price history per store, gentle per-store pacing, and Inbox alerts for price drops and restocks. Optional AI help reads prices the page parsers miss.
 - **Maintain** — log cleaning, lubrication, sharpening, stropping, and disassembly with dated notes, and review it in History.
 - **Understand** — explore makers, materials, dimensions, completeness, and activity through collection insights, including a calendar activity map. Modern-layout styles add monthly additions for the last 12 months and blade, overall-length, weight, and thickness distributions.
-- **Personalize** — choose one of nine styles (Classic, Modern, Alloy, Forge, Titanium, Field, Lumen, Espresso, or Phosphor), light or dark color mode, metric, imperial, or both measurement units, time format, pinned ordering, and the page BladeVault opens on: Insights, Studio, or Collection.
+- **Personalize** — choose one of twelve styles (Classic, Modern, Alloy, Forge, Titanium, Field, Lumen, Espresso, Phosphor, Atrium, Shelf, or Ledger), light or dark color mode, metric, imperial, or both measurement units, time format, pinned ordering, and the page BladeVault opens on: Insights, Studio, Collection, Wishlist, or Price Drops.
 - **Keep control** — the vault lives in a local SQLite database, ZIP backups are portable, and backup to your own Google Drive is optional.
 
 ## Feature guides
@@ -51,9 +55,15 @@
 | Store additional information                  | [Add and manage custom fields](guides/custom-fields.md)                     |
 | Group and inspect model variants              | [Browse model families and variants](guides/model-families.md)              |
 | Change card details, style, units, or time    | [Customize cards and collection appearance](guides/customize-appearance.md) |
+| Show the collection as a photo wall           | [Show off your collection in Studio](guides/studio.md)                      |
+| Keep dated notes with photos                  | [Keep notes on a knife](guides/notes.md)                                    |
 | Build and export a shortlist                  | [Compare knives](guides/compare.md)                                         |
 | Record cleaning, sharpening, and other care   | [Log maintenance and sharpening](guides/log-maintenance.md)                 |
+| Plan purchases and spot deals                 | [Plan purchases with the Wishlist](guides/wishlist.md)                      |
+| Set up price monitoring in a few minutes      | [Price Drops quickstart](guides/price-drops-quickstart.md)                  |
 | Track store prices, drops, and restocks       | [Watch market prices with Price Drops](guides/price-drops.md)               |
+| Choose which alerts reach you                 | [Inbox and notifications](guides/inbox-and-notifications.md)                |
+| Connect an AI model for Chat and prices       | [Set up AI](guides/ai-setup.md)                                             |
 | Ask about the collection in plain language    | [Ask about your vault in Chat](guides/chat.md)                              |
 | Understand collection patterns                | [Collection insights](guides/insights.md)                                   |
 | Review missing data, measurements, and labels | [Improve collection data quality](guides/improve-data-quality.md)           |
