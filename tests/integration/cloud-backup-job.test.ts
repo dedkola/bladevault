@@ -14,6 +14,7 @@ import { setAppLockPassword } from '@/lib/app-lock'
 import { getLocalDb } from '@/lib/local-db'
 import { getSystemMessages } from '@/lib/system-message-store'
 import { getSettings, saveSettings } from '@/lib/settings'
+import { getVaultControlDir, getVaultGeneration } from '@/lib/vault-access'
 import { LocalStorage } from '@/lib/storage/local'
 import type { CreateKnifeInput } from '@/lib/storage/types'
 import {
@@ -24,12 +25,23 @@ import { createTempVault, type TempVault } from '@/tests/helpers/temp-vault'
 
 // Google Drive transport is covered by drive-backup.test.ts; these tests focus
 // on the snapshot archive the job builds and hands to the upload.
-const { isDriveConnected, uploadDriveBackup } = vi.hoisted(() => ({
+const {
+  isDriveConnected,
+  uploadDriveBackup,
+  isDropboxConnected,
+  uploadDropboxBackup,
+} = vi.hoisted(() => ({
   isDriveConnected: vi.fn(),
   uploadDriveBackup: vi.fn(),
+  isDropboxConnected: vi.fn(),
+  uploadDropboxBackup: vi.fn(),
 }))
 
 vi.mock('@/lib/drive-backup', () => ({ isDriveConnected, uploadDriveBackup }))
+vi.mock('@/lib/dropbox-backup', () => ({
+  isDropboxConnected,
+  uploadDropboxBackup,
+}))
 
 const drive = getCloudBackupProvider('google-drive')
 let vault: TempVault
@@ -97,6 +109,8 @@ beforeEach(async () => {
   temporaryDirectories = []
   isDriveConnected.mockReset().mockResolvedValue(true)
   uploadDriveBackup.mockReset()
+  isDropboxConnected.mockReset().mockResolvedValue(false)
+  uploadDropboxBackup.mockReset()
   const mkdtemp = fs.mkdtemp.bind(fs)
   vi.spyOn(fs, 'mkdtemp').mockImplementation(async (prefix) => {
     const directory = await mkdtemp(prefix)
@@ -215,7 +229,7 @@ describe('server-owned cloud backup job', () => {
       uploaded = archive
     })
 
-    startCloudBackupJob(drive)
+    startCloudBackupJob([drive])
     await waitForJob('success')
     expect(containsLegacyCloudSecret(gunzipSync(uploaded!))).toBe(false)
     expect(
@@ -230,7 +244,7 @@ describe('server-owned cloud backup job', () => {
       throw new Error('Google Drive upload failed (503).')
     })
     stubDriveUpload(upload)
-    const first = startCloudBackupJob(drive)
+    const first = startCloudBackupJob([drive])
     const failed = await waitForJob('error')
     expect(failed).toMatchObject({
       id: first.id,
@@ -250,7 +264,7 @@ describe('server-owned cloud backup job', () => {
     ])
 
     upload.mockImplementationOnce(async () => {})
-    const retry = startCloudBackupJob(drive)
+    const retry = startCloudBackupJob([drive])
     expect(retry.id).not.toBe(first.id)
     await waitForJob('success')
     expect(upload).toHaveBeenCalledTimes(2)
@@ -259,16 +273,184 @@ describe('server-owned cloud backup job', () => {
     expect(resolved.resolvedAt).toEqual(expect.any(String))
   })
 
+  it('backs up to Google Drive, then Dropbox, one after the other', async () => {
+    isDropboxConnected.mockResolvedValue(true)
+    let finishDrive: () => void = () => {}
+    const archives: string[] = []
+    uploadDriveBackup.mockImplementation(async (archivePath: string) => {
+      archives.push(archivePath)
+      expect(getCloudBackupJobState()).toMatchObject({
+        phase: 'uploading',
+        provider: 'google-drive',
+        providers: ['google-drive', 'dropbox'],
+      })
+      await new Promise<void>((resolve) => {
+        finishDrive = resolve
+      })
+    })
+    uploadDropboxBackup.mockImplementation(async (archivePath: string) => {
+      archives.push(archivePath)
+      expect(getCloudBackupJobState()).toMatchObject({
+        provider: 'dropbox',
+        results: [
+          { provider: 'google-drive', status: 'success', message: null },
+        ],
+      })
+    })
+    saveSettings({ backupNotifications: { backup: true, restore: false } })
+
+    const response = await jobRoute.POST(request())
+    expect(response.status).toBe(202)
+    await vi.waitFor(() => expect(uploadDriveBackup).toHaveBeenCalledOnce())
+    // Dropbox waits for Google Drive instead of uploading in parallel.
+    expect(uploadDropboxBackup).not.toHaveBeenCalled()
+    finishDrive()
+
+    expect(await waitForJob('success')).toMatchObject({
+      provider: null,
+      providers: ['google-drive', 'dropbox'],
+      results: [
+        { provider: 'google-drive', status: 'success', message: null },
+        { provider: 'dropbox', status: 'success', message: null },
+      ],
+      message: null,
+    })
+    // One archive is made and uploaded to both.
+    expect(new Set(archives).size).toBe(1)
+    await expectTemporaryFilesRemoved()
+    expect(await getSystemMessages()).toEqual([
+      expect.objectContaining({
+        kind: 'backup-success',
+        title: 'Cloud backup finished',
+        detail:
+          'Your collection and photos are saved in Google Drive and Dropbox.',
+      }),
+    ])
+  })
+
+  it('still backs up to Dropbox when Google Drive fails', async () => {
+    isDropboxConnected.mockResolvedValue(true)
+    uploadDriveBackup.mockRejectedValue(
+      new Error('Google Drive upload failed (503).'),
+    )
+    uploadDropboxBackup.mockResolvedValue(undefined)
+
+    await jobRoute.POST(request())
+    expect(await waitForJob('error')).toMatchObject({
+      provider: 'google-drive',
+      message: 'Google Drive upload failed (503).',
+      results: [
+        {
+          provider: 'google-drive',
+          status: 'error',
+          message: 'Google Drive upload failed (503).',
+        },
+        { provider: 'dropbox', status: 'success', message: null },
+      ],
+    })
+    expect(uploadDropboxBackup).toHaveBeenCalledOnce()
+    expect(await getSystemMessages()).toEqual([
+      expect.objectContaining({
+        kind: 'backup-failed',
+        title: 'Google Drive backup failed',
+        resolvedAt: null,
+      }),
+    ])
+
+    // A backup to Dropbox alone leaves the Google Drive failure open.
+    const dropboxOnly = await jobRoute.POST(
+      new Request('http://localhost/api/cloud-backup/job', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: 'dropbox' }),
+      }),
+    )
+    expect((await dropboxOnly.json()).job).toMatchObject({
+      provider: 'dropbox',
+      providers: ['dropbox'],
+    })
+    await waitForJob('success')
+    expect(uploadDriveBackup).toHaveBeenCalledOnce()
+    expect((await getSystemMessages())[0].resolvedAt).toBeNull()
+
+    // Nor does a backup to every connected cloud once Google Drive lost its
+    // sign-in and only Dropbox is left.
+    isDriveConnected.mockResolvedValue(false)
+    await jobRoute.POST(request())
+    await waitForJob('success')
+    expect(uploadDriveBackup).toHaveBeenCalledOnce()
+    expect((await getSystemMessages())[0]).toMatchObject({
+      title: 'Google Drive backup failed',
+      resolvedAt: null,
+    })
+    isDriveConnected.mockResolvedValue(true)
+
+    // A backup that reaches every connected cloud clears it.
+    uploadDriveBackup.mockResolvedValue(undefined)
+    await jobRoute.POST(request())
+    await waitForJob('success')
+    expect((await getSystemMessages())[0].resolvedAt).toEqual(
+      expect.any(String),
+    )
+  })
+
+  it('stops before the next cloud when another process replaced the vault', async () => {
+    isDropboxConnected.mockResolvedValue(true)
+    getVaultGeneration(vault.dataDir)
+    uploadDriveBackup.mockImplementation(async () => {
+      // A restore in another process gives the vault a new generation.
+      await fs.writeFile(
+        path.join(getVaultControlDir(vault.dataDir), 'generation.json'),
+        JSON.stringify('restored-elsewhere'),
+      )
+    })
+    await jobRoute.POST(request())
+    expect(await waitForJob('error')).toMatchObject({
+      message: 'Local data changed during backup. Back up this vault again.',
+      results: [{ provider: 'google-drive', status: 'success', message: null }],
+    })
+    // The old archive never overwrites the Dropbox backup.
+    expect(uploadDropboxBackup).not.toHaveBeenCalled()
+    await expectTemporaryFilesRemoved()
+  })
+
+  it('reports both failures when neither cloud takes the backup', async () => {
+    isDropboxConnected.mockResolvedValue(true)
+    uploadDriveBackup.mockRejectedValue(new Error('Drive is full.'))
+    uploadDropboxBackup.mockRejectedValue(new Error('Dropbox is full.'))
+    await jobRoute.POST(request())
+    expect(await waitForJob('error')).toMatchObject({
+      provider: null,
+      message: 'Google Drive: Drive is full. Dropbox: Dropbox is full.',
+    })
+    expect(await getSystemMessages()).toEqual([
+      expect.objectContaining({ title: 'Cloud backup failed' }),
+    ])
+  })
+
+  it('refuses a backup to a cloud that is not connected', async () => {
+    const response = await jobRoute.POST(
+      new Request('http://localhost/api/cloud-backup/job', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: 'dropbox' }),
+      }),
+    )
+    expect(response.status).toBe(409)
+    expect(getCloudBackupJobState().status).toBe('idle')
+    expect(uploadDriveBackup).not.toHaveBeenCalled()
+  })
+
   it('notes finished backups in the Inbox only when turned on', async () => {
     stubDriveUpload(async () => {})
-    startCloudBackupJob(drive)
+    startCloudBackupJob([drive])
     await waitForJob('success')
     expect(await getSystemMessages()).toEqual([])
 
     saveSettings({ backupNotifications: { backup: true, restore: false } })
-    startCloudBackupJob(drive)
+    startCloudBackupJob([drive])
     await waitForJob('success')
-    startCloudBackupJob(drive)
+    startCloudBackupJob([drive])
     await waitForJob('success')
     // A newer backup replaces the open note instead of counting up.
     const notes = (await getSystemMessages()).filter(
@@ -310,7 +492,7 @@ describe('server-owned cloud backup job', () => {
         },
       )
 
-      startCloudBackupJob(drive)
+      startCloudBackupJob([drive])
       await waitForJob('success')
       expect(mutated).toBe(true)
       await expect(
@@ -350,7 +532,7 @@ describe('server-owned cloud backup job', () => {
     stubDriveUpload(async (archive) => {
       uploaded = archive
     })
-    startCloudBackupJob(drive)
+    startCloudBackupJob([drive])
     await waitForJob('success')
     expect(attempts).toBe(2)
     const restored = await archiveRoute.PUT(
@@ -392,7 +574,7 @@ describe('server-owned cloud backup job', () => {
       uploaded = archive
     })
 
-    startCloudBackupJob(drive)
+    startCloudBackupJob([drive])
     await waitForJob('success')
     const restored = await archiveRoute.PUT(
       new Request('http://localhost/api/cloud-backup/archive', {
@@ -441,7 +623,7 @@ describe('server-owned cloud backup job', () => {
     stubDriveUpload(async (archive) => {
       uploaded = archive
     })
-    startCloudBackupJob(drive)
+    startCloudBackupJob([drive])
     await waitForJob('success')
     expect(backup).toHaveBeenCalledTimes(2)
     const restored = await archiveRoute.PUT(
@@ -474,7 +656,7 @@ describe('server-owned cloud backup job', () => {
     stubDriveUpload(async (archive) => {
       uploaded = archive
     })
-    startCloudBackupJob(drive)
+    startCloudBackupJob([drive])
     await waitForJob('success')
     expect(clone).toHaveBeenCalled()
     const restored = await archiveRoute.PUT(
@@ -494,7 +676,7 @@ describe('server-owned cloud backup job', () => {
     const storage = new LocalStorage()
     const knife = await storage.createKnife(input)
     await fs.unlink(path.join(vault.dataDir, 'images', knife.images[0]))
-    startCloudBackupJob(drive)
+    startCloudBackupJob([drive])
     await waitForJob('error')
     expect(uploadDriveBackup).not.toHaveBeenCalled()
     await expectTemporaryFilesRemoved()
@@ -519,7 +701,7 @@ describe('server-owned cloud backup job', () => {
       refreshing = true
       await tokenGate
     })
-    startCloudBackupJob(drive)
+    startCloudBackupJob([drive])
     await vi.waitFor(() => {
       expect(refreshing).toBe(true)
     })

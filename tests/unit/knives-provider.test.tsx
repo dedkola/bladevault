@@ -464,14 +464,26 @@ describe('KnivesProvider background backup', () => {
       expect(startCloudBackupArchive).toHaveBeenCalledOnce()
     })
 
-    it('cancels a scheduled backup when Google Drive disconnects', async () => {
+    it('cancels a scheduled backup when the last cloud disconnects', async () => {
       await renderProvider()
 
       await clickButton('Edit')
+      // A disconnect makes the provider ask the server what is still connected.
+      getCloudConnected.mockResolvedValue(false)
       await setDriveConnection(false)
       await advanceTime(60_000)
 
       expect(startCloudBackupArchive).not.toHaveBeenCalled()
+    })
+
+    it('keeps backing up when another cloud is still connected', async () => {
+      await renderProvider()
+
+      await clickButton('Edit')
+      await setDriveConnection(false)
+      await advanceTime(30_000)
+
+      expect(startCloudBackupArchive).toHaveBeenCalledOnce()
     })
 
     it('re-reads the connection after a backup fails', async () => {

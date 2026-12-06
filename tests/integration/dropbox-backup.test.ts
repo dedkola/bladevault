@@ -292,6 +292,7 @@ describe('Dropbox backup', () => {
     )
     expect(await connection.json()).toEqual({
       connected: true,
+      providers: ['dropbox'],
       provider: 'dropbox',
     })
   })
@@ -365,28 +366,38 @@ describe('Dropbox backup', () => {
     })
   })
 
-  it('keeps one cloud connected at a time', async () => {
+  it('connects beside Google Drive', async () => {
+    await fs.mkdir(getVaultControlDir(vault.dataDir), { recursive: true })
+    await fs.writeFile(
+      path.join(getVaultControlDir(vault.dataDir), 'drive-credentials.json'),
+      JSON.stringify({ refreshToken: 'drive-refresh', connectedAt: '' }),
+    )
     await connect()
+    const connection = await connectionRoute.GET(
+      new Request('http://localhost/api/cloud-backup/connection'),
+    )
+    expect(await connection.json()).toEqual({
+      connected: true,
+      providers: ['google-drive', 'dropbox'],
+      provider: 'google-drive',
+    })
+    // With two clouds a restore must name the one to restore from.
+    const restore = await restoreRoute.POST(
+      post('http://localhost/api/cloud-backup/restore-job', {}),
+    )
+    expect(restore.status).toBe(400)
+    expect((await restore.json()).error).toMatch(
+      /Choose Google Drive or Dropbox/,
+    )
+    expect(getCloudRestoreJobState().status).toBe('idle')
+    // Google Drive can be connected while Dropbox is.
     const drive = await driveConnectRoute.POST(
       post('http://localhost/api/drive-backup/connect', {
         action: 'begin',
         clientOrigin: 'http://localhost:3000',
       }),
     )
-    expect(drive.status).toBe(409)
-    expect((await drive.json()).error).toMatch(/Disconnect Dropbox/)
-  })
-
-  it('refuses to connect Dropbox while Google Drive is connected', async () => {
-    await fs.mkdir(getVaultControlDir(vault.dataDir), { recursive: true })
-    await fs.writeFile(
-      path.join(getVaultControlDir(vault.dataDir), 'drive-credentials.json'),
-      JSON.stringify({ refreshToken: 'drive-refresh', connectedAt: '' }),
-    )
-    const { response, started } = await begin()
-    expect(response.status).toBe(409)
-    expect(started.error).toMatch(/Disconnect Google Drive/)
-    expect((await complete('any-state')).status).toBe(409)
+    expect(drive.status).toBe(200)
   })
 
   it('drops a sign-in when a self-hosted service passes on invalid_grant', async () => {
@@ -402,7 +413,7 @@ describe('Dropbox backup', () => {
     expect(await readStatus()).toMatchObject({ connected: false })
   })
 
-  it('refuses a restore confirmed for another cloud', async () => {
+  it('refuses a restore from a cloud that is not connected', async () => {
     await connect()
     const restore = await restoreRoute.POST(
       post('http://localhost/api/cloud-backup/restore-job', {

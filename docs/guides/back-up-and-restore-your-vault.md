@@ -54,7 +54,7 @@ BladeVault can only see the files it creates in your Drive. Your working vault r
 
 Each backup replaces the single `bladevault-data.tar.gz` file in the `BladeVault` folder of your Drive.
 
-To back up after edits, turn on **Automatic backup to Google Drive** in the same panel. During an open app session, BladeVault waits at least 30 seconds after edits settle before starting a backup. Changes made during a backup can be included in a later one.
+To back up after edits, turn on **Back up automatically** under **Automatic backup** in the same panel. It backs up to every connected cloud: with Dropbox connected too, Google Drive gets the backup first and Dropbox right after. During an open app session, BladeVault waits at least 30 seconds after edits settle before starting a backup. Changes made during a backup can be included in a later one.
 
 While a Google Drive backup runs, a notice at the bottom of the window shows its progress. When it ends, the notice briefly says **Backed up to Google Drive** or that the backup failed. A failed backup also leaves a message under **Inbox → System** with the error and a **Back up now** button. The message resolves itself after the next backup that works.
 

@@ -51,6 +51,7 @@ import {
   CLOUD_CONNECTION_EVENT,
   IDLE_CLOUD_BACKUP_JOB,
   type CloudBackupJobState,
+  type CloudBackupProviderId,
   type CloudConnectionEventDetail,
 } from '@/lib/cloud-backup-shared'
 import {
@@ -95,7 +96,8 @@ type KnivesContextValue = {
   showFeedback: (message: string, tone?: FeedbackTone) => void
   scheduleVaultBackup: () => void
   cloudBackupJob: CloudBackupJobState
-  startVaultBackup: () => Promise<void>
+  // Backs up to every connected cloud, or only to `provider`.
+  startVaultBackup: (provider?: CloudBackupProviderId) => Promise<void>
 }
 
 type FeedbackTone = 'success' | 'error'
@@ -354,8 +356,14 @@ export function KnivesProvider({
     const onCloudConnection = (event: Event) => {
       const detail = (event as CustomEvent<CloudConnectionEventDetail>).detail
       if (typeof detail?.connected !== 'boolean') return
+      // Disconnecting one cloud can leave the other connected, so ask the
+      // server rather than trusting the event.
+      if (!detail.connected) {
+        refreshCloudConnection()
+        return
+      }
       requestVersion += 1
-      setIsCloudConnected(detail.connected)
+      setIsCloudConnected(true)
     }
 
     refreshCloudConnectionRef.current = refreshCloudConnection
@@ -404,7 +412,9 @@ export function KnivesProvider({
         current.id === job.id &&
         current.status === job.status &&
         current.phase === job.phase &&
-        current.message === job.message
+        current.message === job.message &&
+        current.provider === job.provider &&
+        current.results.length === job.results.length
           ? current
           : job,
       )
@@ -425,39 +435,50 @@ export function KnivesProvider({
     }
   }, [])
 
-  const startVaultBackup = useCallback(async () => {
-    if (getVaultClientState().readOnly) return
-    if (backupInFlightRef.current || backupRequestRef.current) return
+  const startVaultBackup = useCallback(
+    async (provider?: CloudBackupProviderId) => {
+      if (getVaultClientState().readOnly) return
+      if (backupInFlightRef.current || backupRequestRef.current) return
 
-    clearScheduledBackup()
-    pendingBackupRef.current = false
-    backupRequestRef.current = true
-    backupRequestVersionRef.current += 1
-    applyBackupJob({
-      ...IDLE_CLOUD_BACKUP_JOB,
-      status: 'running',
-      phase: 'preparing',
-    })
-
-    try {
-      const { job, started } = await startCloudBackupArchive()
-      // Another window may already be archiving an older snapshot. Preserve a
-      // follow-up so the edits that prompted this request are also backed up.
-      if (!started && autoBackupAllowedRef.current) {
-        pendingBackupRef.current = true
+      // A backup to one cloud leaves a scheduled backup to every cloud in
+      // place, so the other cloud still gets the latest edits.
+      if (!provider) {
+        clearScheduledBackup()
+        pendingBackupRef.current = false
       }
-      applyBackupJob(job)
-    } catch (error) {
+      backupRequestRef.current = true
+      backupRequestVersionRef.current += 1
       applyBackupJob({
         ...IDLE_CLOUD_BACKUP_JOB,
-        status: 'error',
-        message:
-          error instanceof Error ? error.message : 'Could not start backup.',
+        status: 'running',
+        phase: 'preparing',
+        provider: provider ?? null,
+        providers: provider ? [provider] : [],
       })
-    } finally {
-      backupRequestRef.current = false
-    }
-  }, [applyBackupJob, clearScheduledBackup])
+
+      try {
+        const { job, started } = await startCloudBackupArchive(provider)
+        // Another window may already be archiving an older snapshot. Preserve a
+        // follow-up so the edits that prompted this request are also backed up.
+        if (!started && autoBackupAllowedRef.current) {
+          pendingBackupRef.current = true
+        }
+        applyBackupJob(job)
+      } catch (error) {
+        applyBackupJob({
+          ...IDLE_CLOUD_BACKUP_JOB,
+          status: 'error',
+          provider: provider ?? null,
+          providers: provider ? [provider] : [],
+          message:
+            error instanceof Error ? error.message : 'Could not start backup.',
+        })
+      } finally {
+        backupRequestRef.current = false
+      }
+    },
+    [applyBackupJob, clearScheduledBackup],
+  )
 
   const runAutoBackup = useCallback(() => {
     if (getVaultClientState().readOnly) return

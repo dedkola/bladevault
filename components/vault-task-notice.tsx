@@ -12,7 +12,9 @@ import { useKnives } from '@/components/providers/knives-provider'
 import { useVaultRestore } from '@/components/providers/vault-restore-provider'
 import {
   getCloudBackupProviderLabel,
+  joinCloudBackupProviderLabels,
   type CloudBackupProviderId,
+  type CloudBackupProviderResult,
 } from '@/lib/cloud-backup-shared'
 import { cn } from '@/lib/utils'
 
@@ -117,11 +119,15 @@ function cloudLabel(provider: CloudBackupProviderId | null): string | null {
 function BackupProgressBar({
   uploading,
   provider,
+  providers,
 }: {
   uploading: boolean
   provider: CloudBackupProviderId | null
+  // Every cloud the job uploads to, one after the other.
+  providers: CloudBackupProviderId[]
 }) {
   const label = cloudLabel(provider)
+  const step = provider ? providers.indexOf(provider) : -1
   const percent = useEstimatedProgress(
     true,
     uploading ? 45 : 3,
@@ -132,8 +138,14 @@ function BackupProgressBar({
       icon="upload"
       message={
         uploading
-          ? `Uploading backup${label ? ` to ${label}` : ''}. You can keep working.`
-          : `Preparing ${label ? `${label} backup` : 'backup'}. You can keep working.`
+          ? `Uploading backup${label ? ` to ${label}` : ''}${
+              providers.length > 1 && step >= 0
+                ? ` (${step + 1} of ${providers.length})`
+                : ''
+            }. You can keep working.`
+          : providers.length > 1
+            ? `Preparing backup to ${joinCloudBackupProviderLabels(providers)}. You can keep working.`
+            : `Preparing ${label ? `${label} backup` : 'backup'}. You can keep working.`
       }
       percent={percent}
     />
@@ -146,6 +158,8 @@ type BackupResult = {
   status: 'success' | 'error'
   message: string | null
   provider: CloudBackupProviderId | null
+  providers: CloudBackupProviderId[]
+  results: CloudBackupProviderResult[]
   /** Only a job the server ran records its failure in the Inbox. */
   recorded: boolean
 }
@@ -153,13 +167,22 @@ type BackupResult = {
 function backupFailureText(
   message: string | null,
   provider: CloudBackupProviderId | null,
+  results: CloudBackupProviderResult[],
 ): string {
   const label = cloudLabel(provider)
   const failed = label ? `${label} backup failed` : 'Backup failed'
   const detail = message?.trim().replace(/\.$/, '')
-  return detail && !/backup failed/i.test(detail)
-    ? `${failed}: ${detail}.`
-    : `${failed}.`
+  const failure =
+    detail && !/backup failed/i.test(detail)
+      ? `${failed}: ${detail}.`
+      : `${failed}.`
+  // When one cloud got the backup and another did not, say both.
+  const saved = results
+    .filter((result) => result.status === 'success')
+    .map((result) => result.provider)
+  return saved.length > 0
+    ? `Backed up to ${joinCloudBackupProviderLabels(saved)}. ${failure}`
+    : failure
 }
 
 /**
@@ -187,6 +210,8 @@ export function BackupProgressNotice() {
         status: cloudBackupJob.status,
         message: cloudBackupJob.message,
         provider: cloudBackupJob.provider,
+        providers: cloudBackupJob.providers,
+        results: cloudBackupJob.results,
         recorded: cloudBackupJob.id !== null,
       })
     }
@@ -207,6 +232,7 @@ export function BackupProgressNotice() {
       <BackupProgressBar
         uploading={cloudBackupJob.phase === 'uploading'}
         provider={cloudBackupJob.provider}
+        providers={cloudBackupJob.providers}
       />
     )
   }
@@ -215,9 +241,11 @@ export function BackupProgressNotice() {
       <VaultTaskNotice
         icon="success"
         message={
-          result.provider
-            ? `Backed up to ${getCloudBackupProviderLabel(result.provider)}.`
-            : 'Backed up.'
+          result.providers.length > 0
+            ? `Backed up to ${joinCloudBackupProviderLabels(result.providers)}.`
+            : result.provider
+              ? `Backed up to ${getCloudBackupProviderLabel(result.provider)}.`
+              : 'Backed up.'
         }
         percent={null}
       />
@@ -227,7 +255,11 @@ export function BackupProgressNotice() {
     return (
       <VaultTaskNotice
         icon="error"
-        message={backupFailureText(result.message, result.provider)}
+        message={backupFailureText(
+          result.message,
+          result.provider,
+          result.results,
+        )}
         percent={null}
         action={
           result.recorded ? (

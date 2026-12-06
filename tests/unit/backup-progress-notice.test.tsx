@@ -26,6 +26,8 @@ const running: CloudBackupJobState = {
   status: 'running',
   phase: 'preparing',
   provider: 'google-drive',
+  providers: ['google-drive'],
+  results: [],
   message: null,
 }
 
@@ -62,9 +64,17 @@ describe('BackupProgressNotice', () => {
   })
 
   it('names Dropbox when the backup went there', () => {
-    const view = renderWith({ ...running, provider: 'dropbox' })
+    const view = renderWith({
+      ...running,
+      provider: 'dropbox',
+      providers: ['dropbox'],
+    })
     expect(screen.getByText(/Preparing Dropbox backup/)).toBeInTheDocument()
-    finish(view, { provider: 'dropbox', status: 'success' })
+    finish(view, {
+      provider: 'dropbox',
+      providers: ['dropbox'],
+      status: 'success',
+    })
     expect(screen.getByText('Backed up to Dropbox.')).toBeInTheDocument()
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 
@@ -87,6 +97,61 @@ describe('BackupProgressNotice', () => {
       'href',
       '/inbox?filter=system',
     )
+  })
+
+  it('uploads to Google Drive, then Dropbox, and names both', () => {
+    const both: CloudBackupJobState = {
+      ...running,
+      providers: ['google-drive', 'dropbox'],
+    }
+    const view = renderWith(both)
+    expect(
+      screen.getByText(/Preparing backup to Google Drive and Dropbox/),
+    ).toBeInTheDocument()
+
+    state.job = { ...both, phase: 'uploading' }
+    view.rerender(<BackupProgressNotice />)
+    expect(
+      screen.getByText(/Uploading backup to Google Drive \(1 of 2\)/),
+    ).toBeInTheDocument()
+
+    state.job = { ...both, phase: 'uploading', provider: 'dropbox' }
+    view.rerender(<BackupProgressNotice />)
+    expect(
+      screen.getByText(/Uploading backup to Dropbox \(2 of 2\)/),
+    ).toBeInTheDocument()
+
+    finish(view, { ...both, provider: null, status: 'success' })
+    expect(
+      screen.getByText('Backed up to Google Drive and Dropbox.'),
+    ).toBeInTheDocument()
+  })
+
+  it('says which cloud got the backup when the other failed', () => {
+    const both: CloudBackupJobState = {
+      ...running,
+      providers: ['google-drive', 'dropbox'],
+    }
+    const view = renderWith(both)
+    finish(view, {
+      ...both,
+      provider: 'dropbox',
+      status: 'error',
+      message: 'Dropbox upload failed (503).',
+      results: [
+        { provider: 'google-drive', status: 'success', message: null },
+        {
+          provider: 'dropbox',
+          status: 'error',
+          message: 'Dropbox upload failed (503).',
+        },
+      ],
+    })
+    expect(
+      screen.getByText(
+        'Backed up to Google Drive. Dropbox backup failed: Dropbox upload failed (503).',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('shows nothing for a result it did not see running', () => {

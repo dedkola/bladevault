@@ -5,7 +5,8 @@ import {
   getCloudBackupJobState,
   startCloudBackupJob,
 } from '@/lib/cloud-backup-job'
-import { getConnectedCloudProvider } from '@/lib/cloud-backup-providers'
+import { getConnectedCloudProviders } from '@/lib/cloud-backup-providers'
+import { CLOUD_BACKUP_PROVIDERS } from '@/lib/cloud-backup-shared'
 import { reportServerError } from '@/lib/server-error-log'
 
 export const runtime = 'nodejs'
@@ -24,19 +25,41 @@ export async function POST(request: Request) {
   const locked = requireAppUnlock(request)
   if (locked) return locked
 
-  // Backups go to the one cloud the user connected: Google Drive or Dropbox.
-  const provider = await getConnectedCloudProvider()
-  if (!provider) {
+  // A backup goes to every connected cloud in turn, or to the one cloud a
+  // Settings section asked for.
+  const connected = await getConnectedCloudProviders()
+  if (connected.length === 0) {
     return NextResponse.json(
       { error: 'Connect Google Drive or Dropbox before starting a backup.' },
       { status: 400 },
     )
   }
+  let body: { provider?: unknown } = {}
+  try {
+    body = ((await request.json()) as { provider?: unknown }) ?? {}
+  } catch {
+    // An empty body backs up to every connected cloud.
+  }
+  let targets = connected
+  if (body.provider !== undefined && body.provider !== null) {
+    const id = CLOUD_BACKUP_PROVIDERS.find((value) => value === body.provider)
+    if (!id) {
+      return NextResponse.json({ error: 'Unknown cloud.' }, { status: 400 })
+    }
+    const provider = connected.find((item) => item.id === id)
+    if (!provider) {
+      return NextResponse.json(
+        { error: 'That cloud is no longer connected. Reload Settings.' },
+        { status: 409 },
+      )
+    }
+    targets = [provider]
+  }
 
   try {
     const started = getCloudBackupJobState().status !== 'running'
     return NextResponse.json(
-      { job: startCloudBackupJob(provider), started },
+      { job: startCloudBackupJob(targets), started },
       { status: 202, headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {

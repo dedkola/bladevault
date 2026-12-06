@@ -385,7 +385,7 @@ function handle(request: Request, body: Record<string, unknown>) {
   )
     return json(DRIVE_BACKUP_UNAVAILABLE)
   if (path === '/api/cloud-backup/connection' && method === 'GET')
-    return json({ connected: false, provider: null })
+    return json({ connected: false, providers: [], provider: null })
   if (path === '/api/app-lock' && method === 'GET')
     return json({ enabled: false, unlocked: true })
   if (path === '/api/activity' && method === 'GET')

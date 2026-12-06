@@ -24,13 +24,13 @@ A password screen for new sessions and launches. Off by default. **Lock now**, *
 
 ## Backup & Restore
 
-| Option                               | What it does                                                                              |
-| ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| **Back up to Google Drive**          | Uploads the vault to your own Google Drive after you connect it.                          |
-| **Automatic backup to Google Drive** | Off by default. Backs up on its own once edits settle.                                    |
-| **Restore from Google Drive**        | Replaces the local vault with the Drive backup.                                           |
-| **Download full backup**             | **Download ZIP** saves a ZIP of the whole vault: database, settings, history, and images. |
-| **Restore from local ZIP**           | Checks a ZIP, shows what it holds, saves a safety copy, then replaces the vault.          |
+| Option                        | What it does                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Back up to Google Drive**   | Uploads the vault to your own Google Drive after you connect it.                                  |
+| **Back up automatically**     | Off by default. Backs up to every connected cloud (Google Drive, then Dropbox) once edits settle. |
+| **Restore from Google Drive** | Replaces the local vault with the Drive backup.                                                   |
+| **Download full backup**      | **Download ZIP** saves a ZIP of the whole vault: database, settings, history, and images.         |
+| **Restore from local ZIP**    | Checks a ZIP, shows what it holds, saves a safety copy, then replaces the vault.                  |
 
 See [Back up and restore your vault](../guides/back-up-and-restore-your-vault.md) and [Cloud backup](cloud-backup.md).
 

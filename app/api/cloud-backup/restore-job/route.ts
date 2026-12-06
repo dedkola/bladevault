@@ -9,8 +9,11 @@ import {
   VAULT_GENERATION_HEADER,
 } from '@/lib/vault-access'
 import { VaultOperationBusyError } from '@/lib/vault-operation'
-import { getConnectedCloudProvider } from '@/lib/cloud-backup-providers'
-import { CLOUD_BACKUP_PROVIDERS } from '@/lib/cloud-backup-shared'
+import { getConnectedCloudProviders } from '@/lib/cloud-backup-providers'
+import {
+  CLOUD_BACKUP_PROVIDERS,
+  getCloudBackupProviderLabel,
+} from '@/lib/cloud-backup-shared'
 import { reportServerError } from '@/lib/server-error-log'
 
 async function readExpectedProvider(request: Request) {
@@ -40,22 +43,28 @@ export async function POST(request: Request) {
   const generation =
     request.headers.get(VAULT_GENERATION_HEADER) ??
     getVaultAccessState().generation
-  // Restores come from the one cloud the user connected.
-  const provider = await getConnectedCloudProvider()
-  if (!provider)
+  const connected = await getConnectedCloudProviders()
+  if (connected.length === 0)
     return Response.json(
       { error: 'Connect Google Drive or Dropbox before restoring a backup.' },
       { status: 400 },
     )
-  // A page that confirmed a restore from one cloud must not restore from
-  // another that was connected meanwhile, for example in another window.
+  // A restore comes from the cloud the user confirmed. Without one, it can
+  // only come from the single connected cloud.
   const expected = await readExpectedProvider(request)
-  if (expected && expected !== provider.id)
+  const provider = expected
+    ? connected.find(({ id }) => id === expected)
+    : connected.length === 1
+      ? connected[0]
+      : undefined
+  if (!provider)
     return Response.json(
       {
-        error: `${provider.label} is now the connected cloud. Reload Settings and confirm the restore again.`,
+        error: expected
+          ? `${getCloudBackupProviderLabel(expected)} is no longer connected. Reload Settings and try again.`
+          : 'Choose Google Drive or Dropbox to restore from.',
       },
-      { status: 409 },
+      { status: expected ? 409 : 400 },
     )
   try {
     return Response.json(startCloudRestoreJob(provider, generation), {

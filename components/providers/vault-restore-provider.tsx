@@ -178,6 +178,7 @@ export function VaultRestoreProvider({
         ...IDLE_CLOUD_RESTORE_JOB,
         status: 'running',
         phase: 'downloading',
+        provider: provider ?? null,
       }
       setJob(preparing)
       try {
@@ -195,6 +196,7 @@ export function VaultRestoreProvider({
         const failure: CloudRestoreJobState = {
           ...IDLE_CLOUD_RESTORE_JOB,
           status: 'error',
+          provider: provider ?? null,
           message:
             error instanceof Error ? error.message : 'Could not start restore.',
         }

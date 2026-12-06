@@ -10,19 +10,21 @@ import {
 
 export type CloudConnection = {
   connected: boolean
-  provider: CloudBackupProviderId | null
+  // Every connected cloud, in upload order.
+  providers: CloudBackupProviderId[]
 }
 
-// Reads only which cloud this device holds a sign-in for, without contacting
-// the provider, so it is cheap enough to check on every app load.
+// Reads only which clouds this device holds a sign-in for, without contacting
+// a provider, so it is cheap enough to check on every app load.
 export async function getCloudConnection(): Promise<CloudConnection> {
   const response = await fetch('/api/cloud-backup/connection', {
     cache: 'no-store',
   })
   // Targets without a local server have no cloud backup.
-  if (response.status === 404) return { connected: false, provider: null }
+  if (response.status === 404) return { connected: false, providers: [] }
   const data = await readJsonResponse<{
     connected?: unknown
+    providers?: unknown
     provider?: unknown
     error?: string
   }>(response)
@@ -31,24 +33,32 @@ export async function getCloudConnection(): Promise<CloudConnection> {
       getApiErrorMessage(data, 'Could not read the cloud backup connection.'),
     )
   }
-  const provider = CLOUD_BACKUP_PROVIDERS.find((id) => id === data.provider)
-  return { connected: data.connected, provider: provider ?? null }
+  const listed = Array.isArray(data.providers)
+    ? data.providers
+    : data.provider
+      ? [data.provider]
+      : []
+  const providers = CLOUD_BACKUP_PROVIDERS.filter((id) => listed.includes(id))
+  return { connected: data.connected, providers }
 }
 
 export async function getCloudConnected(): Promise<boolean> {
   return (await getCloudConnection()).connected
 }
 
-// The local server holds the cloud sign-in, so the request needs no
-// credentials from the browser.
-export async function startCloudBackupArchive(): Promise<{
+// The local server holds the cloud sign-ins, so the request needs no
+// credentials from the browser. Without a provider the backup goes to every
+// connected cloud in turn.
+export async function startCloudBackupArchive(
+  provider?: CloudBackupProviderId,
+): Promise<{
   job: CloudBackupJobState
   started: boolean
 }> {
   const response = await fetch('/api/cloud-backup/job', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
+    body: JSON.stringify(provider ? { provider } : {}),
   })
 
   if (!response.ok) {

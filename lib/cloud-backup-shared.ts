@@ -1,5 +1,5 @@
-// Cloud destinations a backup can go to. One is connected at a time, so the
-// backup job, restore job and automatic backup always agree on where data is.
+// Cloud destinations a backup can go to. Both can be connected; a backup
+// uploads to each connected cloud in this order, one after the other.
 export const CLOUD_BACKUP_PROVIDERS = ['google-drive', 'dropbox'] as const
 export type CloudBackupProviderId = (typeof CLOUD_BACKUP_PROVIDERS)[number]
 
@@ -9,6 +9,15 @@ export const CLOUD_BACKUP_PROVIDER_LABELS: Record<
 > = {
   'google-drive': 'Google Drive',
   dropbox: 'Dropbox',
+}
+
+/** Joins cloud names for a sentence: "Google Drive and Dropbox". */
+export function joinCloudBackupProviderLabels(
+  providers: readonly CloudBackupProviderId[],
+): string {
+  const labels = providers.map((id) => CLOUD_BACKUP_PROVIDER_LABELS[id])
+  if (labels.length <= 1) return labels[0] ?? 'Cloud'
+  return `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`
 }
 
 export function getCloudBackupProviderLabel(
@@ -48,13 +57,26 @@ export const CLOUD_BACKUP_UNAVAILABLE: CloudBackupStatus = {
 // The largest archive a cloud restore downloads.
 export const MAX_CLOUD_ARCHIVE_BYTES = 20 * 1024 * 1024 * 1024
 
-// A backup job archives the vault and uploads it to the connected provider.
+// How one cloud's upload ended within a backup job.
+export type CloudBackupProviderResult = {
+  provider: CloudBackupProviderId
+  status: 'success' | 'error'
+  message: string | null
+}
+
+// A backup job archives the vault once and uploads it to each target cloud in
+// turn. It succeeds only when every upload does.
 export type CloudBackupJobState = {
   id: string | null
   status: 'idle' | 'running' | 'success' | 'error'
   phase: 'preparing' | 'uploading' | null
-  // The destination of the current or last job.
+  // While running, the cloud being uploaded to. When finished, the one cloud
+  // the result is about, or null when it covers several.
   provider: CloudBackupProviderId | null
+  // Every cloud the job uploads to, in upload order.
+  providers: CloudBackupProviderId[]
+  // Finished uploads so far, in upload order.
+  results: CloudBackupProviderResult[]
   message: string | null
 }
 
@@ -63,5 +85,7 @@ export const IDLE_CLOUD_BACKUP_JOB: CloudBackupJobState = {
   status: 'idle',
   phase: null,
   provider: null,
+  providers: [],
+  results: [],
   message: null,
 }
