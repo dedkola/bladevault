@@ -871,6 +871,61 @@ describe('AI client', () => {
     expect(sent[3].thinking).toBeUndefined()
   })
 
+  it('drops temperature when the model refuses it, and remembers that', async () => {
+    const anthropic = {
+      baseUrl: 'https://api.anthropic.com/v1',
+      apiKey: KEY,
+    }
+    const request = {
+      model: 'claude-haiku-5-5',
+      system: 's',
+      user: 'u',
+      schemaName: 'x',
+      schema: { type: 'object' },
+    }
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          '{"error":{"message":"`temperature` is deprecated for this model."}}',
+          { status: 400 },
+        ),
+      )
+      .mockResolvedValueOnce(chatResponse('{"ok":1}'))
+      .mockResolvedValueOnce(chatResponse('{"ok":2}'))
+      .mockResolvedValueOnce(chatResponse('{"ok":3}'))
+    expect(
+      await requestJsonCompletion(anthropic, request, {
+        timeoutMs: 1000,
+        fetchImpl,
+      }),
+    ).toEqual({ ok: 1 })
+    expect(
+      await requestJsonCompletion(anthropic, request, {
+        timeoutMs: 1000,
+        fetchImpl,
+      }),
+    ).toEqual({ ok: 2 })
+    // Learned per model: another model still gets temperature.
+    expect(
+      await requestJsonCompletion(
+        anthropic,
+        { ...request, model: 'claude-haiku-4-5' },
+        { timeoutMs: 1000, fetchImpl },
+      ),
+    ).toEqual({ ok: 3 })
+    const sent = fetchImpl.mock.calls.map(
+      (call) => JSON.parse(String(call[1]?.body)) as Record<string, unknown>,
+    )
+    expect(sent).toHaveLength(4)
+    expect(sent[0].temperature).toBe(0)
+    // Same response format again, without the refused field.
+    expect(sent[1].temperature).toBeUndefined()
+    expect(sent[1].response_format).toEqual(sent[0].response_format)
+    expect(sent[2].temperature).toBeUndefined()
+    expect(sent[3].temperature).toBe(0)
+  })
+
   it('does not send the thinking field to other endpoints', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

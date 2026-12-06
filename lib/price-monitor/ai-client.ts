@@ -327,6 +327,8 @@ export const REASONING_MAX_TOKENS = 16_384
  */
 export const SAFE_ANSWER_TOKENS = 4096
 /** Endpoint errors that mean max_tokens is above what the model allows. */
+/** An error that names the `temperature` field (refused or deprecated). */
+const TEMPERATURE_REFUSED = /\btemperature\b/i
 const TOKEN_LIMIT_ERROR =
   /max_tokens|max_completion_tokens|max_output_tokens|maximum[^.]*tokens|tokens?[^.]*(?:limit|exceed|too large|at most)/i
 export const REASONING_MIN_TIMEOUT_MS = 60_000
@@ -412,6 +414,11 @@ type ModelProfile = {
   answerCap?: number
   /** The endpoint refused the request field that turns thinking off. */
   thinkingOffRejected?: boolean
+  /**
+   * The endpoint refused `temperature` for this model (Claude Haiku and
+   * Sonnet 5.5 on Anthropic's OpenAI-compatible endpoint call it deprecated).
+   */
+  temperatureRejected?: boolean
   /** Chat: the endpoint refused `tools` (function calling). */
   toolsRejected?: boolean
   /** Chat: the endpoint refused `stream: true`. */
@@ -738,13 +745,14 @@ async function completeJson(
     const { maxTokens, timeoutMs } = budget()
     const payload: Record<string, unknown> = {
       model: request.model,
-      temperature: 0,
       max_tokens: maxTokens,
       messages: [
         { role: 'system', content: request.system },
         { role: 'user', content: request.user },
       ],
     }
+    const sentTemperature = !profile().temperatureRejected
+    if (sentTemperature) payload.temperature = 0
     const sentThinkingOff = thinkingOff()
     if (sentThinkingOff) payload.thinking = { type: 'disabled' }
     if (format === 'json_schema')
@@ -771,6 +779,19 @@ async function completeJson(
         { ...options, timeoutMs },
       )
     } catch (error) {
+      // The model does not take `temperature` (Claude 5.5 models call it
+      // deprecated): drop it for this model and send the same request again.
+      if (
+        sentTemperature &&
+        error instanceof AiClientError &&
+        error.code === 'http' &&
+        (error.status === 400 || error.status === 422) &&
+        TEMPERATURE_REFUSED.test(error.message)
+      ) {
+        modelProfiles().set(key, { ...profile(), temperatureRejected: true })
+        index--
+        continue
+      }
       // The endpoint does not take the thinking switch: drop it for this
       // model and send the same request again. A 400 that does not name it
       // is retried without it once the formats have run out.
@@ -1304,12 +1325,13 @@ async function completeChat(
         ? reasoning
         : null
     const tokens = maxTokens()
+    const temperature = !profile().temperatureRejected
     const payload: Record<string, unknown> = {
       model: request.model,
-      temperature: 0,
       max_tokens: tokens,
       messages: request.messages.map(wireMessage),
     }
+    if (temperature) payload.temperature = 0
     if (tools) {
       payload.tools = tools.map((tool) => ({
         type: 'function',
@@ -1437,6 +1459,12 @@ async function completeChat(
         error.code === 'http' &&
         (error.status === 400 || error.status === 422) &&
         !streamedText
+      // Before the tools check: "unsupported parameter: temperature" must
+      // not read as refused tools.
+      if (refused && temperature && TEMPERATURE_REFUSED.test(error.message)) {
+        learn({ temperatureRejected: true })
+        continue
+      }
       if (refused && thinkingOff && /thinking/i.test(error.message)) {
         learn({ thinkingOffRejected: true })
         continue
