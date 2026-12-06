@@ -742,32 +742,64 @@ export default function SettingsView() {
     cloudBackupJob.status === 'running' ? 'loading' : cloudBackupJob.status
   const restoreStatus: StatusTone =
     restoreJob.status === 'running' ? 'loading' : restoreJob.status
-  const driveBackupPillStatus = backupStatus
-  const driveRestorePillStatus = restoreStatus
   const [driveStatus, setDriveStatus] = useState<DriveBackupStatus | null>(null)
   const [dropboxStatus, setDropboxStatus] = useState<CloudBackupStatus | null>(
     null,
   )
-  // The one connected cloud; jobs fall back to the provider they ran against.
-  const activeCloudProvider: CloudBackupProviderId | null =
-    driveStatus?.connected
-      ? 'google-drive'
-      : dropboxStatus?.connected
-        ? 'dropbox'
-        : null
-  const backupCloudLabel = getCloudBackupProviderLabel(
-    cloudBackupJob.provider ?? activeCloudProvider,
+  // Both clouds can be connected; backups go to each in this order.
+  const connectedCloudProviders = (
+    [
+      ['google-drive', driveStatus],
+      ['dropbox', dropboxStatus],
+    ] as const
   )
+    .filter(([, status]) => status?.connected)
+    .map(([id]) => id)
+  // What the current or last backup job means for one cloud's section: its
+  // own upload result, the upload in progress, or a failure before uploads.
+  const getBackupPill = (
+    id: CloudBackupProviderId,
+  ): { status: StatusTone; message: string } | null => {
+    const label = getCloudBackupProviderLabel(id)
+    const result = cloudBackupJob.results.find((item) => item.provider === id)
+    if (result) {
+      return result.status === 'success'
+        ? { status: 'success', message: `Backup saved to ${label}.` }
+        : {
+            status: 'error',
+            message: result.message || `${label} backup failed. Try again.`,
+          }
+    }
+    const targeted =
+      cloudBackupJob.providers.length > 0
+        ? cloudBackupJob.providers.includes(id)
+        : cloudBackupJob.provider
+          ? cloudBackupJob.provider === id
+          : connectedCloudProviders.includes(id)
+    if (!targeted) return null
+    if (cloudBackupJob.status === 'running') {
+      return cloudBackupJob.provider === id ||
+        cloudBackupJob.phase !== 'uploading'
+        ? {
+            status: 'loading',
+            message: 'Backing up in the background. You can leave this page.',
+          }
+        : {
+            status: 'loading',
+            message: `Waiting for ${getCloudBackupProviderLabel(cloudBackupJob.provider)} to finish, then backing up here.`,
+          }
+    }
+    if (cloudBackupJob.status === 'error') {
+      return {
+        status: 'error',
+        message: cloudBackupJob.message || `${label} backup failed. Try again.`,
+      }
+    }
+    return null
+  }
   const restoreCloudLabel = getCloudBackupProviderLabel(
-    restoreJob.provider ?? activeCloudProvider,
+    restoreJob.provider ?? null,
   )
-  const driveBackupMessage =
-    cloudBackupJob.status === 'running'
-      ? 'Backing up in the background. You can leave this page.'
-      : cloudBackupJob.status === 'error'
-        ? cloudBackupJob.message ||
-          `${backupCloudLabel} backup failed. Try again.`
-        : `Backup saved to ${backupCloudLabel}.`
   const driveRestoreMessage =
     restoreJob.status === 'running'
       ? restoreJob.phase === 'applying'
@@ -1899,9 +1931,8 @@ export default function SettingsView() {
     return `${base}-${counter}`
   }
 
-  // Google Drive and Dropbox share one layout. Only one cloud is connected at
-  // a time, so the backup and restore controls and job progress appear in the
-  // connected provider's section.
+  // Google Drive and Dropbox share one layout. Both can be connected; each
+  // section shows its own connection, backup result and restore.
   const renderCloudSection = ({
     id,
     status,
@@ -1938,11 +1969,14 @@ export default function SettingsView() {
         </SettingsSection>
       )
     }
-    const otherProvider =
-      activeCloudProvider && activeCloudProvider !== id
-        ? activeCloudProvider
+    const backupPill = getBackupPill(id)
+    const restorePill =
+      restoreStatus !== 'idle' &&
+      (restoreJob.provider
+        ? restoreJob.provider === id
+        : connectedCloudProviders.includes(id))
+        ? restoreStatus
         : null
-    const showsJobs = activeCloudProvider === id
     return (
       <SettingsSection title={label} description={description}>
         {status.connected ? (
@@ -1983,7 +2017,7 @@ export default function SettingsView() {
               <Button
                 variant="outline"
                 className={`${settingsSecondaryButtonClassName} rounded-lg`}
-                onClick={() => void startVaultBackup()}
+                onClick={() => void startVaultBackup(id)}
                 disabled={
                   isVaultReadOnly ||
                   backupStatus === 'loading' ||
@@ -1994,19 +2028,6 @@ export default function SettingsView() {
                 <Upload className="h-3.5 w-3.5" />
                 Backup
               </Button>
-            </SettingsRow>
-
-            <SettingsRow
-              inline
-              label={`Automatic backup to ${label}`}
-              description={`Back up to ${label} quietly after edits settle, without notifications.`}
-            >
-              <SettingsSwitch
-                checked={settings?.driveAutoBackupEnabled ?? false}
-                onCheckedChange={handleDriveAutoBackupToggle}
-                disabled={isVaultReadOnly}
-                aria-label={`Enable automatic backup to ${label}`}
-              />
             </SettingsRow>
 
             <SettingsRow
@@ -2024,7 +2045,7 @@ export default function SettingsView() {
                   backupStatus === 'loading'
                 }
               >
-                {driveRestorePillStatus === 'loading' ? (
+                {restorePill === 'loading' ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Download className="h-3.5 w-3.5" />
@@ -2033,22 +2054,12 @@ export default function SettingsView() {
               </Button>
             </SettingsRow>
           </>
-        ) : otherProvider ? (
-          <SettingsRow
-            label="Not connected"
-            description={`Backups go to one cloud at a time. Disconnect ${getCloudBackupProviderLabel(otherProvider)} to use ${label} instead.`}
-          />
         ) : (
           connect
         )}
 
         {authStatus !== 'idle' &&
-        !(
-          authStatus === 'success' &&
-          showsJobs &&
-          (driveBackupPillStatus !== 'idle' ||
-            driveRestorePillStatus !== 'idle')
-        ) ? (
+        !(authStatus === 'success' && (backupPill || restorePill)) ? (
           <div
             className="py-3"
             role={authStatus === 'error' ? 'alert' : 'status'}
@@ -2057,20 +2068,20 @@ export default function SettingsView() {
           </div>
         ) : null}
 
-        {showsJobs && driveBackupPillStatus !== 'idle' ? (
+        {backupPill ? (
           <div className="py-3">
             <StatusPill
-              status={driveBackupPillStatus}
-              message={driveBackupMessage}
+              status={backupPill.status}
+              message={backupPill.message}
               quiet
             />
           </div>
         ) : null}
 
-        {showsJobs && driveRestorePillStatus !== 'idle' ? (
+        {restorePill ? (
           <div className="py-3">
             <StatusPill
-              status={driveRestorePillStatus}
+              status={restorePill}
               message={driveRestoreMessage}
               quiet
             />
@@ -2338,6 +2349,27 @@ export default function SettingsView() {
                       </SettingsRow>
                     ),
                   })}
+
+                  {connectedCloudProviders.length > 0 ? (
+                    <SettingsSection title="Automatic backup">
+                      <SettingsRow
+                        inline
+                        label="Back up automatically"
+                        description={
+                          connectedCloudProviders.length > 1
+                            ? 'After edits settle, back up to Google Drive, then Dropbox, quietly and without notifications.'
+                            : `After edits settle, back up to ${getCloudBackupProviderLabel(connectedCloudProviders[0])} quietly and without notifications.`
+                        }
+                      >
+                        <SettingsSwitch
+                          checked={settings?.driveAutoBackupEnabled ?? false}
+                          onCheckedChange={handleDriveAutoBackupToggle}
+                          disabled={isVaultReadOnly}
+                          aria-label="Back up automatically"
+                        />
+                      </SettingsRow>
+                    </SettingsSection>
+                  ) : null}
 
                   <SettingsSection
                     title="Local backup"

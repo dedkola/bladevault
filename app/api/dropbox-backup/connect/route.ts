@@ -1,9 +1,5 @@
 import { requireAppUnlock } from '@/lib/app-lock'
 import {
-  connectedElsewhereMessage,
-  getOtherConnectedCloudProvider,
-} from '@/lib/cloud-backup-providers'
-import {
   beginDropboxConnect,
   completeDropboxConnect,
   disconnectDropbox,
@@ -48,15 +44,6 @@ export async function POST(request: Request) {
 
   if (body?.action !== 'begin' && body?.action !== 'complete') {
     return Response.json({ error: 'Unknown action.' }, { status: 400 })
-  }
-
-  // Backups go to one cloud at a time.
-  const other = await getOtherConnectedCloudProvider('dropbox')
-  if (other) {
-    return Response.json(
-      { error: connectedElsewhereMessage(other, 'dropbox') },
-      { status: 409, headers: noStore },
-    )
   }
 
   if (body.action === 'begin') {

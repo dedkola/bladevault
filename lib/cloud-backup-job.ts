@@ -8,16 +8,24 @@ import Database from 'better-sqlite3'
 import * as tar from 'tar'
 import type { CloudBackupProvider } from '@/lib/cloud-backup-providers'
 import {
+  CLOUD_BACKUP_PROVIDERS,
+  getCloudBackupProviderLabel,
   IDLE_CLOUD_BACKUP_JOB,
+  joinCloudBackupProviderLabels,
   type CloudBackupJobState,
+  type CloudBackupProviderId,
+  type CloudBackupProviderResult,
 } from '@/lib/cloud-backup-shared'
 import { getLocalDataDirPath, getLocalDb } from '@/lib/local-db'
 import { resolveLocalImagePath } from '@/lib/local-image-path'
 import { getSettings } from '@/lib/settings'
 import {
+  getSystemMessages,
+  refreshSystemMessage,
   reportSystemMessage,
   resolveSystemMessages,
 } from '@/lib/system-message-store'
+import { getVaultGeneration } from '@/lib/vault-access'
 import {
   tryBeginVaultOperation,
   VaultOperationBusyError,
@@ -219,46 +227,177 @@ async function validateSnapshotImages(
   }
 }
 
+type JobOutcome = Pick<
+  CloudBackupJobState,
+  'status' | 'message' | 'provider' | 'results'
+>
+
+// Sums up the uploads: the job succeeds only when every cloud got the backup.
+function summarizeBackup(
+  providers: CloudBackupProvider[],
+  results: CloudBackupProviderResult[],
+  failure: string | null,
+): JobOutcome {
+  const single = providers.length === 1 ? providers[0].id : null
+  if (failure) {
+    return { status: 'error', message: failure, provider: single, results }
+  }
+  const failed = results.filter((result) => result.status === 'error')
+  if (failed.length === 0) {
+    return { status: 'success', message: null, provider: single, results }
+  }
+  if (failed.length === 1) {
+    return {
+      status: 'error',
+      message: failed[0].message,
+      provider: failed[0].provider,
+      results,
+    }
+  }
+  return {
+    status: 'error',
+    message: failed
+      .map(
+        ({ provider, message }) =>
+          `${getCloudBackupProviderLabel(provider)}: ${(message ?? 'backup failed').replace(/\.$/, '')}`,
+      )
+      .join('. ')
+      .concat('.'),
+    provider: null,
+    results,
+  }
+}
+
 async function runCloudBackupJob(
   job: CloudBackupJobState,
-  provider: CloudBackupProvider,
+  providers: CloudBackupProvider[],
   dataDir: string,
   database: Database.Database,
 ) {
   let tempRoot: string | null = null
-  const failed = `${provider.label} backup failed.`
-  let result: Pick<CloudBackupJobState, 'status' | 'message'> = {
-    status: 'error',
-    message: failed,
-  }
-  try {
-    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bladevault-cloud-job-'))
-    const archivePath = path.join(tempRoot, 'bladevault-data.tar.gz')
-    await createSnapshotArchive(database, dataDir, tempRoot, archivePath)
-    if (!database.open || getLocalDataDirPath() !== dataDir) {
+  const results: CloudBackupProviderResult[] = []
+  // A restore from another process replaces the vault without this process's
+  // lock; the archive then must not reach any further cloud.
+  const generation = getVaultGeneration(dataDir)
+  const assertSameVault = () => {
+    if (
+      !database.open ||
+      getLocalDataDirPath() !== dataDir ||
+      getVaultGeneration(dataDir) !== generation
+    ) {
       throw new Error(
         'Local data changed during backup. Back up this vault again.',
       )
     }
+  }
+  // Set when the archive itself could not be made or cleaned up.
+  let failure: string | null = null
+  try {
+    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bladevault-cloud-job-'))
+    const archivePath = path.join(tempRoot, 'bladevault-data.tar.gz')
+    await createSnapshotArchive(database, dataDir, tempRoot, archivePath)
+    assertSameVault()
     job.phase = 'uploading'
-    await provider.upload(archivePath, dataDir)
-    result = { status: 'success', message: null }
+    // One archive goes to each cloud in turn, never in parallel. A failed
+    // upload is noted and the next cloud still gets the backup.
+    for (const provider of providers) {
+      assertSameVault()
+      job.provider = provider.id
+      try {
+        await provider.upload(archivePath, dataDir)
+        results.push({
+          provider: provider.id,
+          status: 'success',
+          message: null,
+        })
+      } catch (error) {
+        results.push({
+          provider: provider.id,
+          status: 'error',
+          message:
+            error instanceof Error
+              ? error.message
+              : `${provider.label} backup failed.`,
+        })
+      }
+      job.results = [...results]
+    }
   } catch (error) {
-    result.message = error instanceof Error ? error.message : failed
+    failure =
+      error instanceof Error
+        ? error.message
+        : `${providers.length === 1 ? providers[0].label : 'Cloud'} backup failed.`
   } finally {
     if (tempRoot) {
       try {
         await fs.rm(tempRoot, { recursive: true, force: true })
       } catch {
-        result = {
-          status: 'error',
-          message: 'Could not remove temporary backup files.',
-        }
+        failure = 'Could not remove temporary backup files.'
       }
     }
-    await recordBackupResult(result, provider, dataDir, database)
-    Object.assign(job, result)
+    const outcome = summarizeBackup(providers, results, failure)
+    await recordBackupResult(outcome, providers, dataDir, database)
+    Object.assign(job, outcome)
     job.phase = null
+  }
+}
+
+// The one open "backup failed" note names the clouds whose last backup
+// failed: "Google Drive backup failed", "Dropbox backup failed", or "Cloud
+// backup failed" for both. Its title is the record of which clouds those are.
+function failureTitle(failing: readonly CloudBackupProviderId[]): string {
+  return `${failing.length === 1 ? getCloudBackupProviderLabel(failing[0]) : 'Cloud'} backup failed`
+}
+
+function cloudsInFailureTitle(title: string): CloudBackupProviderId[] {
+  if (title.startsWith('Cloud ')) return [...CLOUD_BACKUP_PROVIDERS]
+  return CLOUD_BACKUP_PROVIDERS.filter((id) =>
+    title.startsWith(`${getCloudBackupProviderLabel(id)} `),
+  )
+}
+
+/**
+ * A cloud stays in the failure note until a backup to that cloud works, so a
+ * backup to another cloud, for example after the failing one lost its
+ * sign-in, never clears it.
+ */
+async function recordFailingClouds(
+  outcome: JobOutcome,
+  providers: CloudBackupProvider[],
+) {
+  const succeeded = outcome.results
+    .filter((result) => result.status === 'success')
+    .map((result) => result.provider)
+  const failedNow = providers
+    .map(({ id }) => id)
+    .filter((id) => outcome.status === 'error' && !succeeded.includes(id))
+  const open = (await getSystemMessages()).find(
+    (row) => row.kind === 'backup-failed' && !row.resolvedAt,
+  )
+  const previous = open ? cloudsInFailureTitle(open.title) : []
+  const failing = CLOUD_BACKUP_PROVIDERS.filter(
+    (id) =>
+      failedNow.includes(id) ||
+      (previous.includes(id) && !succeeded.includes(id)),
+  )
+  if (failing.length === 0) {
+    if (open) await resolveSystemMessages('backup-failed')
+    return
+  }
+  if (failedNow.length > 0) {
+    await reportSystemMessage({
+      kind: 'backup-failed',
+      title: failureTitle(failing),
+      detail: outcome.message || failureTitle(failedNow) + '.',
+    })
+    return
+  }
+  // Another cloud now works; the note keeps only the one still failing.
+  if (open && failing.length !== previous.length) {
+    await refreshSystemMessage('backup-failed', {
+      title: failureTitle(failing),
+      detail: `The last backup to ${joinCloudBackupProviderLabels(failing)} failed. Back up again from Settings.`,
+    })
   }
 }
 
@@ -269,30 +408,26 @@ async function runCloudBackupJob(
  * asks.
  */
 async function recordBackupResult(
-  result: Pick<CloudBackupJobState, 'status' | 'message'>,
-  provider: CloudBackupProvider,
+  outcome: JobOutcome,
+  providers: CloudBackupProvider[],
   dataDir: string,
   database: Database.Database,
 ) {
   // A restore or vault switch during the backup leaves this vault alone.
   if (!database.open || getLocalDataDirPath() !== dataDir) return
   try {
-    if (result.status === 'success') {
-      await resolveSystemMessages('backup-failed')
-      if (getSettings().backupNotifications.backup) {
-        // Each finished backup replaces the last note instead of counting up.
-        await resolveSystemMessages('backup-success')
-        await reportSystemMessage({
-          kind: 'backup-success',
-          title: `${provider.label} backup finished`,
-          detail: `Your collection and photos are saved in ${provider.label}.`,
-        })
-      }
-    } else {
+    await recordFailingClouds(outcome, providers)
+    if (
+      outcome.status === 'success' &&
+      getSettings().backupNotifications.backup
+    ) {
+      const saved = joinCloudBackupProviderLabels(providers.map(({ id }) => id))
+      // Each finished backup replaces the last note instead of counting up.
+      await resolveSystemMessages('backup-success')
       await reportSystemMessage({
-        kind: 'backup-failed',
-        title: `${provider.label} backup failed`,
-        detail: result.message || `${provider.label} backup failed.`,
+        kind: 'backup-success',
+        title: `${providers.length === 1 ? providers[0].label : 'Cloud'} backup finished`,
+        detail: `Your collection and photos are saved in ${saved}.`,
       })
     }
   } catch {
@@ -305,11 +440,13 @@ export function getCloudBackupJobState(): CloudBackupJobState {
   return job ? { ...job } : { ...IDLE_CLOUD_BACKUP_JOB }
 }
 
-// The route picks the connected provider; the job starts without yielding so
-// the running-job check and the vault operation are taken together.
+// The route picks the clouds, in upload order; the job starts without
+// yielding so the running-job check and the vault operation are taken
+// together.
 export function startCloudBackupJob(
-  provider: CloudBackupProvider,
+  providers: CloudBackupProvider[],
 ): CloudBackupJobState {
+  if (providers.length === 0) throw new Error('No cloud to back up to.')
   const dataDir = getLocalDataDirPath()
   const jobs = getJobs()
   const current = jobs.get(dataDir)
@@ -327,14 +464,16 @@ export function startCloudBackupJob(
     id: randomUUID(),
     status: 'running',
     phase: 'preparing',
-    provider: provider.id,
+    provider: providers[0].id,
+    providers: providers.map(({ id }) => id),
+    results: [],
     message: null,
   }
   jobs.set(dataDir, job)
   // The local Node process owns this work. Neither the POST request's signal nor
   // the lifetime of the Settings page is used by the backup job.
   setImmediate(() => {
-    void runCloudBackupJob(job, provider, dataDir, database).finally(release)
+    void runCloudBackupJob(job, providers, dataDir, database).finally(release)
   })
   return { ...job }
 }

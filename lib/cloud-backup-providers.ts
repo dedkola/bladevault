@@ -2,7 +2,10 @@ import type {
   CloudBackupProviderId,
   CloudBackupStatus,
 } from '@/lib/cloud-backup-shared'
-import { CLOUD_BACKUP_PROVIDER_LABELS } from '@/lib/cloud-backup-shared'
+import {
+  CLOUD_BACKUP_PROVIDER_LABELS,
+  CLOUD_BACKUP_PROVIDERS,
+} from '@/lib/cloud-backup-shared'
 import {
   disconnectDrive,
   downloadDriveBackup,
@@ -67,33 +70,16 @@ export function getCloudBackupProvider(
 }
 
 /**
- * The provider backups and restores use. Only one can be connected at a time;
- * should two sign-ins exist anyway, Google Drive wins as the original choice.
+ * Every connected cloud, in upload order: Google Drive first, then Dropbox.
+ * Reads local sign-ins only and never contacts a provider.
  */
-export async function getConnectedCloudProvider(
+export async function getConnectedCloudProviders(
   dataDir = getLocalDataDirPath(),
-): Promise<CloudBackupProvider | null> {
-  for (const provider of Object.values(PROVIDERS)) {
-    if (await provider.isConnected(dataDir)) return provider
+): Promise<CloudBackupProvider[]> {
+  const connected: CloudBackupProvider[] = []
+  for (const id of CLOUD_BACKUP_PROVIDERS) {
+    const provider = PROVIDERS[id]
+    if (await provider.isConnected(dataDir)) connected.push(provider)
   }
-  return null
-}
-
-/** Another provider already connected, which blocks connecting `id`. */
-export async function getOtherConnectedCloudProvider(
-  id: CloudBackupProviderId,
-  dataDir = getLocalDataDirPath(),
-): Promise<CloudBackupProvider | null> {
-  for (const provider of Object.values(PROVIDERS)) {
-    if (provider.id !== id && (await provider.isConnected(dataDir)))
-      return provider
-  }
-  return null
-}
-
-export function connectedElsewhereMessage(
-  other: CloudBackupProvider,
-  wanted: CloudBackupProviderId,
-): string {
-  return `Disconnect ${other.label} before connecting ${CLOUD_BACKUP_PROVIDER_LABELS[wanted]}. Backups go to one cloud at a time.`
+  return connected
 }

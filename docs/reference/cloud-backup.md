@@ -1,13 +1,12 @@
 # Cloud backup
 
-Cloud backup is optional and keeps local storage as the source of truth. BladeVault backs up to your own Google Drive or Dropbox: connect one from **Settings → Backup & Restore** to upload or restore a complete archive, including images. Backups go to one cloud at a time; disconnect one to switch to the other.
+Cloud backup is optional and keeps local storage as the source of truth. BladeVault backs up to your own Google Drive, Dropbox, or both: connect them from **Settings → Backup & Restore** to upload or restore a complete archive, including images. With both connected, each backup goes to Google Drive first and then to Dropbox, one after the other.
 
 ## Connect Google Drive
 
 In **Settings → Backup & Restore → Google Drive**, select **Connect Google Drive**, choose your Google account, and allow access. BladeVault can only see the files it creates in your Drive.
 
-- **Back up** saves one file, `bladevault-data.tar.gz`, in a `BladeVault` folder in your Drive. Each backup replaces that file.
-- **Automatic backup to Google Drive** backs up after edits settle.
+- **Back up** saves one file, `bladevault-data.tar.gz`, in a `BladeVault` folder in your Drive. Each backup replaces that file. This button backs up to Google Drive only.
 - **Restore** downloads that file and replaces the local data on this device.
 - To restore on another computer or server, connect the same Google account there.
 - **Disconnect** removes Google Drive access from this device. The backup file stays in your Drive.
@@ -21,17 +20,21 @@ Google Drive backup is not available in the static web version.
 In **Settings → Backup & Restore → Dropbox**, select **Connect Dropbox**, sign in to Dropbox, and allow access. The window closes by itself and Dropbox is connected; there is nothing to copy or set up. BladeVault gets its own app folder in your Dropbox and cannot see anything outside it.
 
 - **Back up** saves one file, `bladevault-data.tar.gz`, in `Apps/<BladeVault app>/` in your Dropbox. Each backup replaces that file; Dropbox keeps earlier versions in the file's version history.
-- **Automatic backup**, **Restore** and **Disconnect** work as they do for Google Drive.
+- **Back up**, **Restore** and **Disconnect** work as they do for Google Drive, for Dropbox only.
 
 The backup travels directly between your BladeVault server and Dropbox. As with Google Drive, the sign-in service at `auth.bladevault.pro` only completes the Dropbox sign-in and refreshes access; it never receives backup data. The Dropbox sign-in is stored next to the Google Drive one in `._bladevault-control` and is never included in a backup.
 
+## Automatic backup
+
+Once a cloud is connected, **Settings → Backup & Restore → Automatic backup** backs up after edits settle. It goes to every connected cloud: Google Drive first, then Dropbox. The archive is made once and uploaded to each cloud in turn, never in parallel. If one cloud fails, the other still gets the backup; Settings shows the result for each cloud, and the failure stays in the Inbox until a backup reaches every connected cloud.
+
 ## How backups run
 
-Manual and automatic backups run quietly on the local server. You can switch pages or reload the browser while an upload continues; check its status and the date of the backup in Drive in **Settings → Backup & Restore**. Keep the desktop app or self-hosted server running until it finishes.
+Manual and automatic backups run quietly on the local server. You can switch pages or reload the browser while an upload continues; check its status and the date of the backup in each cloud in **Settings → Backup & Restore**. Keep the desktop app or self-hosted server running until it finishes.
 
 Automatic backups wait at least 30 seconds after edits settle and use a browser idle slot to start. During an open app session, changes made during a backup are grouped into a later backup. Each backup uploads the whole archive. Backup uploads and restore downloads have no application-imposed speed cap. Completion does not show a popup.
 
-If Google or Dropbox stops accepting the sign-in, for example after you remove BladeVault's access from your account, BladeVault disconnects that cloud on this device and automatic backup stops until you connect again.
+If Google or Dropbox stops accepting the sign-in, for example after you remove BladeVault's access from your account, BladeVault disconnects that cloud on this device. Automatic backup to it stops until you connect it again; another connected cloud keeps getting backups.
 
 ## How restores run
 
