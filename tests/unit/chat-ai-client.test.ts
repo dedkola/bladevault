@@ -292,6 +292,43 @@ describe('requestChatCompletion', () => {
     expect(body(2).reasoning_effort).toBe('low')
   })
 
+  it('drops temperature when the model refuses it, without reading it as refused tools', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          '{"error":{"message":"Unsupported parameter: `temperature` is deprecated for this model."}}',
+          { status: 400 },
+        ),
+      )
+      .mockImplementation(async () => sseResponse([delta('ok')]))
+    const request = {
+      model: 'claude-sonnet-5-5',
+      messages: [{ role: 'user' as const, content: 'q' }],
+      tools: [{ name: 't', description: 'd', parameters: { type: 'object' } }],
+      purpose: 'chat' as const,
+    }
+    const first = await requestChatCompletion(endpoint, request, {
+      timeoutMs: 1000,
+      fetchImpl,
+    })
+    expect(first.text).toBe('ok')
+    const body = (call: number) =>
+      JSON.parse(String(fetchImpl.mock.calls[call][1]?.body))
+    expect(body(0).temperature).toBe(0)
+    expect(body(1).temperature).toBeUndefined()
+    expect(body(1).tools).toHaveLength(1)
+    expect(chatToolsRejected(endpoint, 'claude-sonnet-5-5', 'off')).toBe(false)
+
+    // Learned: the next request leaves it out at once.
+    await requestChatCompletion(endpoint, request, {
+      timeoutMs: 1000,
+      fetchImpl,
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+    expect(body(2).temperature).toBeUndefined()
+  })
+
   it('drops reasoning_effort once when the endpoint refuses it', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
