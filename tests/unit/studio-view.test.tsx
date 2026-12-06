@@ -33,7 +33,7 @@ const state = vi.hoisted(() => ({ themeStyle: 'current' }))
 vi.mock('@/components/providers/knives-provider', () => ({
   useKnives: () => ({
     ...state,
-    knives: ['first', 'second'].map((id) =>
+    ownedKnives: ['first', 'second'].map((id) =>
       hydrateKnifeListItem(toKnifeListItem(fullKnife(id))),
     ),
     isLoading: false,

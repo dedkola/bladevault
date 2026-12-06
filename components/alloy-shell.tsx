@@ -39,7 +39,7 @@ export function AlloyShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const wishlist = useWishlistNavCounts()
   const params = useSearchParams()
-  const { knives } = useKnives()
+  const { collectionKnives: knives } = useKnives()
   const { reminders: careReminders, statusById: careStatusById } = useCare()
   const careStatusFilter = careReminders.enabled ? careStatusById : undefined
   const marketFilter = useMarketFilter()

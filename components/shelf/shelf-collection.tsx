@@ -116,24 +116,38 @@ function ShelfHome({
     () => sortLumenKnives(knives, 'newest', false),
     [knives],
   )
+  // The hero and the numbers are about knives you own; the rails below may
+  // also list planned purchases when Settings shows them in Collection.
+  const owned = useMemo(
+    () => knives.filter((knife) => !knife.wishlistOnly),
+    [knives],
+  )
+  const ownedNewest = useMemo(
+    () => newest.filter((knife) => !knife.wishlistOnly),
+    [newest],
+  )
   const featured = useMemo(() => {
-    const pinned = newest.filter((knife) => knife.pinned)
-    return (pinned.length ? pinned : newest).slice(0, 6)
-  }, [newest])
+    const pinned = ownedNewest.filter((knife) => knife.pinned)
+    return (pinned.length ? pinned : ownedNewest).slice(0, 6)
+  }, [ownedNewest])
   const value = useMemo(
-    () => summarizeCollectionValue(knives.filter((knife) => !knife.sold)),
+    () =>
+      summarizeCollectionValue(
+        knives.filter((knife) => !knife.sold && !knife.wishlistOnly),
+      ),
     [knives],
   )
   const topBrand = useMemo(
-    () => countFacet(knives, (knife) => knife.brand)[0]?.value,
-    [knives],
+    () => countFacet(owned, (knife) => knife.brand)[0]?.value,
+    [owned],
   )
-  const newestSteel = newest.find((knife) => knife.specs.bladeMaterial?.trim())
-    ?.specs.bladeMaterial
-  const months = useMemo(() => countAddedByMonth(knives, 7), [knives])
+  const newestSteel = ownedNewest.find((knife) =>
+    knife.specs.bladeMaterial?.trim(),
+  )?.specs.bladeMaterial
+  const months = useMemo(() => countAddedByMonth(owned, 7), [owned])
   const steels = useMemo(
-    () => countFacet(knives, (knife) => knife.specs.bladeMaterial),
-    [knives],
+    () => countFacet(owned, (knife) => knife.specs.bladeMaterial),
+    [owned],
   )
   const shelves = useMemo(() => {
     const result: Shelf[] = [
@@ -203,7 +217,7 @@ function ShelfHome({
       <ShelfHero featured={featured} focusHref={focusHref} />
       <section data-shelf-band aria-label="Collection at a glance">
         <div>
-          <b>{knives.length}</b>
+          <b>{owned.length}</b>
           <span>Knives in vault</span>
         </div>
         <div>
@@ -420,6 +434,8 @@ function ShelfCard({
       <span data-shelf-card-photo>
         {knife.sold ? (
           <span data-shelf-badge="sold">Sold</span>
+        ) : knife.wishlistOnly ? (
+          <span data-shelf-badge="wishlist">Wishlist</span>
         ) : (
           knife.pinned && <span data-shelf-badge>Pinned</span>
         )}
@@ -547,11 +563,16 @@ function ShelfAllKnives({
     ...(getValues('view')[0] === 'pinned'
       ? [{ key: 'view', label: 'Pinned' }]
       : []),
-    ...(status === 'sold' || status === 'owned'
+    ...(status === 'sold' || status === 'owned' || status === 'wishlist'
       ? [
           {
             key: LUMEN_STATUS_PARAM,
-            label: status === 'sold' ? 'Sold' : 'Owned',
+            label:
+              status === 'sold'
+                ? 'Sold'
+                : status === 'wishlist'
+                  ? 'Wishlist'
+                  : 'Owned',
           },
         ]
       : []),

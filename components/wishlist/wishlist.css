@@ -325,6 +325,7 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
   color: var(--muted-foreground);
 }
 [data-wishlist] [data-wishlist-details],
+[data-wishlist] [data-wishlist-bought],
 [data-wishlist] [data-wishlist-remove] {
   display: grid;
   place-items: center;
@@ -340,7 +341,8 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
   cursor: not-allowed;
   opacity: 0.5;
 }
-[data-wishlist] [data-wishlist-details]:hover {
+[data-wishlist] [data-wishlist-details]:hover,
+[data-wishlist] [data-wishlist-bought]:hover {
   color: var(--primary);
 }
 [data-wishlist] [data-wishlist-remove]:hover:not(:disabled) {

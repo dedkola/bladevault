@@ -35,8 +35,10 @@ export function filterLumenKnives(
       (status === 'sold'
         ? knife.sold
         : status === 'owned'
-          ? !knife.sold
-          : true),
+          ? !knife.sold && !knife.wishlistOnly
+          : status === 'wishlist'
+            ? knife.wishlistOnly === true
+            : true),
   )
 }
 

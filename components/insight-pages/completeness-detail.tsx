@@ -27,7 +27,7 @@ import { getBulkEditFieldValue } from '@/lib/bulk-edit'
 import type { BuiltInFilterKey } from '@/lib/collection-filters'
 
 export function CompletenessDetail() {
-  const { knives } = useKnives()
+  const { ownedKnives: knives } = useKnives()
   const stats = useMemo(() => createCollectionStats(knives, 'all'), [knives])
   const aliases = useMemo(() => getLabelAliasGroups(knives), [knives])
   const measurements = useMemo(

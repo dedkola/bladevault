@@ -35,6 +35,7 @@ const mockKnives = vi.hoisted(() => ({
 vi.mock('@/components/providers/knives-provider', () => ({
   useKnives: () => ({
     knives: mockKnives.current,
+    ownedKnives: mockKnives.current,
     isLoading: mockKnives.isLoading,
     dimensionUnit: mockKnives.dimensionUnit,
     themeStyle: mockKnives.themeStyle,

@@ -229,7 +229,7 @@ function KnifeThumb({
 }
 
 function useInboxKnives() {
-  const { knives } = useKnives()
+  const { ownedKnives: knives } = useKnives()
   return useMemo(
     () => new Map(knives.map((knife) => [knife.id, knife])),
     [knives],

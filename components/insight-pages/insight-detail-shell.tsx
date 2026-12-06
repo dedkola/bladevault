@@ -22,7 +22,7 @@ export function InsightDetailShell({
   description?: string
   children: React.ReactNode
 }) {
-  const { knives, isLoading } = useKnives()
+  const { ownedKnives: knives, isLoading } = useKnives()
   return (
     <div className="insight-detail">
       <Button

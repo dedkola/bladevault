@@ -44,7 +44,7 @@ export function MaintenanceSummary({
   events: MaintenanceEvent[]
 }) {
   const { reminders, overrides } = useCare()
-  const { knives } = useKnives()
+  const { ownedKnives: knives } = useKnives()
   const isSkipped =
     reminders.skipSoldKnives &&
     Boolean(knives.find((knife) => knife.id === knifeId)?.sold)

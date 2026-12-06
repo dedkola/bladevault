@@ -1,7 +1,7 @@
 'use client'
 
 import { useComparisons } from '@/components/providers/comparisons-provider'
-import { WishlistToggleButton } from '@/components/wishlist/wishlist-toggle-button'
+import { KnifeWishlistAction } from '@/components/wishlist/wishlist-toggle-button'
 
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
@@ -54,7 +54,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { ColumnResizeHandle } from '@/components/column-resize-handle'
 import { useKnifeDetailPanelWidth } from '@/components/use-knife-detail-panel-width'
-import { SoldBadge } from '@/components/sold-badge'
+import { SoldBadge, WishlistBadge } from '@/components/sold-badge'
 import {
   activeKnifeActionStyle,
   activeKnifeOutlineClassName,
@@ -396,7 +396,8 @@ export default function KnifeDetail({
         handleMaterial: form.handleMaterial,
         description: form.description,
         sourceUrl: form.sourceUrl,
-        sold: form.sold,
+        sold: form.wishlistOnly ? false : form.sold,
+        wishlistOnly: form.wishlistOnly,
         images: form.images.filter((src) => selectedImages.has(src)),
         specs: {
           weight: form.weight,
@@ -492,11 +493,7 @@ export default function KnifeDetail({
                   ? `In ${comparisonCount} ${comparisonCount === 1 ? 'list' : 'lists'}`
                   : 'Compare'}
               </Button>
-              <WishlistToggleButton
-                knifeId={knife.id}
-                knifeName={knife.name}
-                disabled={isSaving}
-              />
+              <KnifeWishlistAction knife={knife} disabled={isSaving} />
               <Button
                 variant="outline"
                 size="sm"
@@ -579,6 +576,7 @@ export default function KnifeDetail({
             {[knife.brand, knife.name].filter(Boolean).join(' ')}
             <ImageCountBadge count={knife.images.length} />
             {knife.sold && <SoldBadge />}
+            {knife.wishlistOnly && <WishlistBadge />}
           </span>
         }
         breadcrumbs={knifeBreadcrumbs}
@@ -609,7 +607,7 @@ export default function KnifeDetail({
                 ? `In ${comparisonCount} ${comparisonCount === 1 ? 'list' : 'lists'}`
                 : 'Compare'}
             </Button>
-            <WishlistToggleButton knifeId={knife.id} knifeName={knife.name} />
+            <KnifeWishlistAction knife={knife} />
             <Button
               variant="outline"
               size="sm"

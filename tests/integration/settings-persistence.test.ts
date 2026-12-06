@@ -249,6 +249,7 @@ describe('settings persistence', () => {
       sort: 'brand' as const,
       density: 'compact' as const,
       columnSort: { key: 'blade', direction: 'desc' as const },
+      showWishlistItems: true,
     }
     saveSettings({
       collectionDisplay: { ...display, columns: [...display.columns] },

@@ -239,7 +239,7 @@ export function InsightRecordPreview({
   selection: InsightSelection | null
   onClose: () => void
 }) {
-  const { knives } = useKnives()
+  const { ownedKnives: knives } = useKnives()
   const selected = new Set(selection?.knifeIds)
   const matches = knives.filter((knife) => selected.has(knife.id))
   return (

@@ -4,7 +4,7 @@ import { memo, useCallback, useState } from 'react'
 import { Heart, ImageIcon, Pin } from 'lucide-react'
 import { CompareIcon } from '@/components/icons/compare-icon'
 import Image from '@/components/vault-image'
-import { SoldBadge } from '@/components/sold-badge'
+import { SoldBadge, WishlistBadge } from '@/components/sold-badge'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { useWishlistToggle } from '@/components/wishlist/wishlist-toggle-button'
@@ -70,7 +70,7 @@ const ForgeCollectionCard = memo(function ForgeCollectionCard({
     dimensionUnit,
   )
   const added = formatAddedDate(knife.addedAt)
-  const wishlist = useWishlistToggle(knife.id, label)
+  const wishlist = useWishlistToggle(knife.id, label, knife.wishlistOnly)
 
   const handlePin = useCallback(
     async (event: React.MouseEvent) => {
@@ -152,6 +152,7 @@ const ForgeCollectionCard = memo(function ForgeCollectionCard({
             </span>
           )}
           {knife.sold && <SoldBadge />}
+          {knife.wishlistOnly && <WishlistBadge />}
         </span>
         {wishlist.available && (
           <button

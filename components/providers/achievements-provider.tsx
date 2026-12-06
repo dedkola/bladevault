@@ -74,7 +74,7 @@ export function AchievementsProvider({
 }: {
   children: React.ReactNode
 }) {
-  const { knives, isLoading } = useKnives()
+  const { ownedKnives: knives, isLoading } = useKnives()
   const [settings, setSettings] = useState<AchievementSettings | null>(null)
   const [celebrations, setCelebrations] = useState<AchievementUnlock[]>([])
   const [state, setState] = useState<AchievementState | null>(null)

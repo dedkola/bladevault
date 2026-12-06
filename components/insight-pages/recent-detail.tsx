@@ -12,7 +12,7 @@ import {
 } from '@/components/insight-pages/detail-primitives'
 
 export function RecentDetail() {
-  const { knives } = useKnives(),
+  const { ownedKnives: knives } = useKnives(),
     [query, setQuery] = useState('')
   const recent = useMemo(
     () =>

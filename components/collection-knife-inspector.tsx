@@ -22,7 +22,7 @@ import { useKnives } from '@/components/providers/knives-provider'
 import { getImageUrl, type Knife } from '@/lib/data'
 import { getKnifeVariantLabel } from '@/lib/knife-families'
 import { cn } from '@/lib/utils'
-import { SoldBadge } from '@/components/sold-badge'
+import { SoldBadge, WishlistBadge } from '@/components/sold-badge'
 import { InspectorTabs } from '@/components/inspector-tabs'
 import {
   activeKnifeActionStyle,
@@ -258,6 +258,7 @@ export function CollectionKnifeInspector({
               {knife.name}
             </h2>
             {knife.sold && <SoldBadge className="mt-2" />}
+            {knife.wishlistOnly && <WishlistBadge className="mt-2" />}
             <p className="mt-2 font-mono text-xs text-muted-foreground">
               {knife.brand} · {knife.specs.modelNumber || 'Model not recorded'}{' '}
               · {new Date(knife.addedAt).getFullYear()}

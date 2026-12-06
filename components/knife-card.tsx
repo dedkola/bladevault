@@ -1,7 +1,7 @@
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import Image from '@/components/vault-image'
 import { memo, useCallback, useState } from 'react'
-import { Check, ImageIcon, Pin, Tag } from 'lucide-react'
+import { Check, Heart, ImageIcon, Pin, Tag } from 'lucide-react'
 import { CompareIcon } from '@/components/icons/compare-icon'
 import { getImageUrl, getKnifeImageCount, Knife } from '@/lib/data'
 import { cn } from '@/lib/utils'
@@ -177,6 +177,17 @@ export const KnifeCard = memo(function KnifeCard({
             >
               <Tag aria-hidden="true" className="size-3" />
               Sold
+            </span>
+          )}
+          {knife.wishlistOnly && (
+            <span
+              className={cn(
+                'pointer-events-none absolute top-2 z-20 inline-flex items-center gap-1 rounded-md border border-dashed border-border bg-background/95 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                selectionMode ? 'left-10' : 'left-2',
+              )}
+            >
+              <Heart aria-hidden="true" className="size-3" />
+              Wishlist
             </span>
           )}
           {selectionMode && (

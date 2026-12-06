@@ -198,7 +198,7 @@ export function MeasurementReview({
   onOpenChange: (open: boolean) => void
   onQueueChange: (queue: CleanupQueue | null) => void
 }) {
-  const { knives, refreshVault, showFeedback } = useKnives()
+  const { ownedKnives: knives, refreshVault, showFeedback } = useKnives()
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
   const field = cleanupMeasurements.find(

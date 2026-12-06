@@ -242,7 +242,12 @@ function Bars({
 }
 
 export function ModernInsights() {
-  const { knives, isLoading, themeStyle, dimensionUnit = 'in' } = useKnives()
+  const {
+    ownedKnives: knives,
+    isLoading,
+    themeStyle,
+    dimensionUnit = 'in',
+  } = useKnives()
   const { reminders: careReminders } = useCare()
   const showTrophyCase = useTrophyCaseVisible()
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>()

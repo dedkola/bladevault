@@ -24,7 +24,7 @@ const state = vi.hoisted(() => ({
   dimensionUnit: 'in' as 'in' | 'mm' | 'both',
 }))
 vi.mock('@/components/providers/knives-provider', () => ({
-  useKnives: () => state,
+  useKnives: () => ({ ...state, ownedKnives: state.knives }),
 }))
 vi.mock('@/components/insights-chart', () => ({ InsightsChart: () => <div /> }))
 

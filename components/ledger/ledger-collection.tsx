@@ -306,6 +306,16 @@ export function LedgerCollection() {
       on: status === 'sold',
       toggle: () => toggleSingle('status', 'sold'),
     },
+    // Planned purchases show here only when Settings lists them too.
+    ...(knives.some((knife) => knife.wishlistOnly)
+      ? [
+          {
+            label: 'Wishlist',
+            on: status === 'wishlist',
+            toggle: () => toggleSingle('status', 'wishlist'),
+          },
+        ]
+      : []),
     ...handles.map((item) => ({
       label: item.value,
       on: handle === item.value,
@@ -369,7 +379,7 @@ export function LedgerCollection() {
     )
   }
   const filteredValue = summarizeCollectionValue(
-    filtered.filter((knife) => !knife.sold),
+    filtered.filter((knife) => !knife.sold && !knife.wishlistOnly),
   )
 
   const focusRow = (id: string, focus: boolean) =>
@@ -683,11 +693,22 @@ function LedgerRow({
         <KnifePhoto knife={knife} sizes="48px" />
       </span>
       <span data-ledger-row-text>
-        <b>
-          {knife.name}
-          {knife.pinned && <i data-ledger-pin title="Pinned" />}
-          {knife.sold && <span className="sr-only"> (sold)</span>}
-        </b>
+        {knife.wishlistOnly ? (
+          // The tag sits outside the truncating name so it is never clipped.
+          <span data-ledger-row-name>
+            <b>
+              {knife.name}
+              {knife.pinned && <i data-ledger-pin title="Pinned" />}
+            </b>
+            <span data-ledger-row-tag>Wishlist</span>
+          </span>
+        ) : (
+          <b>
+            {knife.name}
+            {knife.pinned && <i data-ledger-pin title="Pinned" />}
+            {knife.sold && <span className="sr-only"> (sold)</span>}
+          </b>
+        )}
         {detail && <small>{detail}</small>}
       </span>
       {columns.map((column) => {
@@ -784,7 +805,9 @@ function LedgerDocument({
 
   const bars = useMemo(() => {
     const measure = (value: (item: Knife) => number | undefined) => {
+      // "Within your vault" compares against knives you own.
       const values = knives
+        .filter((item) => !item.wishlistOnly)
         .map(value)
         .filter((item): item is number => item !== undefined && item > 0)
       return { max: Math.max(0, ...values), values }
@@ -932,6 +955,7 @@ function LedgerDocument({
           )}
           {knife.pinned && <span data-pill="accent">Pinned</span>}
           {knife.sold && <span data-pill="sold">Sold</span>}
+          {knife.wishlistOnly && <span data-pill="wishlist">Wishlist</span>}
           <span>· added {formatShortDate(knife.addedAt)}</span>
           <Link
             href={`/collection/${encodeURIComponent(knife.id)}`}

@@ -718,7 +718,14 @@ export default function SettingsView() {
   )
   const { update, checkForUpdates, downloadUpdate, installUpdate } =
     useDesktopUpdates()
-  const { knives, refreshVault, cloudBackupJob, startVaultBackup } = useKnives()
+  const {
+    knives,
+    refreshVault,
+    cloudBackupJob,
+    startVaultBackup,
+    collectionDisplay,
+    updateCollectionDisplay,
+  } = useKnives()
   const {
     job: restoreJob,
     readOnly: isVaultReadOnly,
@@ -2548,6 +2555,29 @@ export default function SettingsView() {
                         onCheckedChange={handlePinnedItemsFirstToggle}
                       />
                     </SettingsRow>
+                    {hasServerRuntime() && (
+                      <SettingsRow
+                        inline
+                        label="Show wishlist items in Collection"
+                        description="List knives you plan to buy alongside the ones you own, marked Wishlist. They never count toward totals, Insights or achievements."
+                      >
+                        <SettingsSwitch
+                          aria-label="Show wishlist items in Collection"
+                          checked={collectionDisplay.showWishlistItems}
+                          onCheckedChange={(checked) =>
+                            void updateCollectionDisplay({
+                              showWishlistItems: checked,
+                            }).catch((error) =>
+                              setLoadError(
+                                error instanceof Error
+                                  ? error.message
+                                  : 'Failed to save settings',
+                              ),
+                            )
+                          }
+                        />
+                      </SettingsRow>
+                    )}
                   </SettingsSection>
                   <SettingsSection
                     title="Card fields"

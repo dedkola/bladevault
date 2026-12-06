@@ -32,7 +32,7 @@ export function careFilterHref(
 /** Care counts and the most urgent knives; null while reminders are off. */
 export function useCareSummary() {
   const { reminders, statusById, isLoading } = useCare()
-  const { knives } = useKnives()
+  const { ownedKnives: knives } = useKnives()
   return useMemo(() => {
     if (!reminders.enabled) return null
     const counts = countCareStatuses(statusById)

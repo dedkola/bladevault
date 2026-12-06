@@ -158,7 +158,7 @@ function AchievementCard({
 /** The full trophy case: every badge, filterable by category and status. */
 export function AchievementsDetail() {
   const { settings, state } = useAchievements()
-  const { knives } = useKnives()
+  const { ownedKnives: knives } = useKnives()
   const [category, setCategory] = useState<AchievementCategory | null>(null)
   const [status, setStatus] = useState<StatusFilter>('all')
 

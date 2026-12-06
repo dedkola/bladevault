@@ -227,7 +227,7 @@ function StudioTileContent({
 
 export function StudioView() {
   const {
-    knives,
+    ownedKnives: knives,
     isLoading,
     updateKnife,
     showFeedback,

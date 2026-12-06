@@ -15,6 +15,19 @@ A Wishlist entry points at a knife record in your vault, so create the knife fir
 
 To remove a knife, select the **×** on its Wishlist row or the **On wishlist** button on its page. Removing a knife from the Wishlist never deletes the knife or its price history.
 
+## Knives you don't own yet
+
+A knife on the Wishlist still counts as part of your collection unless you mark it as a **planned purchase**. Planned purchases stay on the Wishlist and in Price Drops, with monitoring and store search as usual, but are left out of collection totals, Insights, achievements, care reminders and the collection history until you buy them.
+
+- **Add one:** on the Wishlist page, select **Add to wishlist**, then **New knife you plan to buy**. Or, in the Add form, choose **Wishlist only** under **Ownership**.
+- **Change an existing knife:** edit it and choose **Wishlist only** or **In my collection** under **Ownership**. A sold knife can't be a planned purchase.
+- **Wishlists made before this:** the Wishlist page offers **Choose knives** to mark the ones you haven't bought yet. **Dismiss** hides the offer.
+- **Bought it:** select the bag button on its Wishlist row, or **Bought it** on its page. Enter the price you paid and the date. The knife moves into your collection on that date, leaves the Wishlist, and keeps its store links and price history.
+
+A planned purchase can't just be taken off the Wishlist, so it can't get lost: the **×** asks whether to move it into your collection or delete it.
+
+Planned purchases are hidden from **Collection** by default. To list them there too, marked **Wishlist**, turn on **Settings → Appearance → Show wishlist items in Collection**. They still don't count toward totals, Insights or achievements, and an **Ownership** filter (**Owned** or **Wishlist**) appears in the collection filters. Global search always finds them.
+
 The **Wishlist** link in the navigation shows how many Wishlist knives are on sale now.
 
 ## Read the Wishlist page

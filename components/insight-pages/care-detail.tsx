@@ -101,7 +101,7 @@ function CareKnifeRow({
 }
 
 export function CareDetail() {
-  const { knives } = useKnives()
+  const { ownedKnives: knives } = useKnives()
   const { reminders, statusById } = useCare()
   const summary = useCareSummary()
   const dashboard = useCareDashboard(knives)

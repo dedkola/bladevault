@@ -3,7 +3,7 @@
 import { useRef, useSyncExternalStore, type RefObject } from 'react'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import Link from 'next/link'
-import { SoldBadge } from '@/components/sold-badge'
+import { SoldBadge, WishlistBadge } from '@/components/sold-badge'
 import {
   ChevronLeft,
   ChevronRight,
@@ -74,7 +74,11 @@ export function ModernCollectionInspector({
     phoneInspectorSnapshot,
     desktopInspectorSnapshot,
   )
-  const wishlist = useWishlistToggle(knife.id, `${knife.brand} ${knife.name}`)
+  const wishlist = useWishlistToggle(
+    knife.id,
+    `${knife.brand} ${knife.name}`,
+    knife.wishlistOnly,
+  )
   const isPhoneDialog = variant === 'alloy' && isPhone && !autoSelected
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const contents = (
@@ -156,6 +160,7 @@ export function ModernCollectionInspector({
           )}
           <h2 id="collection-inspector-title">{knife.name}</h2>
           {knife.sold && <SoldBadge className="mt-2" />}
+          {knife.wishlistOnly && <WishlistBadge className="mt-2" />}
           <p>
             {knife.brand} · {knife.specs.modelNumber || 'Model not recorded'} ·{' '}
             {new Date(knife.addedAt).getFullYear()}

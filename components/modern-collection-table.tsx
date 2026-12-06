@@ -10,7 +10,7 @@ import {
   type CollectionColumnDefinition,
 } from '@/lib/collection-columns'
 import { cn } from '@/lib/utils'
-import { SoldBadge } from '@/components/sold-badge'
+import { SoldBadge, WishlistBadge } from '@/components/sold-badge'
 import { formatDimension } from '@/lib/measurements'
 import type { CollectionColumnSort, DimensionUnit } from '@/lib/settings-shared'
 import { useCollectionItemNavigation } from '@/hooks/use-collection-item-navigation'
@@ -449,6 +449,7 @@ export function ModernCollectionTable({
                         <div className="flex min-w-0 items-center gap-2 text-[length:var(--modern-font-body)] font-[550] tracking-[-0.01em] text-foreground">
                           <span className="truncate">{knife.name}</span>
                           {knife.sold && <SoldBadge />}
+                          {knife.wishlistOnly && <WishlistBadge />}
                         </div>
                         {(modelNumber || designer) && (
                           <div className="truncate mt-px text-[length:var(--modern-font-secondary)] text-muted-foreground">
@@ -565,6 +566,9 @@ export function ModernCollectionGallery({
             <span data-modern-object-stage>
               {knife.sold && (
                 <SoldBadge className="absolute left-2 top-2 z-10" />
+              )}
+              {knife.wishlistOnly && (
+                <WishlistBadge className="absolute left-2 top-2 z-10" />
               )}
               {knife.images[0] ? (
                 <Image

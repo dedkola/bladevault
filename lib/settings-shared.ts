@@ -172,6 +172,11 @@ export type CollectionDisplay = {
   density: 'gallery' | 'compact' | 'table'
   /** Table header sort; overrides `sort` while the table is shown. */
   columnSort: CollectionColumnSort | null
+  /**
+   * Also list wishlist-only knives (planned purchases) in the Collection,
+   * marked as such. They never count toward totals, Insights or achievements.
+   */
+  showWishlistItems: boolean
 }
 export const DEFAULT_COLLECTION_DISPLAY: CollectionDisplay = {
   columns: ['maker', 'steel', 'blade', 'weight', 'status'],
@@ -180,6 +185,7 @@ export const DEFAULT_COLLECTION_DISPLAY: CollectionDisplay = {
   sort: 'newest',
   density: 'gallery',
   columnSort: null,
+  showWishlistItems: false,
 }
 
 function isColumnKey(key: unknown): key is string {
@@ -262,6 +268,10 @@ export function normalizeCollectionDisplay(
     columnSort: !('columnSort' in input)
       ? fallback.columnSort
       : normalizeColumnSort(input.columnSort),
+    showWishlistItems:
+      typeof input.showWishlistItems === 'boolean'
+        ? input.showWishlistItems
+        : fallback.showWishlistItems,
   }
 }
 
