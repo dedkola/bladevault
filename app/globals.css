@@ -2534,6 +2534,36 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
 [data-workspace-footer] [data-footer-action][data-backup='on'] {
   color: var(--primary);
 }
+/* Price monitoring: highlighted while on, a small pause badge while paused. */
+[data-workspace-footer] [data-footer-action][data-price-monitoring] {
+  position: relative;
+}
+[data-workspace-footer] [data-footer-action][data-price-monitoring='on'] {
+  color: var(--primary);
+}
+[data-workspace-footer] [data-price-monitoring-badge] {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  /* Two pause bars drawn on the dot, so no theme's footer svg rule resizes
+   * it. Foreground on card contrasts in every style and mode. */
+  background:
+    linear-gradient(
+        to right,
+        transparent 28%,
+        var(--card) 28% 44%,
+        transparent 44% 56%,
+        var(--card) 56% 72%,
+        transparent 72%
+      )
+      center / 100% 50% no-repeat,
+    var(--foreground);
+  box-shadow: 0 0 0 1.5px var(--card);
+  pointer-events: none;
+}
 [data-workspace-footer]
   :is(
     [data-theme-cycle],

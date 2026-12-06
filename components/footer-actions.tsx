@@ -4,14 +4,15 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { Cloud, CloudOff, Settings } from 'lucide-react'
 import { CareInboxBell } from '@/components/care-inbox'
+import { PriceMonitoringQuickMenu } from '@/components/price-monitoring-quick-menu'
 import { useKnives } from '@/components/providers/knives-provider'
 import { ThemeModeButton } from '@/components/theme-mode-button'
 import { getThemeFamily, hasFixedColorMode } from '@/lib/settings-shared'
 
 /**
- * Workspace shortcuts at the right end of the shared footer in every style: the
- * Inbox bell, Cloud backup, Settings and, for styles that offer both modes,
- * the light/dark toggle.
+ * Workspace shortcuts at the right end of the shared footer in every style:
+ * price monitoring quick controls, the Inbox bell, Cloud backup, Settings and,
+ * for styles that offer both modes, the light/dark toggle.
  */
 export function FooterActions() {
   const pathname = usePathname()
@@ -24,6 +25,7 @@ export function FooterActions() {
 
   return (
     <div data-workspace-footer-actions>
+      <PriceMonitoringQuickMenu />
       <CareInboxBell data-footer-action="" popupSide="top" popupAlign="end" />
 
       <Link

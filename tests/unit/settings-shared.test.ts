@@ -3,7 +3,9 @@ import {
   DEFAULT_CARD_FIELDS,
   DEFAULT_COLLECTION_DISPLAY,
   DEFAULT_PINNED_CARD_FIELDS,
+  DEFAULT_PRICE_MONITORING,
   DEFAULT_SETTINGS,
+  normalizePriceMonitoring,
   normalizeCollectionDisplay,
   normalizeCardFields,
   normalizeThemeStyle,
@@ -328,5 +330,51 @@ describe('normalizeKnifeDetailPanelWidth', () => {
     expect(normalizeKnifeDetailPanelWidth(undefined, 500)).toBe(500)
     expect(normalizeKnifeDetailPanelWidth('wide', 500)).toBe(500)
     expect(normalizeKnifeDetailPanelWidth(Number.NaN)).toBeNull()
+  })
+})
+
+describe('normalizePriceMonitoring partial patches', () => {
+  // The footer quick menu saves only `enabled` or `scope.kind`; the rest of
+  // the monitoring settings must come from what is saved, not the defaults.
+  const current = normalizePriceMonitoring(
+    {
+      enabled: true,
+      scope: { kind: 'selected', knifeIds: ['knife-a', 'knife-b'] },
+      schedule: { intervalHours: 6, slowOutOfStock: false },
+      pacing: { minGapSeconds: 45 },
+      notify: Object.fromEntries(
+        Object.keys(DEFAULT_PRICE_MONITORING.notify).map((key) => [key, false]),
+      ),
+      ai: {
+        ...DEFAULT_PRICE_MONITORING.ai,
+        enabled: true,
+        model: 'test-model',
+      },
+      otherStores: { ...DEFAULT_PRICE_MONITORING.otherStores, enabled: true },
+    },
+    DEFAULT_PRICE_MONITORING,
+  )
+
+  it('pauses without touching anything else', () => {
+    const next = normalizePriceMonitoring({ enabled: false }, current)
+    expect(next).toEqual({ ...current, enabled: false })
+  })
+
+  it('changes the scope kind and keeps the selected knives', () => {
+    const next = normalizePriceMonitoring(
+      { scope: { kind: 'everything' } },
+      current,
+    )
+    expect(next).toEqual({
+      ...current,
+      scope: { kind: 'everything', knifeIds: ['knife-a', 'knife-b'] },
+    })
+  })
+
+  it('starts from saved values that differ from the defaults', () => {
+    expect(current.schedule.intervalHours).toBe(6)
+    expect(current.pacing.minGapSeconds).toBe(45)
+    expect(current.ai.model).toBe('test-model')
+    expect(current.otherStores.enabled).toBe(true)
   })
 })
