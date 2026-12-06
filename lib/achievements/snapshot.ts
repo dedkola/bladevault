@@ -19,7 +19,10 @@ import { parsePrice } from '@/lib/lumen-collection'
  * achievements at zero progress.
  */
 export type AchievementInput = {
-  /** Full knife records (sold ones included); list summaries may pass `imageCount`. */
+  /**
+   * Full knife records (sold and wishlist-only ones included); list summaries
+   * may pass `imageCount`. Wishlist-only knives are dropped before any check.
+   */
   knives: ReadonlyArray<Knife & { imageCount?: number }>
   activity?: ReadonlyArray<KnifeActivityEvent>
   maintenance?: ReadonlyArray<
@@ -229,11 +232,30 @@ function validDate(value: string): Date | undefined {
 }
 
 /**
+ * The input without planned purchases: wishlist-only knives, and their
+ * activity and care, never count toward achievements.
+ */
+export function ownedAchievementInput(
+  input: AchievementInput,
+): AchievementInput {
+  if (!input.knives.some((knife) => knife.wishlistOnly)) return input
+  const knives = input.knives.filter((knife) => !knife.wishlistOnly)
+  const owned = new Set(knives.map((knife) => knife.id))
+  return {
+    ...input,
+    knives,
+    activity: input.activity?.filter((event) => owned.has(event.knifeId)),
+    maintenance: input.maintenance?.filter((event) => owned.has(event.knifeId)),
+  }
+}
+
+/**
  * Aggregates the input once so each achievement check is a cheap lookup.
  * Collection badges count knives still owned; habit badges (when knives were
  * added) and rotation badges also include sold knives.
  */
-export function buildAchievementSnapshot(input: AchievementInput) {
+export function buildAchievementSnapshot(rawInput: AchievementInput) {
+  const input = ownedAchievementInput(rawInput)
   const all = input.knives
   const owned = all.filter((knife) => !knife.sold)
   const maintenance = input.maintenance ?? []

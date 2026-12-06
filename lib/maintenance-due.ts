@@ -196,7 +196,7 @@ export function getKnifeCareStatus(
 }
 
 export function getCareStatuses(
-  knives: ReadonlyArray<{ id: string; sold?: boolean }>,
+  knives: ReadonlyArray<{ id: string; sold?: boolean; wishlistOnly?: boolean }>,
   latestByKnife: ReadonlyMap<string, LatestByType>,
   settings: MaintenanceReminderSettings,
   overrides: CareIntervalOverrides,
@@ -207,6 +207,8 @@ export function getCareStatuses(
   if (!settings.enabled) return statuses
   for (const knife of knives) {
     if (settings.skipSoldKnives && knife.sold) continue
+    // Planned purchases are not in hand yet, so they need no care.
+    if (knife.wishlistOnly) continue
     statuses.set(
       knife.id,
       getKnifeCareStatus(

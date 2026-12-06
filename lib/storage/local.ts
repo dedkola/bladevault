@@ -40,6 +40,10 @@ import {
   maintenanceTypeName,
 } from '@/lib/data'
 import { normalizeKnifeTextFields } from '@/lib/knife-text'
+import {
+  assertKnifeOwnership,
+  WISHLIST_ONLY_DEFAULT_LANE,
+} from '@/lib/ownership'
 import type {
   KnifeCareStatus,
   MaintenanceLatestEntry,
@@ -64,6 +68,7 @@ import {
   type KnifeMutationContext,
   type KnifeUpdateOptions,
   type MaintenanceEventOptions,
+  type MarkKnifeBoughtInput,
   type Storage,
 } from './types'
 
@@ -145,6 +150,7 @@ export function rowToKnife(row: Record<string, unknown>): Knife {
     sourceUrl: String(row.source_url ?? ''),
     pinned: Boolean(row.pinned),
     sold: Boolean(row.sold),
+    wishlistOnly: Boolean(row.wishlist_only),
   }
 }
 
@@ -306,6 +312,16 @@ function writeCareNotificationChanges(
   for (const id of changes.deleteIds) remove.run(id)
 }
 
+/** A purchase date as an ISO timestamp, or null when missing or invalid. */
+function normalizePurchaseDate(value: string | undefined): string | null {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+  const parsed = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? `${trimmed}T12:00:00.000Z` : trimmed,
+  )
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
+}
+
 function nextUpdatedAt(previous: string): string {
   const previousTime = Date.parse(previous)
   const nextTime = Number.isFinite(previousTime)
@@ -453,6 +469,14 @@ function computeUpdateChanges(
     })
   }
 
+  if (existing.wishlistOnly !== updated.wishlistOnly) {
+    changes.push({
+      field: 'Wishlist only',
+      before: String(existing.wishlistOnly),
+      after: String(updated.wishlistOnly),
+    })
+  }
+
   const specFields: Array<{ path: keyof Knife['specs']; label: string }> = [
     { path: 'weight', label: 'Weight' },
     { path: 'overallLength', label: 'Overall Length' },
@@ -498,6 +522,33 @@ function computeUpdateChanges(
   }
 
   return changes
+}
+
+/**
+ * Keeps a wishlist-only knife on the Wishlist, so it can always be found
+ * even when the Collection hides planned purchases. Runs inside the write's
+ * transaction; a knife already on the Wishlist keeps its lane and place.
+ */
+function keepWishlistOnlyOnWishlist(
+  database: ReturnType<typeof getDb>,
+  knife: Pick<Knife, 'id' | 'wishlistOnly'>,
+  now: string,
+): void {
+  if (!knife.wishlistOnly) return
+  database
+    .prepare(
+      `INSERT INTO wishlist_items (knife_id, lane, position, added_at, updated_at)
+       SELECT ?, ?, COALESCE((SELECT MAX(position) + 1 FROM wishlist_items WHERE lane = ?), 0), ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM wishlist_items WHERE knife_id = ?)`,
+    )
+    .run(
+      knife.id,
+      WISHLIST_ONLY_DEFAULT_LANE,
+      WISHLIST_ONLY_DEFAULT_LANE,
+      now,
+      now,
+      knife.id,
+    )
 }
 
 function recordMutation(
@@ -779,6 +830,10 @@ export class LocalStorage implements Storage {
   ): Promise<Knife> {
     return withVaultWrite(async () => {
       const normalizedInput = normalizeKnifeTextFields(input)
+      assertKnifeOwnership({
+        sold: normalizedInput.sold ?? false,
+        wishlistOnly: normalizedInput.wishlistOnly ?? false,
+      })
       const id = await this.ensureUniqueId(generateId(normalizedInput.name))
       const addedAt = new Date().toISOString()
       const updatedAt = addedAt
@@ -831,14 +886,15 @@ export class LocalStorage implements Storage {
         sourceUrl: normalizedInput.sourceUrl ?? '',
         pinned: normalizedInput.pinned ?? false,
         sold: normalizedInput.sold ?? false,
+        wishlistOnly: normalizedInput.wishlistOnly ?? false,
       }
 
       const database = getDb()
       const create = database.transaction(() => {
         database
           .prepare(
-            `INSERT INTO knives (id, name, brand, steel, blade_style, handle_material, images, specs, custom_fields, description, added_at, updated_at, source_url, pinned, sold)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO knives (id, name, brand, steel, blade_style, handle_material, images, specs, custom_fields, description, added_at, updated_at, source_url, pinned, sold, wishlist_only)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             newKnife.id,
@@ -856,7 +912,9 @@ export class LocalStorage implements Storage {
             newKnife.sourceUrl,
             newKnife.pinned ? 1 : 0,
             newKnife.sold ? 1 : 0,
+            newKnife.wishlistOnly ? 1 : 0,
           )
+        keepWishlistOnlyOnWishlist(database, newKnife, newKnife.addedAt)
         database
           .prepare(
             `INSERT INTO knife_activity (knife_id, event_type, occurred_at)
@@ -924,6 +982,10 @@ export class LocalStorage implements Storage {
       }
 
       const normalizedUpdates = normalizeKnifeTextFields(updates)
+      assertKnifeOwnership({
+        sold: normalizedUpdates.sold ?? existing.sold,
+        wishlistOnly: normalizedUpdates.wishlistOnly ?? existing.wishlistOnly,
+      })
 
       const incomingImages = normalizedUpdates.images ?? existing.images
       if (incomingImages.filter(isWebpageScreenshot).length > 1)
@@ -978,6 +1040,7 @@ export class LocalStorage implements Storage {
         webpageScreenshot: getScreenshotMetadata(processedImages),
         pinned: normalizedUpdates.pinned ?? existing.pinned,
         sold: normalizedUpdates.sold ?? existing.sold,
+        wishlistOnly: normalizedUpdates.wishlistOnly ?? existing.wishlistOnly,
         updatedAt,
         specs: {
           ...existing.specs,
@@ -997,7 +1060,7 @@ export class LocalStorage implements Storage {
       const update = database.transaction(() => {
         const updateStatement = database.prepare(
           `UPDATE knives
-         SET name = ?, brand = ?, steel = ?, blade_style = ?, handle_material = ?, images = ?, specs = ?, custom_fields = ?, description = ?, updated_at = ?, source_url = ?, pinned = ?, sold = ?
+         SET name = ?, brand = ?, steel = ?, blade_style = ?, handle_material = ?, images = ?, specs = ?, custom_fields = ?, description = ?, updated_at = ?, source_url = ?, pinned = ?, sold = ?, wishlist_only = ?
          WHERE id = ?${options.expectedUpdatedAt ? ' AND updated_at = ?' : ''}`,
         )
         const parameters = [
@@ -1014,6 +1077,7 @@ export class LocalStorage implements Storage {
           updated.sourceUrl,
           updated.pinned ? 1 : 0,
           updated.sold ? 1 : 0,
+          updated.wishlistOnly ? 1 : 0,
           id,
           ...(options.expectedUpdatedAt ? [existing.updatedAt] : []),
         ]
@@ -1029,6 +1093,7 @@ export class LocalStorage implements Storage {
            VALUES (?, 'updated', ?)`,
           )
           .run(id, updated.updatedAt)
+        keepWishlistOnlyOnWishlist(database, updated, updated.updatedAt)
         recordMutation(database, id, updated.updatedAt, options.mutation)
 
         const mutation = options.mutation
@@ -1116,7 +1181,7 @@ export class LocalStorage implements Storage {
       const normalizedUpdates = normalizeKnifeTextFields(updates)
       const updateStatement = database.prepare(
         `UPDATE knives
-       SET name = ?, brand = ?, steel = ?, blade_style = ?, handle_material = ?, images = ?, specs = ?, custom_fields = ?, description = ?, updated_at = ?, source_url = ?, pinned = ?, sold = ?
+       SET name = ?, brand = ?, steel = ?, blade_style = ?, handle_material = ?, images = ?, specs = ?, custom_fields = ?, description = ?, updated_at = ?, source_url = ?, pinned = ?, sold = ?, wishlist_only = ?
        WHERE id = ?`,
       )
       const activityStatement = database.prepare(
@@ -1157,6 +1222,8 @@ export class LocalStorage implements Storage {
             ),
             pinned: normalizedUpdates.pinned ?? existing.pinned,
             sold: normalizedUpdates.sold ?? existing.sold,
+            wishlistOnly:
+              normalizedUpdates.wishlistOnly ?? existing.wishlistOnly,
             updatedAt: nextUpdatedAt(existing.updatedAt),
             specs: {
               ...existing.specs,
@@ -1173,6 +1240,7 @@ export class LocalStorage implements Storage {
             ),
           }
 
+          assertKnifeOwnership(updated)
           updateStatement.run(
             updated.name,
             updated.brand,
@@ -1187,9 +1255,11 @@ export class LocalStorage implements Storage {
             updated.sourceUrl,
             updated.pinned ? 1 : 0,
             updated.sold ? 1 : 0,
+            updated.wishlistOnly ? 1 : 0,
             id,
           )
           activityStatement.run(id, updated.updatedAt)
+          keepWishlistOnlyOnWishlist(database, updated, updated.updatedAt)
           const changes = computeUpdateChanges(existing, updated)
           if (changes.length > 0) {
             recordAuditEvent(database, {
@@ -1231,7 +1301,7 @@ export class LocalStorage implements Storage {
       )
       const updateStatement = database.prepare(
         `UPDATE knives
-       SET name = ?, brand = ?, steel = ?, blade_style = ?, handle_material = ?, images = ?, specs = ?, custom_fields = ?, description = ?, updated_at = ?, source_url = ?, pinned = ?, sold = ?
+       SET name = ?, brand = ?, steel = ?, blade_style = ?, handle_material = ?, images = ?, specs = ?, custom_fields = ?, description = ?, updated_at = ?, source_url = ?, pinned = ?, sold = ?, wishlist_only = ?
        WHERE id = ?`,
       )
       const activityStatement = database.prepare(
@@ -1273,6 +1343,7 @@ export class LocalStorage implements Storage {
             sourceUrl: updates.sourceUrl ?? existing.sourceUrl,
             pinned: updates.pinned ?? existing.pinned,
             sold: updates.sold ?? existing.sold,
+            wishlistOnly: updates.wishlistOnly ?? existing.wishlistOnly,
             updatedAt,
             specs: { ...existing.specs, ...(updates.specs ?? {}) },
             customFields: {
@@ -1286,6 +1357,7 @@ export class LocalStorage implements Storage {
             },
           }
 
+          assertKnifeOwnership(updated)
           updateStatement.run(
             updated.name,
             updated.brand,
@@ -1300,9 +1372,11 @@ export class LocalStorage implements Storage {
             updated.sourceUrl,
             updated.pinned ? 1 : 0,
             updated.sold ? 1 : 0,
+            updated.wishlistOnly ? 1 : 0,
             updated.id,
           )
           activityStatement.run(updated.id, updated.updatedAt)
+          keepWishlistOnlyOnWishlist(database, updated, updated.updatedAt)
           recordMutation(database, updated.id, updated.updatedAt, {
             ...context,
             changes: item.changes,
@@ -1329,6 +1403,86 @@ export class LocalStorage implements Storage {
       })
 
       return updateAll()
+    })
+  }
+
+  async markKnifeBought(
+    id: string,
+    input: MarkKnifeBoughtInput = {},
+  ): Promise<Knife> {
+    return withVaultWrite(async () => {
+      const database = getDb()
+      const select = database.prepare('SELECT * FROM knives WHERE id = ?')
+      const buy = database.transaction((): Knife => {
+        const row = select.get(id) as Record<string, unknown> | undefined
+        if (!row) throw new Error(`Knife with id "${id}" not found`)
+        const existing = rowToKnife(row)
+        if (!existing.wishlistOnly) return existing
+
+        const now = new Date().toISOString()
+        const purchasedAt = normalizePurchaseDate(input.purchasedAt) ?? now
+        const price = input.price?.replace(/\s+/g, ' ').trim()
+        const updated: Knife = {
+          ...existing,
+          wishlistOnly: false,
+          addedAt: purchasedAt,
+          updatedAt: nextUpdatedAt(existing.updatedAt),
+          specs: price ? { ...existing.specs, price } : existing.specs,
+        }
+
+        database
+          .prepare(
+            `UPDATE knives SET wishlist_only = 0, added_at = ?, updated_at = ?, specs = ?
+             WHERE id = ?`,
+          )
+          .run(
+            updated.addedAt,
+            updated.updatedAt,
+            JSON.stringify(updated.specs),
+            id,
+          )
+        database
+          .prepare('DELETE FROM wishlist_items WHERE knife_id = ?')
+          .run(id)
+        // The collection's history starts on the purchase date, not on the
+        // day the knife was first saved as a plan.
+        database
+          .prepare(
+            `UPDATE knife_activity SET occurred_at = ?
+             WHERE knife_id = ? AND event_type = 'created'`,
+          )
+          .run(updated.addedAt, id)
+        database
+          .prepare(
+            `INSERT INTO knife_activity (knife_id, event_type, occurred_at)
+             VALUES (?, 'updated', ?)`,
+          )
+          .run(id, updated.updatedAt)
+        recordAuditEvent(database, {
+          operationId: generateOperationId(),
+          type: 'updated',
+          knifeId: id,
+          subject: formatKnifeSubject(updated),
+          actor: 'You',
+          source: 'Wishlist',
+          summary: 'Marked as bought and moved into the collection.',
+          changes: [
+            ...computeUpdateChanges(existing, updated),
+            ...(existing.addedAt !== updated.addedAt
+              ? [
+                  {
+                    field: 'Added',
+                    before: existing.addedAt.slice(0, 10),
+                    after: updated.addedAt.slice(0, 10),
+                  },
+                ]
+              : []),
+          ],
+          occurredAt: updated.updatedAt,
+        })
+        return updated
+      })
+      return buy()
     })
   }
 
@@ -1978,8 +2132,8 @@ export class LocalStorage implements Storage {
       const migrate = database.transaction(() => {
         database
           .prepare(
-            `INSERT OR REPLACE INTO knives (id, name, brand, steel, blade_style, handle_material, images, specs, custom_fields, description, added_at, updated_at, source_url, pinned, sold)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT OR REPLACE INTO knives (id, name, brand, steel, blade_style, handle_material, images, specs, custom_fields, description, added_at, updated_at, source_url, pinned, sold, wishlist_only)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             normalizedKnife.id,
@@ -1997,7 +2151,16 @@ export class LocalStorage implements Storage {
             normalizedKnife.sourceUrl,
             normalizedKnife.pinned ? 1 : 0,
             normalizedKnife.sold ? 1 : 0,
+            normalizedKnife.wishlistOnly ? 1 : 0,
           )
+        keepWishlistOnlyOnWishlist(
+          database,
+          {
+            id: normalizedKnife.id,
+            wishlistOnly: !!normalizedKnife.wishlistOnly,
+          },
+          restoredUpdatedAt,
+        )
         database
           .prepare(
             `INSERT INTO knife_activity (knife_id, event_type, occurred_at)
@@ -2077,6 +2240,16 @@ export class LocalStorage implements Storage {
       getDb().prepare('DELETE FROM comparison_items').run()
       getDb().prepare('DELETE FROM comparison_lists').run()
       getDb().prepare('DELETE FROM wishlist_items').run()
+      // Restored planned purchases go back on the Wishlist so they stay
+      // findable and monitored.
+      const restoredAt = new Date().toISOString()
+      for (const knife of knives)
+        if (knife.wishlistOnly)
+          keepWishlistOnlyOnWishlist(
+            getDb(),
+            { id: knife.id, wishlistOnly: true },
+            restoredAt,
+          )
       await this.migrateCompareList(compareIds)
     })
   }

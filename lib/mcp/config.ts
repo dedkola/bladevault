@@ -150,7 +150,7 @@ export function updateMcpRuntimeSettings(updates: McpRuntimeSettingsUpdate) {
 function getMcpDataStats() {
   const database = getLocalDb()
   const collection = database
-    .prepare('SELECT COUNT(*) AS count FROM knives')
+    .prepare('SELECT COUNT(*) AS count FROM knives WHERE wishlist_only = 0')
     .get() as { count: number }
   const changes = database
     .prepare(

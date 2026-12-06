@@ -30,6 +30,12 @@ export type Knife = {
   sourceUrl: string
   pinned: boolean
   sold: boolean
+  /**
+   * Planned purchase, not owned yet: kept on the Wishlist and in Price Drops
+   * but left out of counts, Insights, achievements and care. Never together
+   * with `sold`.
+   */
+  wishlistOnly: boolean
 }
 
 export type KnifeListItem = Omit<Knife, 'description' | 'images'> & {
@@ -53,6 +59,7 @@ export function toKnifeListItem(knife: Knife): KnifeListItem {
     sourceUrl: knife.sourceUrl,
     pinned: knife.pinned,
     sold: knife.sold,
+    wishlistOnly: knife.wishlistOnly,
   }
 }
 
@@ -111,6 +118,7 @@ export type KnifeUpdates = Partial<
     | 'specs'
     | 'pinned'
     | 'sold'
+    | 'wishlistOnly'
     | 'customFields'
   >
 > & {
@@ -119,6 +127,7 @@ export type KnifeUpdates = Partial<
   images?: string[]
   pinned?: boolean
   sold?: boolean
+  wishlistOnly?: boolean
 }
 
 export function getImageUrl(path: string): string {

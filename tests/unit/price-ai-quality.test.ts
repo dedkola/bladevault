@@ -137,6 +137,7 @@ describe('verify inputs', () => {
     sourceUrl: 'https://shop.example/p',
     pinned: false,
     sold: false,
+    wishlistOnly: false,
   } satisfies Knife
 
   it('sends brand, name and key specs, never the price or notes', () => {

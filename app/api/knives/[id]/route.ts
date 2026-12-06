@@ -2,6 +2,7 @@ import { withVaultMutationRequest } from '@/lib/vault-mutation-request'
 import { withUnproxiedVaultRequest } from '@/lib/vault-request-guard'
 import { NextResponse } from 'next/server'
 import { KnifeUpdates } from '@/lib/data'
+import { KnifeOwnershipError } from '@/lib/ownership'
 import { getStorage } from '@/lib/storage'
 import { reportServerError } from '@/lib/server-error-log'
 
@@ -71,6 +72,10 @@ export async function PATCH(
           updates.sold = body.sold
         }
 
+        if ('wishlistOnly' in body && typeof body.wishlistOnly === 'boolean') {
+          updates.wishlistOnly = body.wishlistOnly
+        }
+
         if (body.specs && typeof body.specs === 'object') {
           updates.specs = {}
           const specFields = [
@@ -115,6 +120,8 @@ export async function PATCH(
         const knife = await storage.updateKnife(id, updates)
         return NextResponse.json({ knife })
       } catch (error) {
+        if (error instanceof KnifeOwnershipError)
+          return NextResponse.json({ error: error.message }, { status: 400 })
         reportServerError(error, '/api/knives/[id]')
         const message = error instanceof Error ? error.message : 'Unknown error'
         return NextResponse.json({ error: message }, { status: 500 })

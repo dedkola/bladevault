@@ -397,6 +397,26 @@ export function mutateWishlist(command: WishlistCommand): WishlistResponse {
           const removed = command.knifeIds
             .map((id) => byId.get(id))
             .filter((item): item is WishlistItem => Boolean(item))
+          // A planned purchase lives on the Wishlist until it is bought or
+          // deleted, so it can always be found.
+          const planned = removed.length
+            ? (
+                db
+                  .prepare(
+                    `SELECT id FROM knives WHERE wishlist_only = 1 AND id IN (${removed.map(() => '?').join(',')})`,
+                  )
+                  .all(...removed.map((item) => item.knifeId)) as Array<{
+                  id: string
+                }>
+              ).length
+            : 0
+          if (planned)
+            throw new WishlistError(
+              planned === 1 && removed.length === 1
+                ? 'This knife is not in your collection yet. Mark it as bought, or delete it.'
+                : 'Some of these knives are not in your collection yet. Mark them as bought, or delete them.',
+              409,
+            )
           const remove = db.prepare(
             'DELETE FROM wishlist_items WHERE knife_id = ?',
           )

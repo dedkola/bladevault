@@ -32,6 +32,8 @@ export type ChatKnifeCard = {
   subtitle: string | null
   price: string | null
   sold: boolean
+  /** A planned purchase, not owned yet. */
+  wishlistOnly?: boolean
 }
 
 export type ChatMoney = { amount: number; minor: number; currency: string }

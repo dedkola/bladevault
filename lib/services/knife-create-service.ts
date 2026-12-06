@@ -35,6 +35,8 @@ export type McpNewKnifeInput = {
   specs?: Partial<Record<(typeof SPEC_KEYS)[number], string>>
   /** Photo URLs to download and attach when the knife is created. */
   imageUrls?: string[]
+  /** A planned purchase, not owned yet. */
+  wishlistOnly?: boolean
 }
 
 function clean(value: string | undefined): string {
@@ -58,6 +60,7 @@ function normalize(input: McpNewKnifeInput): CreateKnifeInput {
     imageUrls: [],
     pinned: false,
     sold: false,
+    wishlistOnly: input.wishlistOnly === true,
   }
 }
 
@@ -84,6 +87,7 @@ async function findPossibleDuplicates(knife: CreateKnifeInput) {
       brand: existing.brand,
       modelNumber: existing.specs.modelNumber ?? '',
       sold: existing.sold,
+      wishlistOnly: existing.wishlistOnly,
     }))
 }
 

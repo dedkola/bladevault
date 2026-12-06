@@ -1,5 +1,6 @@
 import type { Knife, KnifeUpdates } from '@/lib/data'
 import { normalizeKnifeTextFields } from '@/lib/knife-text'
+import { assertKnifeOwnership } from '@/lib/ownership'
 import type { CustomField } from '@/lib/settings-shared'
 
 export type KnifeFieldValue = string | boolean
@@ -78,6 +79,13 @@ const BUILT_IN_KNIFE_FIELDS = [
     label: 'Sold',
     type: 'boolean',
     aliases: [],
+    writable: true,
+  },
+  {
+    path: 'wishlistOnly',
+    label: 'Wishlist only (not owned)',
+    type: 'boolean',
+    aliases: ['wishlist_only'],
     writable: true,
   },
   {
@@ -247,6 +255,7 @@ export function getKnifeFieldValue(
 
   if (field === 'pinned') return knife.pinned
   if (field === 'sold') return knife.sold
+  if (field === 'wishlistOnly') return knife.wishlistOnly
   if (
     field === 'id' ||
     field === 'name' ||
@@ -402,10 +411,18 @@ export function validateKnifeChanges({
       updates.pinned = Boolean(value)
     } else if (definition.path === 'sold') {
       updates.sold = Boolean(value)
+    } else if (definition.path === 'wishlistOnly') {
+      updates.wishlistOnly = Boolean(value)
     } else {
       Object.assign(updates, { [definition.path]: String(value) })
     }
   }
+
+  // Catch a sold + wishlist-only conflict in the preview, not on apply.
+  assertKnifeOwnership({
+    sold: updates.sold ?? knife.sold,
+    wishlistOnly: updates.wishlistOnly ?? knife.wishlistOnly,
+  })
 
   return { changes: validated, updates }
 }

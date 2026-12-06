@@ -4,6 +4,7 @@ import { createRandom } from '@/lib/studio'
 export type SpotlightCandidate = {
   id: string
   sold: boolean
+  wishlistOnly?: boolean
   images: string[]
   imageCount?: number
 }
@@ -32,9 +33,10 @@ function hashString(value: string): number {
 export function spotlightPool<T extends SpotlightCandidate>(
   knives: readonly T[],
 ): T[] {
-  const ordered = [...knives].sort((first, second) =>
-    first.id.localeCompare(second.id),
-  )
+  // Spotlight celebrates knives you own, never planned purchases.
+  const ordered = knives
+    .filter((knife) => !knife.wishlistOnly)
+    .sort((first, second) => first.id.localeCompare(second.id))
   const unsold = ordered.filter((knife) => !knife.sold)
   const photographed = unsold.filter((knife) => getKnifeImageCount(knife) > 0)
   if (photographed.length) return photographed

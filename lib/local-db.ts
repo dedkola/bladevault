@@ -23,7 +23,7 @@ function joinProjectPath(...segments: string[]): string {
 
 const LEGACY_DATA_DIR = joinProjectPath('data')
 
-export const LOCAL_DB_SCHEMA_VERSION = 20
+export const LOCAL_DB_SCHEMA_VERSION = 21
 
 function joinRuntimePath(basePath: string, ...segments: string[]): string {
   return path.join(/* turbopackIgnore: true */ basePath, ...segments)
@@ -446,6 +446,13 @@ function migrateSchema(database: Database.Database) {
   if (!hasSold) {
     database.exec(
       `ALTER TABLE knives ADD COLUMN sold INTEGER NOT NULL DEFAULT 0`,
+    )
+  }
+  // Schema 21: planned purchases that are not owned yet.
+  const hasWishlistOnly = columns.some((col) => col.name === 'wishlist_only')
+  if (!hasWishlistOnly) {
+    database.exec(
+      `ALTER TABLE knives ADD COLUMN wishlist_only INTEGER NOT NULL DEFAULT 0`,
     )
   }
   const hasUpdatedAt = columns.some((col) => col.name === 'updated_at')
@@ -1662,7 +1669,8 @@ function initSchema(database: Database.Database) {
       updated_at TEXT NOT NULL,
       source_url TEXT NOT NULL DEFAULT '',
       pinned INTEGER NOT NULL DEFAULT 0,
-      sold INTEGER NOT NULL DEFAULT 0
+      sold INTEGER NOT NULL DEFAULT 0,
+      wishlist_only INTEGER NOT NULL DEFAULT 0
     );
   `)
 

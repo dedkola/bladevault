@@ -221,6 +221,12 @@ export function createBladeVaultMcpServer(
         description: z.string().max(5000).optional(),
         source_url: z.string().max(2048).optional(),
         image_urls: imageUrlsSchema.optional(),
+        wishlist_only: z
+          .boolean()
+          .default(false)
+          .describe(
+            'true for a knife the user plans to buy but does not own yet: it goes on the Wishlist and stays out of collection counts and stats.',
+          ),
         specs: z
           .object({
             weight: textField,
@@ -257,6 +263,7 @@ export function createBladeVaultMcpServer(
             description: input.description,
             sourceUrl: input.source_url,
             imageUrls: input.image_urls,
+            wishlistOnly: input.wishlist_only,
             specs: {
               weight: s.weight,
               overallLength: s.overall_length,

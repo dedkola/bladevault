@@ -1,5 +1,8 @@
 import type { AchievementProgress } from '@/lib/achievements/catalog'
-import type { AchievementInput } from '@/lib/achievements/snapshot'
+import {
+  ownedAchievementInput,
+  type AchievementInput,
+} from '@/lib/achievements/snapshot'
 import {
   achievementPoints,
   ACHIEVEMENTS_BY_ID,
@@ -79,7 +82,10 @@ export function pendingCelebrations(
  * The knife touched most recently (added, edited or cared for), credited on
  * the unlock as the one that "did it". Null when it no longer exists.
  */
-export function latestTouchedKnifeId(input: AchievementInput): string | null {
+export function latestTouchedKnifeId(
+  rawInput: AchievementInput,
+): string | null {
+  const input = ownedAchievementInput(rawInput)
   const existing = new Set(input.knives.map((knife) => knife.id))
   const events = [
     ...input.knives.map((knife) => ({

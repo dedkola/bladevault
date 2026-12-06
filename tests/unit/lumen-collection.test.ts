@@ -27,6 +27,7 @@ function knife(overrides: Partial<Knife> & { id: string }): Knife {
     sourceUrl: '',
     pinned: false,
     sold: false,
+    wishlistOnly: false,
     ...overrides,
   }
 }
