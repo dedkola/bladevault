@@ -10,6 +10,10 @@ import {
 } from 'lucide-react'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useVaultRestore } from '@/components/providers/vault-restore-provider'
+import {
+  getCloudBackupProviderLabel,
+  type CloudBackupProviderId,
+} from '@/lib/cloud-backup-shared'
 import { cn } from '@/lib/utils'
 
 // Backup and restore report phases, not byte counts, so the bar eases toward
@@ -104,7 +108,20 @@ export function RestoreProgressNotice({ message }: { message: string }) {
   return <VaultTaskNotice icon="download" message={message} percent={percent} />
 }
 
-function BackupProgressBar({ uploading }: { uploading: boolean }) {
+// The job names its provider once the server accepts it; before that the
+// notice stays generic.
+function cloudLabel(provider: CloudBackupProviderId | null): string | null {
+  return provider ? getCloudBackupProviderLabel(provider) : null
+}
+
+function BackupProgressBar({
+  uploading,
+  provider,
+}: {
+  uploading: boolean
+  provider: CloudBackupProviderId | null
+}) {
+  const label = cloudLabel(provider)
   const percent = useEstimatedProgress(
     true,
     uploading ? 45 : 3,
@@ -115,8 +132,8 @@ function BackupProgressBar({ uploading }: { uploading: boolean }) {
       icon="upload"
       message={
         uploading
-          ? 'Uploading backup to Google Drive. You can keep working.'
-          : 'Preparing Google Drive backup. You can keep working.'
+          ? `Uploading backup${label ? ` to ${label}` : ''}. You can keep working.`
+          : `Preparing ${label ? `${label} backup` : 'backup'}. You can keep working.`
       }
       percent={percent}
     />
@@ -128,19 +145,25 @@ const BACKUP_RESULT_MS = { success: 4_000, error: 10_000 } as const
 type BackupResult = {
   status: 'success' | 'error'
   message: string | null
+  provider: CloudBackupProviderId | null
   /** Only a job the server ran records its failure in the Inbox. */
   recorded: boolean
 }
 
-function backupFailureText(message: string | null): string {
+function backupFailureText(
+  message: string | null,
+  provider: CloudBackupProviderId | null,
+): string {
+  const label = cloudLabel(provider)
+  const failed = label ? `${label} backup failed` : 'Backup failed'
   const detail = message?.trim().replace(/\.$/, '')
   return detail && !/backup failed/i.test(detail)
-    ? `Google Drive backup failed: ${detail}.`
-    : 'Google Drive backup failed.'
+    ? `${failed}: ${detail}.`
+    : `${failed}.`
 }
 
 /**
- * The bottom notice for Google Drive backups. While a backup runs it shows
+ * The bottom notice for cloud backups (Google Drive or Dropbox). While a backup runs it shows
  * the phase; when it ends it briefly says whether it worked, so the bar never
  * just vanishes. Failures are also kept in the Inbox.
  */
@@ -163,6 +186,7 @@ export function BackupProgressNotice() {
       setResult({
         status: cloudBackupJob.status,
         message: cloudBackupJob.message,
+        provider: cloudBackupJob.provider,
         recorded: cloudBackupJob.id !== null,
       })
     }
@@ -180,14 +204,21 @@ export function BackupProgressNotice() {
   if (readOnly) return null
   if (cloudBackupJob.status === 'running') {
     return (
-      <BackupProgressBar uploading={cloudBackupJob.phase === 'uploading'} />
+      <BackupProgressBar
+        uploading={cloudBackupJob.phase === 'uploading'}
+        provider={cloudBackupJob.provider}
+      />
     )
   }
   if (result?.status === 'success') {
     return (
       <VaultTaskNotice
         icon="success"
-        message="Backed up to Google Drive."
+        message={
+          result.provider
+            ? `Backed up to ${getCloudBackupProviderLabel(result.provider)}.`
+            : 'Backed up.'
+        }
         percent={null}
       />
     )
@@ -196,7 +227,7 @@ export function BackupProgressNotice() {
     return (
       <VaultTaskNotice
         icon="error"
-        message={backupFailureText(result.message)}
+        message={backupFailureText(result.message, result.provider)}
         percent={null}
         action={
           result.recorded ? (

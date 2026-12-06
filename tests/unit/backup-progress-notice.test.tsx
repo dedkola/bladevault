@@ -25,6 +25,7 @@ const running: CloudBackupJobState = {
   id: 'job-1',
   status: 'running',
   phase: 'preparing',
+  provider: 'google-drive',
   message: null,
 }
 
@@ -60,6 +61,17 @@ describe('BackupProgressNotice', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('names Dropbox when the backup went there', () => {
+    const view = renderWith({ ...running, provider: 'dropbox' })
+    expect(screen.getByText(/Preparing Dropbox backup/)).toBeInTheDocument()
+    finish(view, { provider: 'dropbox', status: 'success' })
+    expect(screen.getByText('Backed up to Dropbox.')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+
+    act(() => vi.advanceTimersByTime(4_000))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('reports a failure with a link to the Inbox', () => {
     const view = renderWith(running)
     finish(view, {
@@ -83,10 +95,16 @@ describe('BackupProgressNotice', () => {
   })
 
   it('does not link to the Inbox when the backup never started', () => {
-    const view = renderWith({ ...running, id: null })
-    finish(view, { id: null, status: 'error', message: 'Not connected.' })
+    const view = renderWith({ ...running, id: null, provider: null })
+    finish(view, {
+      id: null,
+      provider: null,
+      status: 'error',
+      message: 'Not connected.',
+    })
+    // No provider accepted the job, so the notice names none.
     expect(
-      screen.getByText('Google Drive backup failed: Not connected.'),
+      screen.getByText('Backup failed: Not connected.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })

@@ -624,7 +624,7 @@ For a manual filesystem backup, stop BladeVault and copy the whole data folder s
 
 ## Optional cloud backup
 
-Cloud backup is opt-in and leaves local storage as the source of truth. Connect your own Google Drive from **Settings → Backup & Restore** to upload or restore a complete archive, including images. BladeVault keeps one `bladevault-data.tar.gz` file in a `BladeVault` folder and can only see the files it creates. The backup travels directly between your BladeVault server and Google Drive; `https://auth.bladevault.pro` only completes the Google sign-in.
+Cloud backup is opt-in and leaves local storage as the source of truth. Connect your own Google Drive or Dropbox from **Settings → Backup & Restore** to upload or restore a complete archive, including images. BladeVault keeps one `bladevault-data.tar.gz` file (in a `BladeVault` folder in Drive, or in its app folder in Dropbox) and can only see the files it creates. The backup travels directly between your BladeVault server and the cloud; `https://auth.bladevault.pro` only completes the Google Drive and Dropbox sign-ins and refreshes access, and never receives backup data.
 
 Manual and automatic backups run quietly on the local server. You can switch pages or reload the browser while an upload continues; check its status in **Settings → Backup & Restore**. Keep the desktop app or self-hosted server running until it finishes. Automatic backups wait at least 30 seconds after edits settle and use a browser idle slot to start. During an open app session, changes made during a backup are grouped into a later backup. Completion does not show a popup; turn on the optional Inbox message in **Settings → Notifications** to get a note when a backup or restore finishes.
 

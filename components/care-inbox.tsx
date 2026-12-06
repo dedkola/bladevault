@@ -1737,13 +1737,13 @@ const EMPTY_TEXT: Record<InboxFilter, Record<CareNotificationBox, string>> = {
 }
 
 const FOOTNOTE: Record<InboxFilter, string> = {
-  all: 'Care reminders, price changes and app events, such as a failed Google Drive backup, land here. Each one resolves itself once the problem is fixed.',
+  all: 'Care reminders, price changes and app events, such as a failed cloud backup, land here. Each one resolves itself once the problem is fixed.',
   maintenance:
     'A reminder arrives when a knife turns due soon or overdue, and resolves itself once that care is logged.',
   prices:
     'A message arrives when a monitored store changes a price or its stock. A later change the other way closes it. Choose which changes notify in Settings → Notifications, and set a target price or mute a knife in its Price monitoring editor.',
   system:
-    'A failed Google Drive backup stays here until a later backup works. Successful backups only show a short notice.',
+    'A failed cloud backup stays here until a later backup works. Successful backups only show a short notice.',
   achievements:
     'Each unlocked achievement leaves a note here. Badges stay unlocked when you dismiss the note. Turn the notes off in Settings → Notifications, or achievements off in Settings → Achievements.',
 }

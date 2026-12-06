@@ -6,11 +6,11 @@ import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import Database from 'better-sqlite3'
 import * as tar from 'tar'
+import type { CloudBackupProvider } from '@/lib/cloud-backup-providers'
 import {
   IDLE_CLOUD_BACKUP_JOB,
   type CloudBackupJobState,
 } from '@/lib/cloud-backup-shared'
-import { uploadDriveBackup } from '@/lib/drive-backup'
 import { getLocalDataDirPath, getLocalDb } from '@/lib/local-db'
 import { resolveLocalImagePath } from '@/lib/local-image-path'
 import { getSettings } from '@/lib/settings'
@@ -221,13 +221,15 @@ async function validateSnapshotImages(
 
 async function runCloudBackupJob(
   job: CloudBackupJobState,
+  provider: CloudBackupProvider,
   dataDir: string,
   database: Database.Database,
 ) {
   let tempRoot: string | null = null
+  const failed = `${provider.label} backup failed.`
   let result: Pick<CloudBackupJobState, 'status' | 'message'> = {
     status: 'error',
-    message: 'Google Drive backup failed.',
+    message: failed,
   }
   try {
     tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bladevault-cloud-job-'))
@@ -239,11 +241,10 @@ async function runCloudBackupJob(
       )
     }
     job.phase = 'uploading'
-    await uploadDriveBackup(archivePath, dataDir)
+    await provider.upload(archivePath, dataDir)
     result = { status: 'success', message: null }
   } catch (error) {
-    result.message =
-      error instanceof Error ? error.message : 'Google Drive backup failed.'
+    result.message = error instanceof Error ? error.message : failed
   } finally {
     if (tempRoot) {
       try {
@@ -255,7 +256,7 @@ async function runCloudBackupJob(
         }
       }
     }
-    await recordBackupResult(result, dataDir, database)
+    await recordBackupResult(result, provider, dataDir, database)
     Object.assign(job, result)
     job.phase = null
   }
@@ -269,6 +270,7 @@ async function runCloudBackupJob(
  */
 async function recordBackupResult(
   result: Pick<CloudBackupJobState, 'status' | 'message'>,
+  provider: CloudBackupProvider,
   dataDir: string,
   database: Database.Database,
 ) {
@@ -282,15 +284,15 @@ async function recordBackupResult(
         await resolveSystemMessages('backup-success')
         await reportSystemMessage({
           kind: 'backup-success',
-          title: 'Google Drive backup finished',
-          detail: 'Your collection and photos are saved in Google Drive.',
+          title: `${provider.label} backup finished`,
+          detail: `Your collection and photos are saved in ${provider.label}.`,
         })
       }
     } else {
       await reportSystemMessage({
         kind: 'backup-failed',
-        title: 'Google Drive backup failed',
-        detail: result.message || 'Google Drive backup failed.',
+        title: `${provider.label} backup failed`,
+        detail: result.message || `${provider.label} backup failed.`,
       })
     }
   } catch {
@@ -303,12 +305,15 @@ export function getCloudBackupJobState(): CloudBackupJobState {
   return job ? { ...job } : { ...IDLE_CLOUD_BACKUP_JOB }
 }
 
-export function startCloudBackupJob(): CloudBackupJobState {
+// The route picks the connected provider; the job starts without yielding so
+// the running-job check and the vault operation are taken together.
+export function startCloudBackupJob(
+  provider: CloudBackupProvider,
+): CloudBackupJobState {
   const dataDir = getLocalDataDirPath()
   const jobs = getJobs()
   const current = jobs.get(dataDir)
   if (current?.status === 'running') return { ...current }
-
   const release = tryBeginVaultOperation()
   if (!release) throw new VaultOperationBusyError()
   let database: Database.Database
@@ -322,13 +327,14 @@ export function startCloudBackupJob(): CloudBackupJobState {
     id: randomUUID(),
     status: 'running',
     phase: 'preparing',
+    provider: provider.id,
     message: null,
   }
   jobs.set(dataDir, job)
   // The local Node process owns this work. Neither the POST request's signal nor
   // the lifetime of the Settings page is used by the backup job.
   setImmediate(() => {
-    void runCloudBackupJob(job, dataDir, database).finally(release)
+    void runCloudBackupJob(job, provider, dataDir, database).finally(release)
   })
   return { ...job }
 }

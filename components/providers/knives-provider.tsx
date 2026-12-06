@@ -44,17 +44,15 @@ import {
 } from '@/lib/settings-shared'
 import {
   getCloudBackupJob,
+  getCloudConnected,
   startCloudBackupArchive,
 } from '@/lib/cloud-backup-client'
 import {
+  CLOUD_CONNECTION_EVENT,
   IDLE_CLOUD_BACKUP_JOB,
   type CloudBackupJobState,
+  type CloudConnectionEventDetail,
 } from '@/lib/cloud-backup-shared'
-import { getDriveConnected } from '@/lib/drive-backup-client'
-import {
-  DRIVE_CONNECTION_EVENT,
-  type DriveConnectionEventDetail,
-} from '@/lib/drive-backup-shared'
 import {
   getVaultClientState,
   INITIAL_VAULT_CLIENT_STATE,
@@ -138,11 +136,11 @@ export function KnivesProvider({
     message: string
     tone: FeedbackTone
   } | null>(null)
-  const [isDriveConnected, setIsDriveConnected] = useState(false)
+  const [isCloudConnected, setIsCloudConnected] = useState(false)
   const [isDriveAutoBackupEnabled, setIsDriveAutoBackupEnabled] = useState(
     DEFAULT_SETTINGS.driveAutoBackupEnabled,
   )
-  const isAutoBackupConfigured = isDriveConnected && isDriveAutoBackupEnabled
+  const isAutoBackupConfigured = isCloudConnected && isDriveAutoBackupEnabled
   const [pinnedItemsFirst, setPinnedItemsFirst] = useState(
     DEFAULT_SETTINGS.pinnedItemsFirst,
   )
@@ -174,7 +172,7 @@ export function KnivesProvider({
   const scheduledBackupIdleRef = useRef<number | null>(null)
   const autoBackupAllowedRef = useRef(false)
   const scheduleAutoBackupRef = useRef<() => void>(() => {})
-  const refreshDriveConnectionRef = useRef<() => void>(() => {})
+  const refreshCloudConnectionRef = useRef<() => void>(() => {})
 
   useEffect(() => {
     let cancelled = false
@@ -336,37 +334,37 @@ export function KnivesProvider({
     clearLegacyCloudAuthState()
   }, [])
 
-  // The Google Drive sign-in lives on the local server. Settings announces
-  // connects and disconnects; a failed Drive backup re-reads the connection
-  // because Google may have revoked access.
+  // The cloud sign-in (Google Drive or Dropbox) lives on the local server.
+  // Settings announces connects and disconnects; a failed backup re-reads the
+  // connection because the provider may have revoked access.
   useEffect(() => {
     let cancelled = false
     let requestVersion = 0
-    const refreshDriveConnection = () => {
+    const refreshCloudConnection = () => {
       const version = ++requestVersion
-      getDriveConnected()
+      getCloudConnected()
         .then((connected) => {
           if (!cancelled && version === requestVersion)
-            setIsDriveConnected(connected)
+            setIsCloudConnected(connected)
         })
         .catch(() => {
           // Keep the last known connection; the next check retries.
         })
     }
-    const onDriveConnection = (event: Event) => {
-      const detail = (event as CustomEvent<DriveConnectionEventDetail>).detail
+    const onCloudConnection = (event: Event) => {
+      const detail = (event as CustomEvent<CloudConnectionEventDetail>).detail
       if (typeof detail?.connected !== 'boolean') return
       requestVersion += 1
-      setIsDriveConnected(detail.connected)
+      setIsCloudConnected(detail.connected)
     }
 
-    refreshDriveConnectionRef.current = refreshDriveConnection
-    refreshDriveConnection()
-    window.addEventListener(DRIVE_CONNECTION_EVENT, onDriveConnection)
+    refreshCloudConnectionRef.current = refreshCloudConnection
+    refreshCloudConnection()
+    window.addEventListener(CLOUD_CONNECTION_EVENT, onCloudConnection)
     return () => {
       cancelled = true
-      refreshDriveConnectionRef.current = () => {}
-      window.removeEventListener(DRIVE_CONNECTION_EVENT, onDriveConnection)
+      refreshCloudConnectionRef.current = () => {}
+      window.removeEventListener(CLOUD_CONNECTION_EVENT, onCloudConnection)
     }
   }, [])
 
@@ -414,7 +412,7 @@ export function KnivesProvider({
 
     if (previous.status === 'running' && job.status !== 'running') {
       if (job.status === 'error') {
-        refreshDriveConnectionRef.current()
+        refreshCloudConnectionRef.current()
       }
       if (
         pendingBackupRef.current &&
@@ -522,7 +520,7 @@ export function KnivesProvider({
   }, [])
 
   useEffect(() => {
-    if (!isDriveConnected && cloudBackupJob.status !== 'running') return
+    if (!isCloudConnected && cloudBackupJob.status !== 'running') return
     let cancelled = false
     let timer: number | undefined
 
@@ -553,7 +551,7 @@ export function KnivesProvider({
       window.clearTimeout(timer)
       window.removeEventListener('focus', onFocus)
     }
-  }, [applyBackupJob, cloudBackupJob.status, isDriveConnected])
+  }, [applyBackupJob, cloudBackupJob.status, isCloudConnected])
 
   const scheduleVaultBackup = useCallback(() => {
     if (isAutoBackupConfigured) {

@@ -378,8 +378,14 @@ function handle(request: Request, body: Record<string, unknown>) {
     return json({ job: IDLE_CLOUD_BACKUP_JOB })
   if (path === '/api/cloud-backup/restore-job' && method === 'GET')
     return json({ job: IDLE_CLOUD_RESTORE_JOB })
-  if (path === '/api/drive-backup/status' && method === 'GET')
+  if (
+    (path === '/api/drive-backup/status' ||
+      path === '/api/dropbox-backup/status') &&
+    method === 'GET'
+  )
     return json(DRIVE_BACKUP_UNAVAILABLE)
+  if (path === '/api/cloud-backup/connection' && method === 'GET')
+    return json({ connected: false, provider: null })
   if (path === '/api/app-lock' && method === 'GET')
     return json({ enabled: false, unlocked: true })
   if (path === '/api/activity' && method === 'GET')
