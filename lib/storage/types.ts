@@ -22,9 +22,11 @@ import type {
 
 export type CreateKnifeInput = Omit<
   Knife,
-  'id' | 'addedAt' | 'updatedAt' | 'images' | 'customFields'
+  'id' | 'addedAt' | 'updatedAt' | 'images' | 'customFields' | 'wishlistOnly'
 > & {
   imageUrls: string[]
+  /** Planned purchase, not owned yet; joins the Wishlist when set. */
+  wishlistOnly?: boolean
   customFields?: Partial<Knife['customFields']>
 }
 
@@ -71,6 +73,13 @@ export type BulkKnifeUpdateItem = {
   changes: ValidatedKnifeChange[]
 }
 
+export type MarkKnifeBoughtInput = {
+  /** ISO date or date-time of the purchase; defaults to now. */
+  purchasedAt?: string
+  /** Price paid, stored as the knife's price; left as is when empty. */
+  price?: string
+}
+
 export interface Storage {
   getAllKnives(): Promise<Knife[]>
   getKnifeActivity(): Promise<KnifeActivityEvent[]>
@@ -93,6 +102,12 @@ export interface Storage {
     items: BulkKnifeUpdateItem[],
     context: Omit<KnifeMutationContext, 'changes'>,
   ): Promise<Knife[]>
+  /**
+   * Moves a wishlist-only knife into the collection: clears the flag, dates
+   * it to the purchase, optionally records the price paid, and takes it off
+   * the Wishlist. A knife already owned comes back unchanged.
+   */
+  markKnifeBought(id: string, input?: MarkKnifeBoughtInput): Promise<Knife>
   deleteKnife(id: string): Promise<void>
   getImage(path: string): Promise<ImageData>
   getImageStream?(path: string): Promise<ImageStream>

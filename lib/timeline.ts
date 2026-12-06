@@ -7,12 +7,13 @@ import {
 } from '@/lib/data'
 import { getOrdinalDay as formatOrdinal } from '@/lib/activity-format'
 import { markdownToPlainText } from '@/lib/note-markdown'
+import { ownedKnives } from '@/lib/ownership'
 
 /** The knife fields the timeline reads; full knives and list items both fit. */
 export type TimelineKnifeSource = Pick<
   Knife,
   'id' | 'name' | 'brand' | 'addedAt' | 'sold' | 'images'
->
+> & { wishlistOnly?: boolean }
 
 export type TimelineKnifeRef = {
   id: string
@@ -118,14 +119,16 @@ function compareOldestFirst(left: TimelineEntry, right: TimelineEntry) {
 
 /**
  * Assembles the collection story from knives, maintenance events, and notes.
- * Entries tied to a knife that is no longer in the list are skipped. Returned
- * oldest first.
+ * Entries tied to a knife that is no longer in the list are skipped, and so
+ * are planned purchases (wishlist-only knives) until they are bought.
+ * Returned oldest first.
  */
 export function buildTimelineEntries(
-  knives: TimelineKnifeSource[],
+  allKnives: TimelineKnifeSource[],
   maintenanceEvents: MaintenanceEvent[] = [],
   notes: KnifeNote[] = [],
 ): TimelineEntry[] {
+  const knives = ownedKnives(allKnives)
   const entries: TimelineEntry[] = []
   const refs = new Map<string, TimelineKnifeRef>()
   for (const knife of knives) refs.set(knife.id, toTimelineKnifeRef(knife))

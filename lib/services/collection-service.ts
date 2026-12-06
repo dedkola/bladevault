@@ -10,6 +10,7 @@ import {
   isMissingKnifeField,
   resolveKnifeField,
 } from '@/lib/knife-fields'
+import { ownedKnifeIds, ownedKnives } from '@/lib/ownership'
 import { getSettings } from '@/lib/settings'
 import { getStorage } from '@/lib/storage'
 
@@ -23,6 +24,8 @@ export type KnifeSummary = {
   country: string
   pinned: boolean
   sold: boolean
+  /** Planned purchase, not owned yet. */
+  wishlistOnly: boolean
   updatedAt: string
 }
 
@@ -48,6 +51,7 @@ export function summarizeKnife(knife: Knife): KnifeSummary {
     country: knife.specs.country,
     pinned: knife.pinned,
     sold: knife.sold,
+    wishlistOnly: knife.wishlistOnly,
     updatedAt: knife.updatedAt,
   }
 }
@@ -197,16 +201,21 @@ function canonicalStatsField(key: CategoryKey | MeasurementKey): string {
 
 export async function getCollectionStats({ includeSchema = false } = {}) {
   const storage = getStorage()
-  const [knives, activity] = await Promise.all([
+  const [allKnives, allActivity] = await Promise.all([
     storage.getAllKnives(),
     storage.getKnifeActivity(),
   ])
+  // Planned purchases are not part of the collection's numbers.
+  const knives = ownedKnives(allKnives)
+  const owned = ownedKnifeIds(allKnives)
+  const activity = allActivity.filter((event) => owned.has(event.knifeId))
   const stats = createCollectionStats(knives, 'all', new Date(), activity)
   const duplicates = findDuplicateCandidates(knives)
   const customFields = getSettings().customFields
 
   return {
     total: stats.total,
+    wishlistOnlyCount: allKnives.length - knives.length,
     pinnedCount: stats.pinnedCount,
     completeness: stats.completeness,
     categories: compactCategories(stats.categories),

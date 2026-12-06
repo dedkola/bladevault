@@ -167,6 +167,7 @@ export function scrapedProductToKnifeDraft(
     sourceUrl: product.sourceUrl?.trim() || fallbackUrl,
     pinned: false,
     sold: false,
+    wishlistOnly: false,
   }
 }
 

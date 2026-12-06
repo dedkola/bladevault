@@ -57,7 +57,7 @@ export const READ_TOOLS: readonly ReadTool[] = [
     name: 'search_knives',
     title: 'Search BladeVault knives',
     description:
-      'Search the local collection by text and exact field filters. Common aliases include model, steel, designer, country, blade_length, and weight.',
+      'Search the local collection by text and exact field filters. Common aliases include model, steel, designer, country, blade_length, and weight. Results include planned purchases marked wishlistOnly: true (not owned yet); filter on wishlistOnly to keep only owned knives or only planned ones.',
     inputSchema: z.object({
       query: z.string().default(''),
       filters: z
@@ -85,7 +85,7 @@ export const READ_TOOLS: readonly ReadTool[] = [
     name: 'get_collection_stats',
     title: 'Get BladeVault collection statistics',
     description:
-      'Summarize collection size, completeness, distributions, measurements, recent records, and duplicate-candidate count. Optionally include the supported field schema.',
+      'Summarize collection size, completeness, distributions, measurements, recent records, and duplicate-candidate count for owned knives; planned purchases (wishlistOnly) are only counted in wishlistOnlyCount. Optionally include the supported field schema.',
     inputSchema: z.object({ include_schema: z.boolean().default(false) }),
     run: ({ include_schema }) =>
       getCollectionStats({ includeSchema: include_schema }),

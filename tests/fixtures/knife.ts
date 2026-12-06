@@ -30,6 +30,7 @@ export function createKnife(overrides: Partial<Knife> = {}): Knife {
     sourceUrl: 'https://example.com/bugout',
     pinned: false,
     sold: false,
+    wishlistOnly: false,
     ...overrides,
   }
 }

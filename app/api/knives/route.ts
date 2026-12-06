@@ -2,6 +2,7 @@ import { withVaultMutationRequest } from '@/lib/vault-mutation-request'
 import { withUnproxiedVaultRequest } from '@/lib/vault-request-guard'
 import { NextResponse } from 'next/server'
 import { toKnifeListItem } from '@/lib/data'
+import { KnifeOwnershipError } from '@/lib/ownership'
 import { getStorage } from '@/lib/storage'
 import { dockerJsonResponse } from '@/lib/server-json-response'
 import { reportServerError } from '@/lib/server-error-log'
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
           sourceUrl: typeof body.sourceUrl === 'string' ? body.sourceUrl : '',
           pinned: typeof body.pinned === 'boolean' ? body.pinned : false,
           sold: typeof body.sold === 'boolean' ? body.sold : false,
+          wishlistOnly: body.wishlistOnly === true,
         })
 
         // Product photos that fail to download are skipped, not fatal.
@@ -81,6 +83,8 @@ export async function POST(request: Request) {
         )
         return NextResponse.json({ knife, skippedImages })
       } catch (error) {
+        if (error instanceof KnifeOwnershipError)
+          return NextResponse.json({ error: error.message }, { status: 400 })
         reportServerError(error, '/api/knives')
         const message = error instanceof Error ? error.message : 'Unknown error'
         return NextResponse.json({ error: message }, { status: 500 })

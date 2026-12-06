@@ -176,6 +176,7 @@ function card(
     subtitle: subtitle || null,
     price: knife.specs.price?.trim() || null,
     sold: knife.sold,
+    wishlistOnly: knife.wishlistOnly,
   }
 }
 

@@ -727,6 +727,7 @@ export function KnivesProvider({
           sourceUrl: draft.sourceUrl,
           pinned: draft.pinned,
           sold: draft.sold,
+          wishlistOnly: draft.wishlistOnly,
         }),
       })
 

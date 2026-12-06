@@ -113,9 +113,12 @@ function emptyState(): State {
 
 let state: State | null = null
 
-/** Knives saved before sold status existed have no `sold` flag — default them to false. */
+/**
+ * Knives saved before sold status existed have no `sold` flag — default them
+ * to false. The web demo has no Wishlist, so every knife counts as owned.
+ */
 function normalizeKnife(knife: Knife): Knife {
-  return { ...knife, sold: knife.sold === true }
+  return { ...knife, sold: knife.sold === true, wishlistOnly: false }
 }
 
 function getState(): State {
@@ -230,6 +233,8 @@ function updateKnife(knife: Knife, updates: KnifeUpdates) {
     ...updates,
     id: knife.id,
     addedAt: knife.addedAt,
+    // No Wishlist here, so a knife cannot become a planned purchase.
+    wishlistOnly: false,
     updatedAt: new Date(
       Math.max(Date.now(), Date.parse(knife.updatedAt) + 1),
     ).toISOString(),
@@ -558,6 +563,7 @@ function handle(request: Request, body: Record<string, unknown>) {
         sourceUrl: text('sourceUrl'),
         pinned: body.pinned === true,
         sold: body.sold === true,
+        wishlistOnly: false,
         addedAt: now,
         updatedAt: now,
         specs: {

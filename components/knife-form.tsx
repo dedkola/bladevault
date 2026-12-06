@@ -147,6 +147,7 @@ export function formDataToKnifeDraft(
     handleMaterial: form.handleMaterial,
     pinned: false,
     sold: false,
+    wishlistOnly: false,
     images: form.images.filter((src) => selectedImages.has(src)),
     specs: {
       weight: form.weight,
