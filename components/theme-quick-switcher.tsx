@@ -122,9 +122,19 @@ export function ThemeQuickSwitcher() {
     const place = () => {
       const rect = triggerRef.current?.getBoundingClientRect()
       if (!rect) return
+      // On narrow screens the trigger sits mid-footer: keep the left edge on
+      // screen too, using the popup's rendered width.
+      const width = popupRef.current?.offsetWidth ?? 0
+      const maxRight = Math.max(
+        VIEWPORT_MARGIN,
+        window.innerWidth - width - VIEWPORT_MARGIN,
+      )
       setPosition({
         bottom: window.innerHeight - rect.top + POPUP_GAP,
-        right: Math.max(VIEWPORT_MARGIN, window.innerWidth - rect.right),
+        right: Math.min(
+          Math.max(VIEWPORT_MARGIN, window.innerWidth - rect.right),
+          maxRight,
+        ),
       })
     }
     place()
