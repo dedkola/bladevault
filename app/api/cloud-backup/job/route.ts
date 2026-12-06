@@ -5,7 +5,7 @@ import {
   getCloudBackupJobState,
   startCloudBackupJob,
 } from '@/lib/cloud-backup-job'
-import { isDriveConnected } from '@/lib/drive-backup'
+import { getConnectedCloudProvider } from '@/lib/cloud-backup-providers'
 import { reportServerError } from '@/lib/server-error-log'
 
 export const runtime = 'nodejs'
@@ -24,10 +24,11 @@ export async function POST(request: Request) {
   const locked = requireAppUnlock(request)
   if (locked) return locked
 
-  // Backups go to the user's Google Drive, the only cloud destination.
-  if (!(await isDriveConnected())) {
+  // Backups go to the one cloud the user connected: Google Drive or Dropbox.
+  const provider = await getConnectedCloudProvider()
+  if (!provider) {
     return NextResponse.json(
-      { error: 'Connect Google Drive before starting a backup.' },
+      { error: 'Connect Google Drive or Dropbox before starting a backup.' },
       { status: 400 },
     )
   }
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
   try {
     const started = getCloudBackupJobState().status !== 'running'
     return NextResponse.json(
-      { job: startCloudBackupJob(), started },
+      { job: startCloudBackupJob(provider), started },
       { status: 202, headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {

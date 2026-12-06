@@ -9,8 +9,18 @@ import {
   VAULT_GENERATION_HEADER,
 } from '@/lib/vault-access'
 import { VaultOperationBusyError } from '@/lib/vault-operation'
-import { isDriveConnected } from '@/lib/drive-backup'
+import { getConnectedCloudProvider } from '@/lib/cloud-backup-providers'
+import { CLOUD_BACKUP_PROVIDERS } from '@/lib/cloud-backup-shared'
 import { reportServerError } from '@/lib/server-error-log'
+
+async function readExpectedProvider(request: Request) {
+  try {
+    const body = (await request.json()) as { provider?: unknown }
+    return CLOUD_BACKUP_PROVIDERS.find((id) => id === body?.provider) ?? null
+  } catch {
+    return null
+  }
+}
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -30,14 +40,25 @@ export async function POST(request: Request) {
   const generation =
     request.headers.get(VAULT_GENERATION_HEADER) ??
     getVaultAccessState().generation
-  // Restores come from the user's Google Drive, the only cloud source.
-  if (!(await isDriveConnected()))
+  // Restores come from the one cloud the user connected.
+  const provider = await getConnectedCloudProvider()
+  if (!provider)
     return Response.json(
-      { error: 'Connect Google Drive before restoring a backup.' },
+      { error: 'Connect Google Drive or Dropbox before restoring a backup.' },
       { status: 400 },
     )
+  // A page that confirmed a restore from one cloud must not restore from
+  // another that was connected meanwhile, for example in another window.
+  const expected = await readExpectedProvider(request)
+  if (expected && expected !== provider.id)
+    return Response.json(
+      {
+        error: `${provider.label} is now the connected cloud. Reload Settings and confirm the restore again.`,
+      },
+      { status: 409 },
+    )
   try {
-    return Response.json(startCloudRestoreJob(generation), {
+    return Response.json(startCloudRestoreJob(provider, generation), {
       status: 202,
       headers: { 'Cache-Control': 'no-store' },
     })

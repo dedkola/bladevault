@@ -5,6 +5,10 @@ import {
   disconnectDrive,
   getDriveBackupStatus,
 } from '@/lib/drive-backup'
+import {
+  connectedElsewhereMessage,
+  getOtherConnectedCloudProvider,
+} from '@/lib/cloud-backup-providers'
 import { reportServerError } from '@/lib/server-error-log'
 
 export const runtime = 'nodejs'
@@ -39,6 +43,17 @@ export async function POST(request: Request) {
     body = await request.json()
   } catch {
     return Response.json({ error: 'Invalid JSON body.' }, { status: 400 })
+  }
+
+  if (body?.action === 'begin' || body?.action === 'complete') {
+    // Backups go to one cloud at a time.
+    const other = await getOtherConnectedCloudProvider('google-drive')
+    if (other) {
+      return Response.json(
+        { error: connectedElsewhereMessage(other, 'google-drive') },
+        { status: 409, headers: noStore },
+      )
+    }
   }
 
   if (body?.action === 'begin') {

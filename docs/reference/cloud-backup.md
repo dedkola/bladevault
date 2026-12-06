@@ -1,6 +1,6 @@
 # Cloud backup
 
-Cloud backup is optional and keeps local storage as the source of truth. BladeVault backs up to your own Google Drive: connect it from **Settings → Backup & Restore** to upload or restore a complete archive, including images.
+Cloud backup is optional and keeps local storage as the source of truth. BladeVault backs up to your own Google Drive or Dropbox: connect one from **Settings → Backup & Restore** to upload or restore a complete archive, including images. Backups go to one cloud at a time; disconnect one to switch to the other.
 
 ## Connect Google Drive
 
@@ -16,13 +16,22 @@ The backup file travels directly between your BladeVault server and Google Drive
 
 Google Drive backup is not available in the static web version.
 
+## Connect Dropbox
+
+In **Settings → Backup & Restore → Dropbox**, select **Connect Dropbox**. Dropbox opens in a new tab; allow access, copy the code Dropbox shows, and paste it into Settings. BladeVault gets its own app folder in your Dropbox and cannot see anything outside it.
+
+- **Back up** saves one file, `bladevault-data.tar.gz`, in `Apps/<BladeVault app>/` in your Dropbox. Each backup replaces that file; Dropbox keeps earlier versions in the file's version history.
+- **Automatic backup**, **Restore** and **Disconnect** work as they do for Google Drive.
+
+The backup travels directly between your BladeVault server and Dropbox; no BladeVault service is involved. Dropbox sign-in uses PKCE, so the server only needs the public app key in `BLADEVAULT_DROPBOX_APP_KEY`. Without it, Dropbox shows as not available. The Dropbox sign-in is stored next to the Google Drive one in `._bladevault-control` and is never included in a backup.
+
 ## How backups run
 
 Manual and automatic backups run quietly on the local server. You can switch pages or reload the browser while an upload continues; check its status and the date of the backup in Drive in **Settings → Backup & Restore**. Keep the desktop app or self-hosted server running until it finishes.
 
 Automatic backups wait at least 30 seconds after edits settle and use a browser idle slot to start. During an open app session, changes made during a backup are grouped into a later backup. Each backup uploads the whole archive. Backup uploads and restore downloads have no application-imposed speed cap. Completion does not show a popup.
 
-If Google stops accepting the sign-in, for example after you remove BladeVault's access from your Google Account, BladeVault disconnects Google Drive on this device and automatic backup stops until you connect again.
+If Google or Dropbox stops accepting the sign-in, for example after you remove BladeVault's access from your account, BladeVault disconnects that cloud on this device and automatic backup stops until you connect again.
 
 ## How restores run
 
@@ -34,11 +43,11 @@ Safety copies and interrupted-restore recovery files are kept in private `._blad
 
 ## The BladeVault cloud account
 
-Earlier versions could also back up to a BladeVault cloud account. That service has been retired, and its backups can no longer be restored. Use Google Drive or a local ZIP instead.
+Earlier versions could also back up to a BladeVault cloud account. That service has been retired, and its backups can no longer be restored. Use Google Drive, Dropbox or a local ZIP instead.
 
 ## Sign-in service override
 
-Deployments can point Google sign-in at their own service with `NEXT_PUBLIC_BLADEVAULT_AUTH_URL`. Leaving it unset uses `https://auth.bladevault.pro`. You can use the local vault and ZIP backups without connecting Google Drive.
+Deployments can point Google sign-in at their own service with `NEXT_PUBLIC_BLADEVAULT_AUTH_URL`. Leaving it unset uses `https://auth.bladevault.pro`. You can use the local vault and ZIP backups without connecting a cloud.
 
 ## Related
 

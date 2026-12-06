@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -36,6 +37,7 @@ import {
   Bell,
 } from 'lucide-react'
 import { CompareIcon } from '@/components/icons/compare-icon'
+import { FaDropbox } from 'react-icons/fa'
 import { FcGoogle } from 'react-icons/fc'
 import { getApiErrorMessage, readJsonResponse } from '@/lib/api-response'
 import {
@@ -78,6 +80,17 @@ import {
   getDriveBackupStatus,
 } from '@/lib/drive-backup-client'
 import type { DriveBackupStatus } from '@/lib/drive-backup-shared'
+import {
+  beginDropboxConnect,
+  completeDropboxConnect,
+  disconnectDropboxBackup,
+  getDropboxBackupStatus,
+} from '@/lib/dropbox-backup-client'
+import {
+  getCloudBackupProviderLabel,
+  type CloudBackupProviderId,
+  type CloudBackupStatus,
+} from '@/lib/cloud-backup-shared'
 import { ScreenshotBackfill } from '@/components/screenshot-backfill'
 import { AppLockSettings } from '@/components/app-lock-settings'
 import { ClaudeDesktopMcpSettings } from '@/components/claude-desktop-mcp-settings'
@@ -732,12 +745,30 @@ export default function SettingsView() {
     restoreJob.status === 'running' ? 'loading' : restoreJob.status
   const driveBackupPillStatus = backupStatus
   const driveRestorePillStatus = restoreStatus
+  const [driveStatus, setDriveStatus] = useState<DriveBackupStatus | null>(null)
+  const [dropboxStatus, setDropboxStatus] = useState<CloudBackupStatus | null>(
+    null,
+  )
+  // The one connected cloud; jobs fall back to the provider they ran against.
+  const activeCloudProvider: CloudBackupProviderId | null =
+    driveStatus?.connected
+      ? 'google-drive'
+      : dropboxStatus?.connected
+        ? 'dropbox'
+        : null
+  const backupCloudLabel = getCloudBackupProviderLabel(
+    cloudBackupJob.provider ?? activeCloudProvider,
+  )
+  const restoreCloudLabel = getCloudBackupProviderLabel(
+    restoreJob.provider ?? activeCloudProvider,
+  )
   const driveBackupMessage =
     cloudBackupJob.status === 'running'
       ? 'Backing up in the background. You can leave this page.'
       : cloudBackupJob.status === 'error'
-        ? cloudBackupJob.message || 'Google Drive backup failed. Try again.'
-        : 'Backup saved to Google Drive.'
+        ? cloudBackupJob.message ||
+          `${backupCloudLabel} backup failed. Try again.`
+        : `Backup saved to ${backupCloudLabel}.`
   const driveRestoreMessage =
     restoreJob.status === 'running'
       ? restoreJob.phase === 'applying'
@@ -747,11 +778,25 @@ export default function SettingsView() {
           : 'Downloading in the background. You can leave this page; editing is paused.'
       : restoreJob.status === 'error'
         ? restoreJob.message ||
-          'Google Drive restore failed. Your vault was not replaced.'
+          `${restoreCloudLabel} restore failed. Your vault was not replaced.`
         : 'Backup restored successfully.'
-  const [driveStatus, setDriveStatus] = useState<DriveBackupStatus | null>(null)
   const [driveAuthStatus, setDriveAuthStatus] = useState<StatusTone>('idle')
   const [driveAuthMessage, setDriveAuthMessage] = useState('')
+  const [dropboxAuthStatus, setDropboxAuthStatus] = useState<StatusTone>('idle')
+  const [dropboxAuthMessage, setDropboxAuthMessage] = useState('')
+  // Set between opening Dropbox sign-in and pasting the code it shows.
+  const [dropboxPendingState, setDropboxPendingState] = useState<string | null>(
+    null,
+  )
+  const [dropboxCode, setDropboxCode] = useState('')
+  // Return keyboard focus to "Connect Dropbox" when the code form closes.
+  const dropboxConnectButtonRef = useRef<HTMLButtonElement>(null)
+  const dropboxFocusConnectRef = useRef(false)
+  useEffect(() => {
+    if (dropboxPendingState || !dropboxFocusConnectRef.current) return
+    dropboxFocusConnectRef.current = false
+    dropboxConnectButtonRef.current?.focus()
+  }, [dropboxPendingState])
   const [localBackupStatus, setLocalBackupStatus] = useState<StatusTone>('idle')
   const [localBackupMessage, setLocalBackupMessage] = useState('')
   const [localDataStatus, setLocalDataStatus] = useState<StatusTone>('idle')
@@ -1186,7 +1231,7 @@ export default function SettingsView() {
     }
   }
 
-  // Read Google Drive when the tab opens and after a Drive job finishes, so
+  // Read both clouds when the tab opens and after a cloud job finishes, so
   // the stored backup's date and size stay current.
   const driveJobSettled =
     cloudBackupJob.status !== 'running' && restoreJob.status !== 'running'
@@ -1196,6 +1241,13 @@ export default function SettingsView() {
     getDriveBackupStatus()
       .then((status) => {
         if (!cancelled) setDriveStatus(status)
+      })
+      .catch(() => {
+        // Keep the last known state; the next visit to this tab retries.
+      })
+    getDropboxBackupStatus()
+      .then((status) => {
+        if (!cancelled) setDropboxStatus(status)
       })
       .catch(() => {
         // Keep the last known state; the next visit to this tab retries.
@@ -1235,16 +1287,82 @@ export default function SettingsView() {
     }
   }
 
-  const handleDriveRestore = async () => {
+  const handleCloudRestore = async (provider: CloudBackupProviderId) => {
+    const label = getCloudBackupProviderLabel(provider)
     if (
       !window.confirm(
-        'Restore the backup from Google Drive and replace the local database on this device? You can keep browsing while editing is temporarily paused.',
+        `Restore the backup from ${label} and replace the local database on this device? You can keep browsing while editing is temporarily paused.`,
       )
     ) {
       return
     }
 
-    await startRestore()
+    await startRestore(provider)
+  }
+
+  const handleDropboxConnectStart = async () => {
+    // Open the tab synchronously so popup blockers allow it.
+    const tab = window.open('about:blank', '_blank')
+    setDropboxAuthStatus('loading')
+    setDropboxAuthMessage('Opening Dropbox sign-in...')
+    try {
+      const { authorizeUrl, state } = await beginDropboxConnect()
+      if (tab) {
+        tab.opener = null
+        tab.location.href = authorizeUrl
+      } else if (!window.open(authorizeUrl, '_blank', 'noopener')) {
+        throw new Error('Popup was blocked. Allow popups and try again.')
+      }
+      setDropboxPendingState(state)
+      setDropboxCode('')
+      setDropboxAuthStatus('idle')
+      setDropboxAuthMessage('')
+    } catch (error) {
+      tab?.close()
+      setDropboxAuthStatus('error')
+      setDropboxAuthMessage(
+        error instanceof Error ? error.message : 'Dropbox sign-in failed.',
+      )
+    }
+  }
+
+  const handleDropboxConnectFinish = async () => {
+    if (!dropboxPendingState || !dropboxCode.trim()) return
+    setDropboxAuthStatus('loading')
+    setDropboxAuthMessage('Connecting Dropbox...')
+    try {
+      setDropboxStatus(
+        await completeDropboxConnect(dropboxPendingState, dropboxCode),
+      )
+      setDropboxPendingState(null)
+      setDropboxCode('')
+      setDropboxAuthStatus('success')
+      setDropboxAuthMessage('Dropbox is connected.')
+    } catch (error) {
+      // Each code works once; start over after a rejected code.
+      dropboxFocusConnectRef.current = true
+      setDropboxPendingState(null)
+      setDropboxCode('')
+      setDropboxAuthStatus('error')
+      setDropboxAuthMessage(
+        error instanceof Error ? error.message : 'Dropbox sign-in failed.',
+      )
+    }
+  }
+
+  const handleDropboxDisconnect = async () => {
+    try {
+      setDropboxStatus(await disconnectDropboxBackup())
+      setDropboxAuthStatus('idle')
+      setDropboxAuthMessage('')
+    } catch (error) {
+      setDropboxAuthStatus('error')
+      setDropboxAuthMessage(
+        error instanceof Error
+          ? error.message
+          : 'Could not disconnect Dropbox.',
+      )
+    }
   }
 
   const handleLocalBackupDownload = async () => {
@@ -1830,6 +1948,187 @@ export default function SettingsView() {
     return `${base}-${counter}`
   }
 
+  // Google Drive and Dropbox share one layout. Only one cloud is connected at
+  // a time, so the backup and restore controls and job progress appear in the
+  // connected provider's section.
+  const renderCloudSection = ({
+    id,
+    status,
+    description,
+    unavailable,
+    authStatus,
+    authMessage,
+    onDisconnect,
+    connect,
+  }: {
+    id: CloudBackupProviderId
+    status: CloudBackupStatus | null
+    description: string
+    unavailable: string
+    authStatus: StatusTone
+    authMessage: string
+    onDisconnect: () => void
+    connect: ReactNode
+  }) => {
+    const label = getCloudBackupProviderLabel(id)
+    if (!status) {
+      return (
+        <SettingsSection title={label}>
+          <div className="py-3">
+            <StatusPill status="loading" message={`Checking ${label}…`} quiet />
+          </div>
+        </SettingsSection>
+      )
+    }
+    if (!status.available) {
+      return (
+        <SettingsSection title={label}>
+          <SettingsRow label="Not available here" description={unavailable} />
+        </SettingsSection>
+      )
+    }
+    const otherProvider =
+      activeCloudProvider && activeCloudProvider !== id
+        ? activeCloudProvider
+        : null
+    const showsJobs = activeCloudProvider === id
+    return (
+      <SettingsSection title={label} description={description}>
+        {status.connected ? (
+          <>
+            <SettingsRow
+              label={`${label} connected`}
+              description={
+                status.file
+                  ? `Backup in ${label}: ${[
+                      formatSyncTime(
+                        status.file.modifiedTime,
+                        settings?.timeFormat,
+                      ),
+                      formatBackupSize(status.file.size),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}`
+                  : status.message || `No backup in ${label} yet.`
+              }
+            >
+              <Button
+                variant="outline"
+                className={`${settingsSecondaryButtonClassName} rounded-lg`}
+                onClick={onDisconnect}
+                disabled={
+                  backupStatus === 'loading' || restoreStatus === 'loading'
+                }
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Disconnect
+              </Button>
+            </SettingsRow>
+
+            <SettingsRow
+              label={`Back up to ${label}`}
+              description={`Replaces the backup file in your ${label}.`}
+            >
+              <Button
+                variant="outline"
+                className={`${settingsSecondaryButtonClassName} rounded-lg`}
+                onClick={() => void startVaultBackup()}
+                disabled={
+                  isVaultReadOnly ||
+                  backupStatus === 'loading' ||
+                  restoreStatus === 'loading' ||
+                  localBackupStatus === 'loading'
+                }
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Backup
+              </Button>
+            </SettingsRow>
+
+            <SettingsRow
+              inline
+              label={`Automatic backup to ${label}`}
+              description={`Back up to ${label} quietly after edits settle, without notifications.`}
+            >
+              <SettingsSwitch
+                checked={settings?.driveAutoBackupEnabled ?? false}
+                onCheckedChange={handleDriveAutoBackupToggle}
+                disabled={isVaultReadOnly}
+                aria-label={`Enable automatic backup to ${label}`}
+              />
+            </SettingsRow>
+
+            <SettingsRow
+              label={`Restore from ${label}`}
+              description="Replaces the local data on this device."
+            >
+              <Button
+                variant="outline"
+                className={`${settingsSecondaryButtonClassName} rounded-lg`}
+                onClick={() => void handleCloudRestore(id)}
+                disabled={
+                  !status.file ||
+                  isVaultReadOnly ||
+                  restoreStatus === 'loading' ||
+                  backupStatus === 'loading'
+                }
+              >
+                {driveRestorePillStatus === 'loading' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                Restore
+              </Button>
+            </SettingsRow>
+          </>
+        ) : otherProvider ? (
+          <SettingsRow
+            label="Not connected"
+            description={`Backups go to one cloud at a time. Disconnect ${getCloudBackupProviderLabel(otherProvider)} to use ${label} instead.`}
+          />
+        ) : (
+          connect
+        )}
+
+        {authStatus !== 'idle' &&
+        !(
+          authStatus === 'success' &&
+          showsJobs &&
+          (driveBackupPillStatus !== 'idle' ||
+            driveRestorePillStatus !== 'idle')
+        ) ? (
+          <div
+            className="py-3"
+            role={authStatus === 'error' ? 'alert' : 'status'}
+          >
+            <StatusPill status={authStatus} message={authMessage} />
+          </div>
+        ) : null}
+
+        {showsJobs && driveBackupPillStatus !== 'idle' ? (
+          <div className="py-3">
+            <StatusPill
+              status={driveBackupPillStatus}
+              message={driveBackupMessage}
+              quiet
+            />
+          </div>
+        ) : null}
+
+        {showsJobs && driveRestorePillStatus !== 'idle' ? (
+          <div className="py-3">
+            <StatusPill
+              status={driveRestorePillStatus}
+              message={driveRestoreMessage}
+              quiet
+            />
+          </div>
+        ) : null}
+      </SettingsSection>
+    )
+  }
+
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
       {isLoading ? (
@@ -2029,176 +2328,120 @@ export default function SettingsView() {
 
               {activeTab === 'backup' && (
                 <div className="settings-grid">
-                  {!driveStatus ? (
-                    <SettingsSection title="Google Drive">
-                      <div className="py-3">
-                        <StatusPill
-                          status="loading"
-                          message="Checking Google Drive…"
-                          quiet
-                        />
-                      </div>
-                    </SettingsSection>
-                  ) : null}
-
-                  {driveStatus && !driveStatus.available ? (
-                    <SettingsSection title="Google Drive">
+                  {renderCloudSection({
+                    id: 'google-drive',
+                    status: driveStatus,
+                    description:
+                      'Keep one backup file in your own Google Drive. BladeVault can only see the files it creates there.',
+                    unavailable:
+                      'Google Drive backup needs the desktop app or a self-hosted server. Use Local backup below for a portable ZIP.',
+                    authStatus: driveAuthStatus,
+                    authMessage: driveAuthMessage,
+                    onDisconnect: handleDriveDisconnect,
+                    connect: (
                       <SettingsRow
-                        label="Not available here"
-                        description="Google Drive backup needs the desktop app or a self-hosted server. Use Local backup below for a portable ZIP."
-                      />
-                    </SettingsSection>
-                  ) : null}
+                        label="Not connected"
+                        description={
+                          driveStatus?.message ||
+                          'Sign in with Google to store a backup in your Drive.'
+                        }
+                      >
+                        <Button
+                          className={`${settingsPrimaryButtonClassName} rounded-lg`}
+                          onClick={handleDriveConnect}
+                          disabled={driveAuthStatus === 'loading'}
+                        >
+                          <FcGoogle className="h-4 w-4" />
+                          Connect Google Drive
+                        </Button>
+                      </SettingsRow>
+                    ),
+                  })}
 
-                  {driveStatus?.available ? (
-                    <SettingsSection
-                      title="Google Drive"
-                      description="Keep one backup file in your own Google Drive. BladeVault can only see the files it creates there."
-                    >
-                      {driveStatus.connected ? (
-                        <>
-                          <SettingsRow
-                            label="Google Drive connected"
-                            description={
-                              driveStatus.file
-                                ? `Backup in Drive: ${[
-                                    formatSyncTime(
-                                      driveStatus.file.modifiedTime,
-                                      settings.timeFormat,
-                                    ),
-                                    formatBackupSize(driveStatus.file.size),
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' · ')}`
-                                : driveStatus.message ||
-                                  'No backup in Drive yet.'
-                            }
-                          >
-                            <Button
-                              variant="outline"
-                              className={`${settingsSecondaryButtonClassName} rounded-lg`}
-                              onClick={handleDriveDisconnect}
-                              disabled={
-                                backupStatus === 'loading' ||
-                                restoreStatus === 'loading'
-                              }
-                            >
-                              <LogOut className="h-3.5 w-3.5" />
-                              Disconnect
-                            </Button>
-                          </SettingsRow>
-
-                          <SettingsRow
-                            label="Back up to Google Drive"
-                            description="Replaces the backup file in your Drive."
-                          >
-                            <Button
-                              variant="outline"
-                              className={`${settingsSecondaryButtonClassName} rounded-lg`}
-                              onClick={() => void startVaultBackup()}
-                              disabled={
-                                isVaultReadOnly ||
-                                backupStatus === 'loading' ||
-                                restoreStatus === 'loading' ||
-                                localBackupStatus === 'loading'
-                              }
-                            >
-                              <Upload className="h-3.5 w-3.5" />
-                              Backup
-                            </Button>
-                          </SettingsRow>
-
-                          <SettingsRow
-                            inline
-                            label="Automatic backup to Google Drive"
-                            description="Back up to Drive quietly after edits settle, without notifications."
-                          >
-                            <SettingsSwitch
-                              checked={settings.driveAutoBackupEnabled}
-                              onCheckedChange={handleDriveAutoBackupToggle}
-                              disabled={isVaultReadOnly}
-                              aria-label="Enable automatic backup to Google Drive"
-                            />
-                          </SettingsRow>
-
-                          <SettingsRow
-                            label="Restore from Google Drive"
-                            description="Replaces the local data on this device."
-                          >
-                            <Button
-                              variant="outline"
-                              className={`${settingsSecondaryButtonClassName} rounded-lg`}
-                              onClick={handleDriveRestore}
-                              disabled={
-                                !driveStatus.file ||
-                                isVaultReadOnly ||
-                                restoreStatus === 'loading' ||
-                                backupStatus === 'loading'
-                              }
-                            >
-                              {driveRestorePillStatus === 'loading' ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Download className="h-3.5 w-3.5" />
-                              )}
-                              Restore
-                            </Button>
-                          </SettingsRow>
-                        </>
-                      ) : (
+                  {renderCloudSection({
+                    id: 'dropbox',
+                    status: dropboxStatus,
+                    description:
+                      'Keep one backup file in a BladeVault app folder in your Dropbox. BladeVault cannot see anything outside that folder.',
+                    unavailable:
+                      'Dropbox backup needs the desktop app or a self-hosted server with a Dropbox app key. Use Local backup below for a portable ZIP.',
+                    authStatus: dropboxAuthStatus,
+                    authMessage: dropboxAuthMessage,
+                    onDisconnect: handleDropboxDisconnect,
+                    connect: dropboxPendingState ? (
+                      <>
                         <SettingsRow
-                          label="Not connected"
-                          description={
-                            driveStatus.message ||
-                            'Sign in with Google to store a backup in your Drive.'
-                          }
+                          label="Paste the Dropbox code"
+                          description="Allow access in the Dropbox tab, then paste the code Dropbox shows."
                         >
                           <Button
-                            className={`${settingsPrimaryButtonClassName} rounded-lg`}
-                            onClick={handleDriveConnect}
-                            disabled={driveAuthStatus === 'loading'}
+                            type="button"
+                            variant="outline"
+                            className={`${settingsSecondaryButtonClassName} rounded-lg`}
+                            disabled={dropboxAuthStatus === 'loading'}
+                            onClick={() => {
+                              setDropboxPendingState(null)
+                              setDropboxCode('')
+                              dropboxFocusConnectRef.current = true
+                            }}
                           >
-                            <FcGoogle className="h-4 w-4" />
-                            Connect Google Drive
+                            Cancel
                           </Button>
                         </SettingsRow>
-                      )}
-
-                      {driveAuthStatus !== 'idle' &&
-                      !(
-                        driveAuthStatus === 'success' &&
-                        (driveBackupPillStatus !== 'idle' ||
-                          driveRestorePillStatus !== 'idle')
-                      ) ? (
-                        <div className="py-3">
-                          <StatusPill
-                            status={driveAuthStatus}
-                            message={driveAuthMessage}
-                          />
+                        <div className="settings-reveal">
+                          <form
+                            className="flex flex-col gap-2 sm:flex-row"
+                            onSubmit={(event) => {
+                              event.preventDefault()
+                              void handleDropboxConnectFinish()
+                            }}
+                          >
+                            <Input
+                              aria-label="Dropbox code"
+                              className="h-8 min-w-0 flex-1 rounded-lg border-border bg-background font-mono text-xs shadow-none dark:border-input"
+                              value={dropboxCode}
+                              onChange={(event) =>
+                                setDropboxCode(event.target.value)
+                              }
+                              disabled={dropboxAuthStatus === 'loading'}
+                              autoFocus
+                              autoComplete="off"
+                              spellCheck={false}
+                              placeholder="Dropbox code"
+                            />
+                            <Button
+                              type="submit"
+                              className={`${settingsPrimaryButtonClassName} rounded-lg`}
+                              disabled={
+                                !dropboxCode.trim() ||
+                                dropboxAuthStatus === 'loading'
+                              }
+                            >
+                              Connect
+                            </Button>
+                          </form>
                         </div>
-                      ) : null}
-
-                      {driveBackupPillStatus !== 'idle' ? (
-                        <div className="py-3">
-                          <StatusPill
-                            status={driveBackupPillStatus}
-                            message={driveBackupMessage}
-                            quiet
-                          />
-                        </div>
-                      ) : null}
-
-                      {driveRestorePillStatus !== 'idle' ? (
-                        <div className="py-3">
-                          <StatusPill
-                            status={driveRestorePillStatus}
-                            message={driveRestoreMessage}
-                            quiet
-                          />
-                        </div>
-                      ) : null}
-                    </SettingsSection>
-                  ) : null}
+                      </>
+                    ) : (
+                      <SettingsRow
+                        label="Not connected"
+                        description={
+                          dropboxStatus?.message ||
+                          'Sign in with Dropbox to store a backup in your Dropbox.'
+                        }
+                      >
+                        <Button
+                          ref={dropboxConnectButtonRef}
+                          className={`${settingsPrimaryButtonClassName} rounded-lg`}
+                          onClick={() => void handleDropboxConnectStart()}
+                          disabled={dropboxAuthStatus === 'loading'}
+                        >
+                          <FaDropbox className="h-4 w-4" />
+                          Connect Dropbox
+                        </Button>
+                      </SettingsRow>
+                    ),
+                  })}
 
                   <SettingsSection
                     title="Local backup"

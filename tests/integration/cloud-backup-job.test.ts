@@ -8,6 +8,7 @@ import {
   getCloudBackupJobState,
   startCloudBackupJob,
 } from '@/lib/cloud-backup-job'
+import { getCloudBackupProvider } from '@/lib/cloud-backup-providers'
 import { IDLE_CLOUD_BACKUP_JOB } from '@/lib/cloud-backup-shared'
 import { setAppLockPassword } from '@/lib/app-lock'
 import { getLocalDb } from '@/lib/local-db'
@@ -30,6 +31,7 @@ const { isDriveConnected, uploadDriveBackup } = vi.hoisted(() => ({
 
 vi.mock('@/lib/drive-backup', () => ({ isDriveConnected, uploadDriveBackup }))
 
+const drive = getCloudBackupProvider('google-drive')
 let vault: TempVault
 let temporaryDirectories: string[]
 const input: CreateKnifeInput = {
@@ -213,7 +215,7 @@ describe('server-owned cloud backup job', () => {
       uploaded = archive
     })
 
-    startCloudBackupJob()
+    startCloudBackupJob(drive)
     await waitForJob('success')
     expect(containsLegacyCloudSecret(gunzipSync(uploaded!))).toBe(false)
     expect(
@@ -228,7 +230,7 @@ describe('server-owned cloud backup job', () => {
       throw new Error('Google Drive upload failed (503).')
     })
     stubDriveUpload(upload)
-    const first = startCloudBackupJob()
+    const first = startCloudBackupJob(drive)
     const failed = await waitForJob('error')
     expect(failed).toMatchObject({
       id: first.id,
@@ -248,7 +250,7 @@ describe('server-owned cloud backup job', () => {
     ])
 
     upload.mockImplementationOnce(async () => {})
-    const retry = startCloudBackupJob()
+    const retry = startCloudBackupJob(drive)
     expect(retry.id).not.toBe(first.id)
     await waitForJob('success')
     expect(upload).toHaveBeenCalledTimes(2)
@@ -259,14 +261,14 @@ describe('server-owned cloud backup job', () => {
 
   it('notes finished backups in the Inbox only when turned on', async () => {
     stubDriveUpload(async () => {})
-    startCloudBackupJob()
+    startCloudBackupJob(drive)
     await waitForJob('success')
     expect(await getSystemMessages()).toEqual([])
 
     saveSettings({ backupNotifications: { backup: true, restore: false } })
-    startCloudBackupJob()
+    startCloudBackupJob(drive)
     await waitForJob('success')
-    startCloudBackupJob()
+    startCloudBackupJob(drive)
     await waitForJob('success')
     // A newer backup replaces the open note instead of counting up.
     const notes = (await getSystemMessages()).filter(
@@ -308,7 +310,7 @@ describe('server-owned cloud backup job', () => {
         },
       )
 
-      startCloudBackupJob()
+      startCloudBackupJob(drive)
       await waitForJob('success')
       expect(mutated).toBe(true)
       await expect(
@@ -348,7 +350,7 @@ describe('server-owned cloud backup job', () => {
     stubDriveUpload(async (archive) => {
       uploaded = archive
     })
-    startCloudBackupJob()
+    startCloudBackupJob(drive)
     await waitForJob('success')
     expect(attempts).toBe(2)
     const restored = await archiveRoute.PUT(
@@ -390,7 +392,7 @@ describe('server-owned cloud backup job', () => {
       uploaded = archive
     })
 
-    startCloudBackupJob()
+    startCloudBackupJob(drive)
     await waitForJob('success')
     const restored = await archiveRoute.PUT(
       new Request('http://localhost/api/cloud-backup/archive', {
@@ -439,7 +441,7 @@ describe('server-owned cloud backup job', () => {
     stubDriveUpload(async (archive) => {
       uploaded = archive
     })
-    startCloudBackupJob()
+    startCloudBackupJob(drive)
     await waitForJob('success')
     expect(backup).toHaveBeenCalledTimes(2)
     const restored = await archiveRoute.PUT(
@@ -472,7 +474,7 @@ describe('server-owned cloud backup job', () => {
     stubDriveUpload(async (archive) => {
       uploaded = archive
     })
-    startCloudBackupJob()
+    startCloudBackupJob(drive)
     await waitForJob('success')
     expect(clone).toHaveBeenCalled()
     const restored = await archiveRoute.PUT(
@@ -492,7 +494,7 @@ describe('server-owned cloud backup job', () => {
     const storage = new LocalStorage()
     const knife = await storage.createKnife(input)
     await fs.unlink(path.join(vault.dataDir, 'images', knife.images[0]))
-    startCloudBackupJob()
+    startCloudBackupJob(drive)
     await waitForJob('error')
     expect(uploadDriveBackup).not.toHaveBeenCalled()
     await expectTemporaryFilesRemoved()
@@ -517,7 +519,7 @@ describe('server-owned cloud backup job', () => {
       refreshing = true
       await tokenGate
     })
-    startCloudBackupJob()
+    startCloudBackupJob(drive)
     await vi.waitFor(() => {
       expect(refreshing).toBe(true)
     })

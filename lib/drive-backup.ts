@@ -1,10 +1,16 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import fs from 'node:fs/promises'
-import path from 'node:path'
 import { PassThrough, Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { DEFAULT_CLOUD_AUTH_URL, normalizeCloudUrl } from '@/lib/cloud-backup'
+import { MAX_CLOUD_ARCHIVE_BYTES } from '@/lib/cloud-backup-shared'
+import {
+  readCloudCredentials,
+  removeCloudCredentials,
+  writeCloudCredentials,
+  type CloudCredentials,
+} from '@/lib/cloud-credentials'
 import {
   DRIVE_BACKUP_FILE_NAME,
   DRIVE_BACKUP_FOLDER_NAME,
@@ -13,7 +19,6 @@ import {
 } from '@/lib/drive-backup-shared'
 import { getLocalDataDirPath } from '@/lib/local-db'
 import { RestoreSizeLimitStream } from '@/lib/restore-size-limit-stream'
-import { getVaultControlDir } from '@/lib/vault-access'
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3'
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3'
@@ -21,9 +26,8 @@ const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 const FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
 const CREDENTIALS_FILE = 'drive-credentials.json'
 const PENDING_CONNECT_TTL_MS = 10 * 60 * 1000
-const MAX_ARCHIVE_BYTES = 20 * 1024 * 1024 * 1024
+const MAX_ARCHIVE_BYTES = MAX_CLOUD_ARCHIVE_BYTES
 
-type DriveCredentials = { refreshToken: string; connectedAt: string }
 type PendingConnect = { verifier: string; dataDir: string; createdAt: number }
 type CachedAccessToken = { token: string; expiresAt: number }
 type DriveRuntime = {
@@ -64,48 +68,16 @@ function getAuthUrl(): string {
   )
 }
 
-function credentialsPath(dataDir: string): string {
-  return path.join(getVaultControlDir(dataDir), CREDENTIALS_FILE)
-}
+const readCredentials = (dataDir: string) =>
+  readCloudCredentials(dataDir, CREDENTIALS_FILE)
 
-// Credentials live in the private control folder: it is excluded from backup
-// archives and survives a restore, so a backup never carries Drive access.
-async function readCredentials(
-  dataDir: string,
-): Promise<DriveCredentials | null> {
-  try {
-    const parsed = JSON.parse(
-      await fs.readFile(credentialsPath(dataDir), 'utf8'),
-    ) as Partial<DriveCredentials>
-    if (typeof parsed.refreshToken !== 'string' || !parsed.refreshToken)
-      return null
-    return {
-      refreshToken: parsed.refreshToken,
-      connectedAt:
-        typeof parsed.connectedAt === 'string' ? parsed.connectedAt : '',
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    if (error instanceof SyntaxError) return null
-    throw error
-  }
-}
-
-async function writeCredentials(dataDir: string, value: DriveCredentials) {
-  const filePath = credentialsPath(dataDir)
-  await fs.mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 })
-  const temporaryPath = `${filePath}.${randomUUID()}.tmp`
-  try {
-    await fs.writeFile(temporaryPath, JSON.stringify(value), { mode: 0o600 })
-    await fs.rename(temporaryPath, filePath)
-  } finally {
-    await fs.rm(temporaryPath, { force: true })
-  }
+async function writeCredentials(dataDir: string, value: CloudCredentials) {
+  await writeCloudCredentials(dataDir, CREDENTIALS_FILE, value)
 }
 
 async function removeCredentials(dataDir: string) {
   runtime().accessTokens.delete(dataDir)
-  await fs.rm(credentialsPath(dataDir), { force: true })
+  await removeCloudCredentials(dataDir, CREDENTIALS_FILE)
 }
 
 export async function isDriveConnected(

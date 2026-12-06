@@ -23,6 +23,7 @@ function announceConnection(connected: boolean) {
 async function readStatus(
   response: Response,
   fallback: string,
+  announce = true,
 ): Promise<DriveBackupStatus> {
   const data = await readJsonResponse<
     Partial<DriveBackupStatus> & { error?: string }
@@ -30,7 +31,7 @@ async function readStatus(
   if (!response.ok || typeof data.connected !== 'boolean') {
     throw new Error(getApiErrorMessage(data, fallback))
   }
-  announceConnection(data.connected)
+  if (announce) announceConnection(data.connected)
   return {
     available: data.available !== false,
     connected: data.connected,
@@ -45,7 +46,15 @@ export async function getDriveBackupStatus(): Promise<DriveBackupStatus> {
   })
   // Targets without a local server have no Google Drive backup.
   if (response.status === 404) return DRIVE_BACKUP_UNAVAILABLE
-  return readStatus(response, 'Could not read Google Drive status.')
+  // Reading Drive status must not announce "disconnected" while Dropbox is
+  // the connected cloud, so only a connected Drive announces.
+  const status = await readStatus(
+    response,
+    'Could not read Google Drive status.',
+    false,
+  )
+  if (status.connected) announceConnection(true)
+  return status
 }
 
 // Reads only whether this device holds a Drive sign-in, without contacting

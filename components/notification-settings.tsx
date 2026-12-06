@@ -371,18 +371,19 @@ export function NotificationSettings({
           <>
             <SettingsRow
               inline
-              label="Google Drive backup finished"
+              label="Cloud backup finished"
               description={
                 <>
-                  Add an Inbox message each time a backup to Google Drive
-                  finishes, including automatic ones. A newer backup replaces
-                  the last message. Failed backups always show. Set up Drive in{' '}
+                  Add an Inbox message each time a backup to Google Drive or
+                  Dropbox finishes, including automatic ones. A newer backup
+                  replaces the last message. Failed backups always show. Set up
+                  cloud backup in{' '}
                   <SettingsLink tab="backup">Backup</SettingsLink>.
                 </>
               }
             >
               <SettingsSwitch
-                aria-label="Inbox message when a Google Drive backup finishes"
+                aria-label="Inbox message when a cloud backup finishes"
                 checked={backupNotifications.backup}
                 disabled={backupNotificationsDisabled}
                 onCheckedChange={(backup) =>
@@ -392,11 +393,11 @@ export function NotificationSettings({
             </SettingsRow>
             <SettingsRow
               inline
-              label="Restored from Google Drive"
-              description="Add an Inbox message after your vault is restored from a Google Drive backup, so you can see when it happened."
+              label="Restored from the cloud"
+              description="Add an Inbox message after your vault is restored from a Google Drive or Dropbox backup, so you can see when it happened."
             >
               <SettingsSwitch
-                aria-label="Inbox message after a restore from Google Drive"
+                aria-label="Inbox message after a restore from the cloud"
                 checked={backupNotifications.restore}
                 disabled={backupNotificationsDisabled}
                 onCheckedChange={(restore) =>

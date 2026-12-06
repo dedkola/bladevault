@@ -21,16 +21,15 @@ import {
   VAULT_EXTERNAL_CHANGE_EVENT,
 } from '@/lib/vault-client-state'
 
-const { getCloudBackupJob, getDriveConnected, startCloudBackupArchive } =
+const { getCloudBackupJob, getCloudConnected, startCloudBackupArchive } =
   vi.hoisted(() => ({
     getCloudBackupJob: vi.fn(),
-    getDriveConnected: vi.fn(),
+    getCloudConnected: vi.fn(),
     startCloudBackupArchive: vi.fn(),
   }))
 
-vi.mock('@/lib/drive-backup-client', () => ({ getDriveConnected }))
-
 vi.mock('@/lib/cloud-backup-client', () => ({
+  getCloudConnected,
   getCloudBackupJob,
   startCloudBackupArchive,
 }))
@@ -115,7 +114,7 @@ describe('KnivesProvider background backup', () => {
     setVaultClientState(INITIAL_VAULT_CLIENT_STATE)
     serverJob = { ...IDLE_CLOUD_BACKUP_JOB }
     getCloudBackupJob.mockReset().mockImplementation(async () => serverJob)
-    getDriveConnected.mockReset().mockResolvedValue(true)
+    getCloudConnected.mockReset().mockResolvedValue(true)
     startCloudBackupArchive.mockReset().mockImplementation(async () => {
       serverJob = {
         ...IDLE_CLOUD_BACKUP_JOB,
@@ -452,7 +451,7 @@ describe('KnivesProvider background backup', () => {
     }
 
     it('does not back up until Google Drive is connected', async () => {
-      getDriveConnected.mockResolvedValue(false)
+      getCloudConnected.mockResolvedValue(false)
       await renderProvider()
 
       await clickButton('Edit')
@@ -479,7 +478,7 @@ describe('KnivesProvider background backup', () => {
       await renderProvider()
       await clickButton('Edit')
       await advanceTime(30_000)
-      expect(getDriveConnected).toHaveBeenCalledOnce()
+      expect(getCloudConnected).toHaveBeenCalledOnce()
 
       serverJob = {
         ...serverJob,
@@ -487,11 +486,11 @@ describe('KnivesProvider background backup', () => {
         phase: null,
         message: 'Google Drive access is no longer valid.',
       }
-      getDriveConnected.mockResolvedValue(false)
+      getCloudConnected.mockResolvedValue(false)
       await advanceTime(5_000)
 
       expect(screen.getByTestId('backup-status')).toHaveTextContent('error')
-      expect(getDriveConnected).toHaveBeenCalledTimes(2)
+      expect(getCloudConnected).toHaveBeenCalledTimes(2)
 
       await clickButton('Edit')
       await advanceTime(60_000)
@@ -515,7 +514,7 @@ describe('KnivesProvider external vault changes', () => {
     token = 'gen:1:0'
     brand = 'Before'
     knivesFetches = 0
-    getDriveConnected.mockReset().mockResolvedValue(false)
+    getCloudConnected.mockReset().mockResolvedValue(false)
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {

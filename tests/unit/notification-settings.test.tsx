@@ -165,7 +165,7 @@ it('shows the desktop notification switch inside System notifications', async ()
 it('turns on Google Drive backup and restore Inbox messages', async () => {
   const { onBackupNotificationsChange } = renderSettings()
   const backup = screen.getByRole('switch', {
-    name: 'Inbox message when a Google Drive backup finishes',
+    name: 'Inbox message when a cloud backup finishes',
   })
   expect(backup).not.toBeChecked()
   await userEvent.click(backup)
@@ -175,7 +175,7 @@ it('turns on Google Drive backup and restore Inbox messages', async () => {
   })
   await userEvent.click(
     screen.getByRole('switch', {
-      name: 'Inbox message after a restore from Google Drive',
+      name: 'Inbox message after a restore from the cloud',
     }),
   )
   expect(onBackupNotificationsChange).toHaveBeenLastCalledWith({

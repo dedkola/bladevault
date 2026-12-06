@@ -1,14 +1,14 @@
 /**
  * App events that land in the Inbox next to care reminders, such as a failed
- * Google Drive backup or store pages price monitoring cannot read. Each kind
+ * cloud backup or store pages price monitoring cannot read. Each kind
  * keeps at most one open message: a repeat of the same problem updates it
  * instead of piling up new ones.
  */
 export type SystemMessageKind =
   | 'backup-failed'
-  /** Opt-in note that a Google Drive backup finished; each replaces the last. */
+  /** Opt-in note that a cloud backup finished; each replaces the last. */
   | 'backup-success'
-  /** Opt-in note that the vault was restored from Google Drive. */
+  /** Opt-in note that the vault was restored from Google Drive or Dropbox. */
   | 'restore-success'
   | 'price-attention'
   /** The daily AI summary of price monitoring; each day replaces the last. */

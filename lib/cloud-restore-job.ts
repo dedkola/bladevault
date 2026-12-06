@@ -4,11 +4,12 @@ import fsp from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { prepareCloudRestoreArchive } from '@/lib/cloud-restore-archive'
+import type { CloudBackupProvider } from '@/lib/cloud-backup-providers'
+import { CLOUD_BACKUP_PROVIDERS } from '@/lib/cloud-backup-shared'
 import {
   IDLE_CLOUD_RESTORE_JOB,
   type CloudRestoreJobState,
 } from '@/lib/cloud-restore-shared'
-import { downloadDriveBackup } from '@/lib/drive-backup'
 import { replaceLocalDataFromDirectory } from '@/lib/local-data-restore'
 import { getLocalDataDirPath } from '@/lib/local-db'
 import { getSettings } from '@/lib/settings'
@@ -86,6 +87,11 @@ export function getCloudRestoreJobState(): CloudRestoreJobState {
     }
     // Only public status is stored. Credentials never enter the status record.
     void ownerPid
+    if (
+      saved.provider !== undefined &&
+      !CLOUD_BACKUP_PROVIDERS.some((id) => id === saved.provider)
+    )
+      saved.provider = null
     return saved
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
@@ -97,14 +103,17 @@ export function getCloudRestoreJobState(): CloudRestoreJobState {
  * Notes a finished restore in the restored vault's Inbox. The choice is read
  * before the restore, since the backup brings its own settings with it.
  */
-async function recordRestoreSuccess(dataDir: string) {
+async function recordRestoreSuccess(
+  dataDir: string,
+  provider: CloudBackupProvider,
+) {
   if (getLocalDataDirPath() !== dataDir) return
   try {
     await resolveSystemMessages('restore-success')
     await reportSystemMessage({
       kind: 'restore-success',
-      title: 'Restored from Google Drive',
-      detail: 'Your collection and photos were replaced with the Drive backup.',
+      title: `Restored from ${provider.label}`,
+      detail: `Your collection and photos were replaced with the ${provider.label} backup.`,
     })
   } catch {
     // The Inbox is a convenience; the job state still reports the result.
@@ -113,6 +122,7 @@ async function recordRestoreSuccess(dataDir: string) {
 
 async function runJob(
   job: CloudRestoreJobState,
+  provider: CloudBackupProvider,
   dataDir: string,
   lease: VaultRestoreLease,
   notifyOnSuccess: boolean,
@@ -124,7 +134,7 @@ async function runJob(
       path.join(os.tmpdir(), 'bladevault-cloud-restore-'),
     )
     const archivePath = path.join(tempRoot, 'backup.tar.gz')
-    await downloadDriveBackup(archivePath, dataDir)
+    await provider.download(archivePath, dataDir)
     job.phase = 'validating'
     saveJob(job, dataDir)
     const sourceDir = await prepareCloudRestoreArchive(
@@ -149,13 +159,15 @@ async function runJob(
     })
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : 'Google Drive restore failed.'
+      error instanceof Error
+        ? error.message
+        : `${provider.label} restore failed.`
     Object.assign(job, { status: 'error', phase: null, message })
   } finally {
     lease.release()
     // Vault writes wait for the restore lease, so the note goes in after it.
     if (job.status === 'success' && notifyOnSuccess)
-      await recordRestoreSuccess(dataDir)
+      await recordRestoreSuccess(dataDir, provider)
     if (tempRoot)
       await fsp.rm(tempRoot, { recursive: true, force: true }).catch(() => {})
     try {
@@ -166,7 +178,10 @@ async function runJob(
   }
 }
 
-export function startCloudRestoreJob(expectedGeneration?: string): {
+export function startCloudRestoreJob(
+  provider: CloudBackupProvider,
+  expectedGeneration?: string,
+): {
   job: CloudRestoreJobState
   started: boolean
 } {
@@ -196,6 +211,7 @@ export function startCloudRestoreJob(expectedGeneration?: string): {
     id: randomUUID(),
     status: 'running',
     phase: 'downloading',
+    provider: provider.id,
   }
   try {
     saveJob(job, dataDir, true)
@@ -208,7 +224,7 @@ export function startCloudRestoreJob(expectedGeneration?: string): {
   // The Node process owns the job. The initiating request and Settings component
   // can disappear without stopping an accepted restore.
   setImmediate(() => {
-    void runJob(job, dataDir, lease, notifyOnSuccess)
+    void runJob(job, provider, dataDir, lease, notifyOnSuccess)
       .finally(releaseOperation)
       .catch(() => {})
   })

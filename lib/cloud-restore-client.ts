@@ -1,6 +1,7 @@
 'use client'
 
 import { getApiErrorMessage, readJsonResponse } from '@/lib/api-response'
+import type { CloudBackupProviderId } from '@/lib/cloud-backup-shared'
 import type { CloudRestoreJobState } from '@/lib/cloud-restore-shared'
 import { VAULT_GENERATION_HEADER } from '@/lib/vault-access-shared'
 import {
@@ -20,7 +21,10 @@ async function fetchRestoreApi(url: string, init?: RequestInit) {
 
 // Restores the backup from the user's Google Drive. The local server holds the
 // Drive sign-in, so the request needs no credentials from the browser.
-export async function startCloudRestore(): Promise<{
+export async function startCloudRestore(
+  // The cloud the user confirmed; the server refuses if another is connected.
+  provider?: CloudBackupProviderId | null,
+): Promise<{
   job: CloudRestoreJobState
   started: boolean
 }> {
@@ -32,7 +36,7 @@ export async function startCloudRestore(): Promise<{
       'Content-Type': 'application/json',
       ...(generation ? { [VAULT_GENERATION_HEADER]: generation } : {}),
     },
-    body: JSON.stringify({}),
+    body: JSON.stringify(provider ? { provider } : {}),
   })
   const data = await readJsonResponse<{
     job?: CloudRestoreJobState
