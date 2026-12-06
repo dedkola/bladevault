@@ -18,7 +18,6 @@ import { getVaultControlDir } from '@/lib/vault-access'
 import { tryBeginVaultOperation } from '@/lib/vault-operation'
 import { createTempVault, type TempVault } from '@/tests/helpers/temp-vault'
 
-const appKey = 'test-dropbox-app-key'
 const refreshToken = 'test-dropbox-refresh-secret'
 const accessToken = 'test-dropbox-access-secret'
 const authCode = 'test-dropbox-auth-code'
@@ -79,20 +78,17 @@ function installFakeDropbox() {
       const url = new URL(String(input))
       const headers = new Headers(init?.headers)
 
-      if (url.href === 'https://api.dropboxapi.com/oauth2/token') {
-        const body = new URLSearchParams(String(init?.body))
-        expect(body.get('client_id')).toBe(appKey)
-        // A public client: no app secret is ever sent.
-        expect(body.has('client_secret')).toBe(false)
-        if (body.get('grant_type') === 'authorization_code') {
+      // The BladeVault sign-in service holds the Dropbox app key, so this
+      // server never talks to the Dropbox token endpoint itself.
+      expect(url.href).not.toBe('https://api.dropboxapi.com/oauth2/token')
+      if (url.hostname === 'auth.bladevault.pro') {
+        const body = JSON.parse(String(init?.body)) as Record<string, string>
+        if (url.pathname === '/auth/dropbox/token') {
           const challenge = createHash('sha256')
-            .update(body.get('code_verifier') ?? '')
+            .update(body.code_verifier ?? '')
             .digest('base64url')
-          if (
-            body.get('code') !== authCode ||
-            challenge !== dropbox.codeChallenge
-          )
-            return Response.json({ error: 'invalid_grant' }, { status: 400 })
+          if (body.code !== authCode || challenge !== dropbox.codeChallenge)
+            return Response.json({ error: 'sign_in_failed' }, { status: 400 })
           return Response.json({
             access_token: accessToken,
             refresh_token: refreshToken,
@@ -100,12 +96,23 @@ function installFakeDropbox() {
             scope: dropbox.grantedScope,
           })
         }
-        if (body.get('grant_type') === 'refresh_token') {
+        if (url.pathname === '/auth/dropbox/refresh') {
           if (
             dropbox.refreshStatus !== 200 ||
-            body.get('refresh_token') !== refreshToken
+            body.refresh_token !== refreshToken
           )
-            return Response.json({ error: 'invalid_grant' }, { status: 400 })
+            return Response.json(
+              {
+                error:
+                  dropbox.refreshStatus === 400
+                    ? 'invalid_grant'
+                    : 'refresh_failed',
+              },
+              {
+                status:
+                  dropbox.refreshStatus === 200 ? 401 : dropbox.refreshStatus,
+              },
+            )
           return Response.json({ access_token: accessToken, expires_in: 14400 })
         }
       }
@@ -182,17 +189,20 @@ function post(url: string, body: unknown) {
 
 async function begin() {
   const response = await connectRoute.POST(
-    post('http://localhost/api/dropbox-backup/connect', { action: 'begin' }),
+    post('http://localhost/api/dropbox-backup/connect', {
+      action: 'begin',
+      clientOrigin: 'http://localhost:3000',
+    }),
   )
   const started = (await response.json()) as {
-    authorizeUrl: string
+    startUrl: string
     state: string
+    authOrigin: string
     error?: string
   }
   if (response.ok) {
-    const authorizeUrl = new URL(started.authorizeUrl)
-    dropbox.codeChallenge =
-      authorizeUrl.searchParams.get('code_challenge') ?? ''
+    const startUrl = new URL(started.startUrl)
+    dropbox.codeChallenge = startUrl.searchParams.get('code_challenge') ?? ''
   }
   return { response, started }
 }
@@ -225,7 +235,7 @@ const credentialsFile = () =>
 
 beforeEach(async () => {
   vault = await createTempVault('bladevault-dropbox-')
-  vi.stubEnv('BLADEVAULT_DROPBOX_APP_KEY', appKey)
+  vi.stubEnv('NEXT_PUBLIC_BLADEVAULT_AUTH_URL', '')
   dropbox = {
     file: null,
     sessions: new Map(),
@@ -245,35 +255,28 @@ afterEach(async () => {
 })
 
 describe('Dropbox backup', () => {
-  it('is unavailable until the server has a Dropbox app key', async () => {
-    vi.stubEnv('BLADEVAULT_DROPBOX_APP_KEY', '')
-    expect(await readStatus()).toEqual({
-      available: false,
-      connected: false,
-      file: null,
-      message: null,
-    })
-    const { response } = await begin()
-    expect(response.status).toBe(400)
-  })
-
-  it('signs in with a pasted code and keeps Dropbox access out of the browser', async () => {
+  it('signs in through the BladeVault sign-in service with no server setup', async () => {
     expect(await readStatus()).toMatchObject({
       available: true,
       connected: false,
     })
     const { started } = await begin()
-    const authorizeUrl = new URL(started.authorizeUrl)
-    expect(authorizeUrl.origin + authorizeUrl.pathname).toBe(
-      'https://www.dropbox.com/oauth2/authorize',
+    const startUrl = new URL(started.startUrl)
+    expect(startUrl.origin + startUrl.pathname).toBe(
+      'https://auth.bladevault.pro/auth/dropbox/start',
     )
-    expect(authorizeUrl.searchParams.get('client_id')).toBe(appKey)
-    expect(authorizeUrl.searchParams.get('token_access_type')).toBe('offline')
-    expect(authorizeUrl.searchParams.get('code_challenge_method')).toBe('S256')
-    // No redirect: Dropbox shows the code, which works from any origin.
-    expect(authorizeUrl.searchParams.has('redirect_uri')).toBe(false)
+    expect(startUrl.searchParams.get('client_origin')).toBe(
+      'http://localhost:3000',
+    )
+    expect(startUrl.searchParams.get('state')).toBe(started.state)
+    expect(started.authOrigin).toBe('https://auth.bladevault.pro')
+    // Only the challenge leaves the server; the verifier stays here.
+    expect(startUrl.searchParams.get('code_challenge')).toMatch(
+      /^[A-Za-z0-9_-]{43}$/,
+    )
+    expect(startUrl.searchParams.has('code_verifier')).toBe(false)
 
-    const response = await complete(started.state, `  ${authCode}\n`)
+    const response = await complete(started.state)
     const text = await response.text()
     expect(response.status).toBe(200)
     expect(JSON.parse(text)).toMatchObject({ connected: true, file: null })
@@ -374,29 +377,29 @@ describe('Dropbox backup', () => {
     expect((await drive.json()).error).toMatch(/Disconnect Dropbox/)
   })
 
-  it('ignores a saved Dropbox sign-in while the app key is missing', async () => {
+  it('refuses to connect Dropbox while Google Drive is connected', async () => {
+    await fs.mkdir(getVaultControlDir(vault.dataDir), { recursive: true })
+    await fs.writeFile(
+      path.join(getVaultControlDir(vault.dataDir), 'drive-credentials.json'),
+      JSON.stringify({ refreshToken: 'drive-refresh', connectedAt: '' }),
+    )
+    const { response, started } = await begin()
+    expect(response.status).toBe(409)
+    expect(started.error).toMatch(/Disconnect Google Drive/)
+    expect((await complete('any-state')).status).toBe(409)
+  })
+
+  it('drops a sign-in when a self-hosted service passes on invalid_grant', async () => {
     await connect()
-    vi.stubEnv('BLADEVAULT_DROPBOX_APP_KEY', '')
-    const connection = await connectionRoute.GET(
-      new Request('http://localhost/api/cloud-backup/connection'),
-    )
-    expect(await connection.json()).toEqual({
-      connected: false,
-      provider: null,
-    })
-    // Google Drive can still be connected instead.
-    const drive = await driveConnectRoute.POST(
-      post('http://localhost/api/drive-backup/connect', {
-        action: 'begin',
-        clientOrigin: 'http://localhost:3000',
-      }),
-    )
-    expect(drive.status).toBe(200)
-    // No automatic backup can start against an unusable sign-in.
+    dropbox.refreshStatus = 400
     const backup = await jobRoute.POST(
       post('http://localhost/api/cloud-backup/job', {}),
     )
-    expect(backup.status).toBe(400)
+    expect(backup.status).toBe(202)
+    await vi.waitFor(() =>
+      expect(getCloudBackupJobState().status).toBe('error'),
+    )
+    expect(await readStatus()).toMatchObject({ connected: false })
   })
 
   it('refuses a restore confirmed for another cloud', async () => {
@@ -424,7 +427,7 @@ describe('Dropbox backup', () => {
     })
 
     await connect()
-    dropbox.refreshStatus = 400
+    dropbox.refreshStatus = 401
     const backup = await jobRoute.POST(
       post('http://localhost/api/cloud-backup/job', {}),
     )

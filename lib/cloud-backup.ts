@@ -1,5 +1,5 @@
-// The BladeVault sign-in service completes Google Drive sign-in for local
-// servers. It never receives backup data.
+// The BladeVault sign-in service completes Google Drive and Dropbox sign-in
+// for local servers. It never receives backup data.
 export const FALLBACK_CLOUD_AUTH_URL = 'https://auth.bladevault.pro'
 
 export const DEFAULT_CLOUD_AUTH_URL =

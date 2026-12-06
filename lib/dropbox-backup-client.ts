@@ -7,6 +7,11 @@ import {
   type CloudBackupStatus,
   type CloudConnectionEventDetail,
 } from '@/lib/cloud-backup-shared'
+import { runCloudSignInPopup } from '@/lib/cloud-sign-in-popup'
+import {
+  DROPBOX_AUTH_CODE_MESSAGE,
+  DROPBOX_AUTH_ERROR_MESSAGE,
+} from '@/lib/dropbox-backup-shared'
 
 function announceConnection(connected: boolean) {
   window.dispatchEvent(
@@ -53,41 +58,15 @@ export async function getDropboxBackupStatus(): Promise<CloudBackupStatus> {
   return status
 }
 
-/**
- * Starts Dropbox sign-in and returns the address to open. Dropbox then shows
- * a code that the user pastes into Settings to finish with
- * `completeDropboxConnect`.
- */
-export async function beginDropboxConnect(): Promise<{
-  authorizeUrl: string
-  state: string
-}> {
-  const response = await fetch('/api/dropbox-backup/connect', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'begin' }),
-  })
-  const data = await readJsonResponse<{
-    authorizeUrl?: string
-    state?: string
-    error?: string
-  }>(response)
-  if (!response.ok || !data.authorizeUrl || !data.state) {
-    throw new Error(
-      getApiErrorMessage(data, 'Could not start Dropbox sign-in.'),
-    )
-  }
-  return { authorizeUrl: data.authorizeUrl, state: data.state }
-}
-
-export async function completeDropboxConnect(
-  state: string,
-  code: string,
-): Promise<CloudBackupStatus> {
-  const response = await fetch('/api/dropbox-backup/connect', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'complete', state, code: code.trim() }),
+// One click, like Google Drive: a popup asks the user to allow access and
+// closes itself; Dropbox access stays on the server.
+export async function connectDropboxBackup(): Promise<CloudBackupStatus> {
+  const response = await runCloudSignInPopup({
+    connectPath: '/api/dropbox-backup/connect',
+    popupName: 'bladevault-dropbox',
+    signInLabel: 'Dropbox',
+    codeMessageType: DROPBOX_AUTH_CODE_MESSAGE,
+    errorMessageType: DROPBOX_AUTH_ERROR_MESSAGE,
   })
   return readStatus(response, 'Dropbox sign-in failed.')
 }

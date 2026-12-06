@@ -16,14 +16,30 @@ export const dynamic = 'force-dynamic'
 
 const noStore = { 'Cache-Control': 'no-store' }
 
-// Step 1 returns the Dropbox sign-in address; the user approves there and
-// pastes the code Dropbox shows. Step 2 trades that code for Dropbox access,
-// which never reaches the browser.
+function parseOrigin(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 2048) return null
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    return url.origin
+  } catch {
+    return null
+  }
+}
+
+// Step 1 returns the Dropbox sign-in address on the BladeVault sign-in
+// service; step 2 trades the code the popup returns for Dropbox access, which
+// never reaches the browser.
 export async function POST(request: Request) {
   const locked = requireAppUnlock(request)
   if (locked) return locked
 
-  let body: { action?: unknown; state?: unknown; code?: unknown }
+  let body: {
+    action?: unknown
+    clientOrigin?: unknown
+    state?: unknown
+    code?: unknown
+  }
   try {
     body = await request.json()
   } catch {
@@ -34,6 +50,7 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Unknown action.' }, { status: 400 })
   }
 
+  // Backups go to one cloud at a time.
   const other = await getOtherConnectedCloudProvider('dropbox')
   if (other) {
     return Response.json(
@@ -43,23 +60,20 @@ export async function POST(request: Request) {
   }
 
   if (body.action === 'begin') {
-    try {
-      return Response.json(beginDropboxConnect(), { headers: noStore })
-    } catch (error) {
+    const clientOrigin = parseOrigin(body.clientOrigin)
+    if (!clientOrigin) {
       return Response.json(
-        {
-          error:
-            error instanceof Error
-              ? error.message
-              : 'Could not start Dropbox sign-in.',
-        },
-        { status: 400, headers: noStore },
+        { error: 'clientOrigin is required.' },
+        { status: 400 },
       )
     }
+    return Response.json(beginDropboxConnect(clientOrigin), {
+      headers: noStore,
+    })
   }
 
   const state = typeof body.state === 'string' ? body.state : ''
-  const code = typeof body.code === 'string' ? body.code.trim() : ''
+  const code = typeof body.code === 'string' ? body.code : ''
   if (!state || !code || state.length > 512 || code.length > 4096) {
     return Response.json(
       { error: 'state and code are required.' },

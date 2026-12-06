@@ -18,12 +18,12 @@ Google Drive backup is not available in the static web version.
 
 ## Connect Dropbox
 
-In **Settings → Backup & Restore → Dropbox**, select **Connect Dropbox**. Dropbox opens in a new tab; allow access, copy the code Dropbox shows, and paste it into Settings. BladeVault gets its own app folder in your Dropbox and cannot see anything outside it.
+In **Settings → Backup & Restore → Dropbox**, select **Connect Dropbox**, sign in to Dropbox, and allow access. The window closes by itself and Dropbox is connected; there is nothing to copy or set up. BladeVault gets its own app folder in your Dropbox and cannot see anything outside it.
 
 - **Back up** saves one file, `bladevault-data.tar.gz`, in `Apps/<BladeVault app>/` in your Dropbox. Each backup replaces that file; Dropbox keeps earlier versions in the file's version history.
 - **Automatic backup**, **Restore** and **Disconnect** work as they do for Google Drive.
 
-The backup travels directly between your BladeVault server and Dropbox; no BladeVault service is involved. Dropbox sign-in uses PKCE, so the server only needs the public app key in `BLADEVAULT_DROPBOX_APP_KEY`. Without it, Dropbox shows as not available. The Dropbox sign-in is stored next to the Google Drive one in `._bladevault-control` and is never included in a backup.
+The backup travels directly between your BladeVault server and Dropbox. As with Google Drive, the sign-in service at `auth.bladevault.pro` only completes the Dropbox sign-in and refreshes access; it never receives backup data. The Dropbox sign-in is stored next to the Google Drive one in `._bladevault-control` and is never included in a backup.
 
 ## How backups run
 
@@ -47,7 +47,7 @@ Earlier versions could also back up to a BladeVault cloud account. That service 
 
 ## Sign-in service override
 
-Deployments can point Google sign-in at their own service with `NEXT_PUBLIC_BLADEVAULT_AUTH_URL`. Leaving it unset uses `https://auth.bladevault.pro`. You can use the local vault and ZIP backups without connecting a cloud.
+Deployments can point Google Drive and Dropbox sign-in at their own service with `NEXT_PUBLIC_BLADEVAULT_AUTH_URL`. Leaving it unset uses `https://auth.bladevault.pro`. You can use the local vault and ZIP backups without connecting a cloud.
 
 ## Related
 

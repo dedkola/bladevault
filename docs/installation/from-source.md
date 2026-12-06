@@ -72,8 +72,7 @@ The code reads the following environment variables. The ones marked with a defau
 | Variable                          | Effect                                                                                                   |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `BLADEVAULT_DATA_DIR`             | Use a different data directory for a source or container runtime. See [Your data](../reference/data.md). |
-| `NEXT_PUBLIC_BLADEVAULT_AUTH_URL` | Override the Google Drive sign-in service. Defaults to `https://auth.bladevault.pro`.                    |
-| `BLADEVAULT_DROPBOX_APP_KEY`      | Public app key of a Dropbox app with App folder access. Turns on Dropbox backup; no default.             |
+| `NEXT_PUBLIC_BLADEVAULT_AUTH_URL` | Override the Google Drive and Dropbox sign-in service. Defaults to `https://auth.bladevault.pro`.        |
 | `MCP_AUTH_TOKEN`                  | Use a fixed MCP bearer token instead of the app-generated one.                                           |
 | `MCP_ALLOWED_HOSTS`               | Restrict the hosts MCP accepts.                                                                          |
 | `MCP_ALLOWED_ORIGINS`             | Restrict the origins MCP accepts.                                                                        |

@@ -81,8 +81,7 @@ import {
 } from '@/lib/drive-backup-client'
 import type { DriveBackupStatus } from '@/lib/drive-backup-shared'
 import {
-  beginDropboxConnect,
-  completeDropboxConnect,
+  connectDropboxBackup,
   disconnectDropboxBackup,
   getDropboxBackupStatus,
 } from '@/lib/dropbox-backup-client'
@@ -784,19 +783,6 @@ export default function SettingsView() {
   const [driveAuthMessage, setDriveAuthMessage] = useState('')
   const [dropboxAuthStatus, setDropboxAuthStatus] = useState<StatusTone>('idle')
   const [dropboxAuthMessage, setDropboxAuthMessage] = useState('')
-  // Set between opening Dropbox sign-in and pasting the code it shows.
-  const [dropboxPendingState, setDropboxPendingState] = useState<string | null>(
-    null,
-  )
-  const [dropboxCode, setDropboxCode] = useState('')
-  // Return keyboard focus to "Connect Dropbox" when the code form closes.
-  const dropboxConnectButtonRef = useRef<HTMLButtonElement>(null)
-  const dropboxFocusConnectRef = useRef(false)
-  useEffect(() => {
-    if (dropboxPendingState || !dropboxFocusConnectRef.current) return
-    dropboxFocusConnectRef.current = false
-    dropboxConnectButtonRef.current?.focus()
-  }, [dropboxPendingState])
   const [localBackupStatus, setLocalBackupStatus] = useState<StatusTone>('idle')
   const [localBackupMessage, setLocalBackupMessage] = useState('')
   const [localDataStatus, setLocalDataStatus] = useState<StatusTone>('idle')
@@ -1300,49 +1286,14 @@ export default function SettingsView() {
     await startRestore(provider)
   }
 
-  const handleDropboxConnectStart = async () => {
-    // Open the tab synchronously so popup blockers allow it.
-    const tab = window.open('about:blank', '_blank')
+  const handleDropboxConnect = async () => {
     setDropboxAuthStatus('loading')
     setDropboxAuthMessage('Opening Dropbox sign-in...')
     try {
-      const { authorizeUrl, state } = await beginDropboxConnect()
-      if (tab) {
-        tab.opener = null
-        tab.location.href = authorizeUrl
-      } else if (!window.open(authorizeUrl, '_blank', 'noopener')) {
-        throw new Error('Popup was blocked. Allow popups and try again.')
-      }
-      setDropboxPendingState(state)
-      setDropboxCode('')
-      setDropboxAuthStatus('idle')
-      setDropboxAuthMessage('')
-    } catch (error) {
-      tab?.close()
-      setDropboxAuthStatus('error')
-      setDropboxAuthMessage(
-        error instanceof Error ? error.message : 'Dropbox sign-in failed.',
-      )
-    }
-  }
-
-  const handleDropboxConnectFinish = async () => {
-    if (!dropboxPendingState || !dropboxCode.trim()) return
-    setDropboxAuthStatus('loading')
-    setDropboxAuthMessage('Connecting Dropbox...')
-    try {
-      setDropboxStatus(
-        await completeDropboxConnect(dropboxPendingState, dropboxCode),
-      )
-      setDropboxPendingState(null)
-      setDropboxCode('')
+      setDropboxStatus(await connectDropboxBackup())
       setDropboxAuthStatus('success')
       setDropboxAuthMessage('Dropbox is connected.')
     } catch (error) {
-      // Each code works once; start over after a rejected code.
-      dropboxFocusConnectRef.current = true
-      setDropboxPendingState(null)
-      setDropboxCode('')
       setDropboxAuthStatus('error')
       setDropboxAuthMessage(
         error instanceof Error ? error.message : 'Dropbox sign-in failed.',
@@ -2364,65 +2315,11 @@ export default function SettingsView() {
                     description:
                       'Keep one backup file in a BladeVault app folder in your Dropbox. BladeVault cannot see anything outside that folder.',
                     unavailable:
-                      'Dropbox backup needs the desktop app or a self-hosted server with a Dropbox app key. Use Local backup below for a portable ZIP.',
+                      'Dropbox backup needs the desktop app or a self-hosted server. Use Local backup below for a portable ZIP.',
                     authStatus: dropboxAuthStatus,
                     authMessage: dropboxAuthMessage,
                     onDisconnect: handleDropboxDisconnect,
-                    connect: dropboxPendingState ? (
-                      <>
-                        <SettingsRow
-                          label="Paste the Dropbox code"
-                          description="Allow access in the Dropbox tab, then paste the code Dropbox shows."
-                        >
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className={`${settingsSecondaryButtonClassName} rounded-lg`}
-                            disabled={dropboxAuthStatus === 'loading'}
-                            onClick={() => {
-                              setDropboxPendingState(null)
-                              setDropboxCode('')
-                              dropboxFocusConnectRef.current = true
-                            }}
-                          >
-                            Cancel
-                          </Button>
-                        </SettingsRow>
-                        <div className="settings-reveal">
-                          <form
-                            className="flex flex-col gap-2 sm:flex-row"
-                            onSubmit={(event) => {
-                              event.preventDefault()
-                              void handleDropboxConnectFinish()
-                            }}
-                          >
-                            <Input
-                              aria-label="Dropbox code"
-                              className="h-8 min-w-0 flex-1 rounded-lg border-border bg-background font-mono text-xs shadow-none dark:border-input"
-                              value={dropboxCode}
-                              onChange={(event) =>
-                                setDropboxCode(event.target.value)
-                              }
-                              disabled={dropboxAuthStatus === 'loading'}
-                              autoFocus
-                              autoComplete="off"
-                              spellCheck={false}
-                              placeholder="Dropbox code"
-                            />
-                            <Button
-                              type="submit"
-                              className={`${settingsPrimaryButtonClassName} rounded-lg`}
-                              disabled={
-                                !dropboxCode.trim() ||
-                                dropboxAuthStatus === 'loading'
-                              }
-                            >
-                              Connect
-                            </Button>
-                          </form>
-                        </div>
-                      </>
-                    ) : (
+                    connect: (
                       <SettingsRow
                         label="Not connected"
                         description={
@@ -2431,9 +2328,8 @@ export default function SettingsView() {
                         }
                       >
                         <Button
-                          ref={dropboxConnectButtonRef}
                           className={`${settingsPrimaryButtonClassName} rounded-lg`}
-                          onClick={() => void handleDropboxConnectStart()}
+                          onClick={handleDropboxConnect}
                           disabled={dropboxAuthStatus === 'loading'}
                         >
                           <FaDropbox className="h-4 w-4" />

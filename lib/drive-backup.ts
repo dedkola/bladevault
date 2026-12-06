@@ -3,7 +3,10 @@ import { createReadStream, createWriteStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import { PassThrough, Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { DEFAULT_CLOUD_AUTH_URL, normalizeCloudUrl } from '@/lib/cloud-backup'
+import {
+  getCloudAuthUrl,
+  postToCloudAuthService,
+} from '@/lib/cloud-auth-service'
 import { MAX_CLOUD_ARCHIVE_BYTES } from '@/lib/cloud-backup-shared'
 import {
   readCloudCredentials,
@@ -61,13 +64,6 @@ export class DriveNotConnectedError extends Error {
   }
 }
 
-function getAuthUrl(): string {
-  return normalizeCloudUrl(
-    process.env.NEXT_PUBLIC_BLADEVAULT_AUTH_URL?.trim() ||
-      DEFAULT_CLOUD_AUTH_URL,
-  )
-}
-
 const readCredentials = (dataDir: string) =>
   readCloudCredentials(dataDir, CREDENTIALS_FILE)
 
@@ -84,34 +80,6 @@ export async function isDriveConnected(
   dataDir = getLocalDataDirPath(),
 ): Promise<boolean> {
   return (await readCredentials(dataDir)) !== null
-}
-
-// The auth service holds the Google client secret. It only finishes sign-in and
-// refreshes access; backup data always travels directly to Google Drive.
-async function postToAuthService(
-  pathname: string,
-  body: Record<string, string>,
-): Promise<{ status: number; data: Record<string, unknown> }> {
-  let response: Response
-  try {
-    response = await fetch(new URL(pathname, getAuthUrl()), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(60_000),
-    })
-  } catch {
-    throw new Error('Could not reach the BladeVault sign-in service.')
-  }
-  let data: Record<string, unknown> = {}
-  try {
-    data = (await response.json()) as Record<string, unknown>
-  } catch {
-    // The status code alone decides the outcome when no JSON body is returned.
-  }
-  return { status: response.status, data }
 }
 
 export function beginDriveConnect(clientOrigin: string): {
@@ -132,7 +100,7 @@ export function beginDriveConnect(clientOrigin: string): {
     createdAt: now,
   })
 
-  const authUrl = getAuthUrl()
+  const authUrl = getCloudAuthUrl()
   const startUrl = new URL('/auth/drive/start', authUrl)
   startUrl.searchParams.set('client_origin', clientOrigin)
   startUrl.searchParams.set('state', state)
@@ -160,7 +128,7 @@ export async function completeDriveConnect(state: string, code: string) {
 
   // The verifier never leaves this server until now, so a sign-in code that
   // reaches another party cannot be exchanged.
-  const { status, data } = await postToAuthService('/auth/drive/token', {
+  const { status, data } = await postToCloudAuthService('/auth/drive/token', {
     code,
     code_verifier: entry.verifier,
   })
@@ -207,7 +175,7 @@ async function getDriveAccessToken(
 
   const credentials = await readCredentials(dataDir)
   if (!credentials) throw new DriveNotConnectedError()
-  const { status, data } = await postToAuthService('/auth/drive/refresh', {
+  const { status, data } = await postToCloudAuthService('/auth/drive/refresh', {
     refresh_token: credentials.refreshToken,
   })
   if (status === 401) {

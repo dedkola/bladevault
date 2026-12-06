@@ -4,6 +4,10 @@ import fs from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import {
+  getCloudAuthUrl,
+  postToCloudAuthService,
+} from '@/lib/cloud-auth-service'
+import {
   MAX_CLOUD_ARCHIVE_BYTES,
   type CloudBackupFile,
   type CloudBackupStatus,
@@ -17,8 +21,6 @@ import { DROPBOX_BACKUP_PATH } from '@/lib/dropbox-backup-shared'
 import { getLocalDataDirPath } from '@/lib/local-db'
 import { RestoreSizeLimitStream } from '@/lib/restore-size-limit-stream'
 
-const AUTHORIZE_URL = 'https://www.dropbox.com/oauth2/authorize'
-const TOKEN_URL = 'https://api.dropboxapi.com/oauth2/token'
 const API = 'https://api.dropboxapi.com/2'
 const CONTENT_API = 'https://content.dropboxapi.com/2'
 // Read and write files in the app's own folder; nothing else in Dropbox.
@@ -67,23 +69,6 @@ export class DropboxNotConnectedError extends Error {
   }
 }
 
-// A Dropbox app key is public: PKCE replaces the app secret, so the local
-// server signs in and refreshes access directly with Dropbox, without the
-// BladeVault sign-in service.
-export function getDropboxAppKey(): string | null {
-  return process.env.BLADEVAULT_DROPBOX_APP_KEY?.trim() || null
-}
-
-function requireAppKey(): string {
-  const key = getDropboxAppKey()
-  if (!key) {
-    throw new Error(
-      'Dropbox backup is not set up on this server. Set BLADEVAULT_DROPBOX_APP_KEY.',
-    )
-  }
-  return key
-}
-
 const readCredentials = (dataDir: string) =>
   readCloudCredentials(dataDir, CREDENTIALS_FILE)
 
@@ -92,49 +77,22 @@ async function removeCredentials(dataDir: string) {
   await removeCloudCredentials(dataDir, CREDENTIALS_FILE)
 }
 
-// Without an app key the server cannot use a stored sign-in, so Dropbox counts
-// as not connected: it must not block Google Drive or trigger backups that
-// can only fail. The sign-in file stays and works again once the key returns.
 export async function isDropboxConnected(
   dataDir = getLocalDataDirPath(),
 ): Promise<boolean> {
-  return (
-    getDropboxAppKey() !== null && (await readCredentials(dataDir)) !== null
-  )
-}
-
-async function postTokenRequest(
-  body: Record<string, string>,
-): Promise<{ status: number; data: Record<string, unknown> }> {
-  let response: Response
-  try {
-    response = await fetch(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(body),
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(60_000),
-    })
-  } catch {
-    throw new Error('Could not reach Dropbox.')
-  }
-  let data: Record<string, unknown> = {}
-  try {
-    data = (await response.json()) as Record<string, unknown>
-  } catch {
-    // The status code alone decides the outcome when no JSON body is returned.
-  }
-  return { status: response.status, data }
+  return (await readCredentials(dataDir)) !== null
 }
 
 /**
- * Starts Dropbox sign-in. Without a redirect address Dropbox shows the user a
- * code to paste back into Settings, which works for any origin the app is
- * served from (desktop, localhost, or a server on the LAN).
+ * Starts Dropbox sign-in in a popup, like Google Drive: the BladeVault sign-in
+ * service holds the Dropbox app key and redirect address, so a server needs no
+ * Dropbox setup. The PKCE verifier stays on this server.
  */
-export function beginDropboxConnect(): { authorizeUrl: string; state: string } {
-  const appKey = requireAppKey()
+export function beginDropboxConnect(clientOrigin: string): {
+  startUrl: string
+  state: string
+  authOrigin: string
+} {
   const pending = runtime().pending
   const now = Date.now()
   for (const [key, entry] of pending) {
@@ -148,21 +106,22 @@ export function beginDropboxConnect(): { authorizeUrl: string; state: string } {
     createdAt: now,
   })
 
-  const url = new URL(AUTHORIZE_URL)
-  url.searchParams.set('client_id', appKey)
-  url.searchParams.set('response_type', 'code')
-  url.searchParams.set('token_access_type', 'offline')
-  url.searchParams.set('scope', REQUIRED_SCOPES.join(' '))
-  url.searchParams.set('code_challenge_method', 'S256')
-  url.searchParams.set(
+  const authUrl = getCloudAuthUrl()
+  const startUrl = new URL('/auth/dropbox/start', authUrl)
+  startUrl.searchParams.set('client_origin', clientOrigin)
+  startUrl.searchParams.set('state', state)
+  startUrl.searchParams.set(
     'code_challenge',
     createHash('sha256').update(verifier).digest('base64url'),
   )
-  return { authorizeUrl: url.toString(), state }
+  return {
+    startUrl: startUrl.toString(),
+    state,
+    authOrigin: new URL(authUrl).origin,
+  }
 }
 
 export async function completeDropboxConnect(state: string, code: string) {
-  const appKey = requireAppKey()
   const pending = runtime().pending
   const entry = pending.get(state)
   pending.delete(state)
@@ -173,18 +132,14 @@ export async function completeDropboxConnect(state: string, code: string) {
     throw new Error('The local data folder changed during Dropbox sign-in.')
   }
 
-  const { status, data } = await postTokenRequest({
-    grant_type: 'authorization_code',
-    code: code.trim(),
+  // The verifier never leaves this server until now, so a sign-in code that
+  // reaches another party cannot be exchanged.
+  const { status, data } = await postToCloudAuthService('/auth/dropbox/token', {
+    code,
     code_verifier: entry.verifier,
-    client_id: appKey,
   })
   if (status !== 200) {
-    throw new Error(
-      status === 400
-        ? 'Dropbox did not accept that code. Start again and paste the new code.'
-        : `Dropbox sign-in failed (${status}).`,
-    )
+    throw new Error(`Dropbox sign-in failed (${status}).`)
   }
   const scope = typeof data.scope === 'string' ? data.scope.split(' ') : []
   if (!REQUIRED_SCOPES.every((required) => scope.includes(required))) {
@@ -226,11 +181,12 @@ async function getDropboxAccessToken(
 
   const credentials = await readCredentials(dataDir)
   if (!credentials) throw new DropboxNotConnectedError()
-  const { status, data } = await postTokenRequest({
-    grant_type: 'refresh_token',
-    refresh_token: credentials.refreshToken,
-    client_id: requireAppKey(),
-  })
+  const { status, data } = await postToCloudAuthService(
+    '/auth/dropbox/refresh',
+    { refresh_token: credentials.refreshToken },
+  )
+  // The sign-in service reports a rejected sign-in as 401; Dropbox's own
+  // invalid_grant is accepted too in case a self-hosted service passes it on.
   if (status === 401 || (status === 400 && data.error === 'invalid_grant')) {
     // Dropbox no longer accepts this sign-in: it was revoked or has expired.
     // A reconnect may have saved a new sign-in meanwhile; keep that one.
@@ -378,9 +334,6 @@ function toBackupFile(
 export async function getDropboxBackupStatus(
   dataDir = getLocalDataDirPath(),
 ): Promise<CloudBackupStatus> {
-  if (!getDropboxAppKey()) {
-    return { available: false, connected: false, file: null, message: null }
-  }
   if (!(await isDropboxConnected(dataDir))) {
     return { available: true, connected: false, file: null, message: null }
   }
