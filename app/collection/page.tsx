@@ -38,7 +38,11 @@ import {
   CollectionRanges,
   SmartCollectionControls,
 } from '@/components/smart-collection-controls'
-import { matchesCollection, rangeDefinitions } from '@/lib/smart-collections'
+import {
+  matchesCollection,
+  OWNERSHIP_PARAM,
+  rangeDefinitions,
+} from '@/lib/smart-collections'
 import { PageHeader } from '@/components/page-header'
 import { BulkEditDialog } from '@/components/bulk-edit-dialog'
 import { KnifeCard, type CollectionCardDensity } from '@/components/knife-card'
@@ -149,7 +153,8 @@ function customFilterKeyToFieldId(key: string): string {
 
 function CollectionContent() {
   const {
-    knives,
+    collectionKnives: knives,
+    ownedKnives,
     pinnedItemsFirst,
     bulkUpdateKnives,
     bulkPinKnives,
@@ -304,6 +309,7 @@ function CollectionContent() {
     : requestedView === 'families' || requestedView === 'pinned'
       ? requestedView
       : 'knives'
+  const hasPlannedKnives = knives.some((knife) => knife.wishlistOnly)
   const isFamilyView = collectionView === 'families'
   const isPinnedView = collectionView === 'pinned'
 
@@ -1063,7 +1069,7 @@ function CollectionContent() {
       {!isWorkspaceCollection && (
         <PageHeader
           title="Your collection."
-          description={`${knives.length} ${knives.length === 1 ? 'knife' : 'knives'}, each with a story. All in one place.`}
+          description={`${ownedKnives.length} ${ownedKnives.length === 1 ? 'knife' : 'knives'}, each with a story. All in one place.`}
           actions={
             <SmartCollectionControls
               params={new URLSearchParams(searchParamsKey)}
@@ -1390,6 +1396,26 @@ function CollectionContent() {
                 <option value="model">Model A–Z</option>
                 <option value="brand">Brand A–Z</option>
               </select>
+              {!usesChipFilter && hasPlannedKnives && (
+                <select
+                  aria-label="Ownership"
+                  hidden={isWorkspaceCollection}
+                  value={searchParams.get(OWNERSHIP_PARAM) ?? ''}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    replaceParams((params) => {
+                      if (value) params.set(OWNERSHIP_PARAM, value)
+                      else params.delete(OWNERSHIP_PARAM)
+                    })
+                    setVisibleCount(PAGE_SIZE)
+                  }}
+                  className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="">Owned and wishlist</option>
+                  <option value="owned">Owned</option>
+                  <option value="wishlist">Wishlist</option>
+                </select>
+              )}
               {isWorkspaceCollection ? (
                 <div
                   hidden

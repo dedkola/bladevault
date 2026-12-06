@@ -57,11 +57,16 @@ export function AtriumCollection() {
   const [openId, setOpenId] = useState<string | null>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
 
-  const brandCount = useMemo(
-    () => countFacet(knives, (knife) => knife.brand).length,
+  // Stats count knives you own, not planned purchases on the list.
+  const owned = useMemo(
+    () => knives.filter((knife) => !knife.wishlistOnly),
     [knives],
   )
-  const addedThisMonth = useMemo(() => countAddedThisMonth(knives), [knives])
+  const brandCount = useMemo(
+    () => countFacet(owned, (knife) => knife.brand).length,
+    [owned],
+  )
+  const addedThisMonth = useMemo(() => countAddedThisMonth(owned), [owned])
   const styles = useMemo(
     () => countFacet(knives, (knife) => knife.bladeStyle),
     [knives],
@@ -399,10 +404,11 @@ function AtriumTile({
           {knife.specs.price && <em>{knife.specs.price}</em>}
         </span>
       </button>
-      {(knife.pinned || knife.sold) && (
+      {(knife.pinned || knife.sold || knife.wishlistOnly) && (
         <span data-atrium-tile-flags>
           {knife.pinned && <span data-flag="pin">Pinned</span>}
           {knife.sold && <span data-flag="sold">Sold</span>}
+          {knife.wishlistOnly && <span data-flag="wishlist">Wishlist</span>}
         </span>
       )}
       <button

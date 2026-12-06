@@ -18,7 +18,7 @@ import { useDebouncedValue } from '@/lib/use-debounced-value'
  */
 export function useLumenCollection() {
   const {
-    knives,
+    collectionKnives: knives,
     isLoading,
     pinnedItemsFirst,
     collectionDisplay,

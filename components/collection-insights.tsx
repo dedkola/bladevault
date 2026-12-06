@@ -721,7 +721,7 @@ export function DrilldownKnife({ knife }: { knife: Knife }) {
 }
 
 export function CollectionInsights() {
-  const { knives, isLoading, dimensionUnit = 'in' } = useKnives()
+  const { ownedKnives: knives, isLoading, dimensionUnit = 'in' } = useKnives()
   const { reminders: careReminders } = useCare()
   const showTrophyCase = useTrophyCaseVisible()
   const [activity, setActivity] = useState<KnifeActivityEvent[]>()

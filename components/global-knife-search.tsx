@@ -384,6 +384,11 @@ export function GlobalKnifeSearch({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                         {knife.brand}
+                        {knife.wishlistOnly && (
+                          <span data-search-wishlist>
+                            {knife.brand ? ' · ' : ''}Wishlist
+                          </span>
+                        )}
                       </span>
                       <span className="flex min-w-0 items-baseline gap-2">
                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">

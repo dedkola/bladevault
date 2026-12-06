@@ -169,6 +169,14 @@ html[data-theme-style='alloy'] [data-alloy-card-sold] {
   color: #3e382e;
 }
 
+/* Planned purchase: dashed outline so it does not read as Sold. */
+html[data-theme-style='alloy'] [data-alloy-card-sold='wishlist'] {
+  border: 1px dashed rgb(104 75 16 / 45%);
+  background: rgb(255 255 255 / 60%);
+  color: #684b10;
+  letter-spacing: 0.04em;
+}
+
 html[data-theme-style='alloy'] [data-alloy-card-caption] {
   display: flex;
   align-items: flex-end;

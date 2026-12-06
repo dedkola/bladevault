@@ -68,7 +68,7 @@ type CareContextValue = {
 const CareContext = createContext<CareContextValue | null>(null)
 
 export function CareProvider({ children }: { children: React.ReactNode }) {
-  const { knives } = useKnives()
+  const { ownedKnives: knives } = useKnives()
   const [reminders, setReminders] = useState(DEFAULT_MAINTENANCE_REMINDERS)
   const [overrides, setOverrides] = useState<CareIntervalOverrides>({})
   const [deferrals, setDeferrals] = useState<CareDeferrals>({})

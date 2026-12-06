@@ -11,7 +11,14 @@ import {
 } from 'react'
 import Link from 'next/link'
 import { Popover } from '@base-ui/react/popover'
-import { ArrowUpRight, ChartLine, Heart, Plus, X } from 'lucide-react'
+import {
+  ArrowUpRight,
+  ChartLine,
+  Heart,
+  Plus,
+  ShoppingBag,
+  X,
+} from 'lucide-react'
 import Image from '@/components/vault-image'
 import { EmptyState } from '@/components/empty-state'
 import { PageHeader } from '@/components/page-header'
@@ -39,6 +46,8 @@ import { useMinuteClock } from '@/components/price-drops/price-ui'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useMarket } from '@/components/providers/market-provider'
 import { useWishlist } from '@/components/providers/wishlist-provider'
+import { MarkBoughtDialog } from '@/components/wishlist/mark-bought-dialog'
+import { PlannedPurchaseHint } from '@/components/wishlist/planned-purchase-hint'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -612,9 +621,58 @@ function PriceDetailsLink({ row }: { row: Row }) {
   )
 }
 
+/** Moves a planned purchase into the collection. */
+function BoughtButton({ row }: { row: Row }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        data-wishlist-bought
+        aria-label={`Mark ${knifeTitle(row.knife)} as bought`}
+        title="Bought it: move into your collection"
+        onClick={() => setOpen(true)}
+      >
+        <ShoppingBag className="size-3.5" />
+      </button>
+      {open && (
+        <MarkBoughtDialog
+          knife={row.knife}
+          open={open}
+          onOpenChange={setOpen}
+        />
+      )}
+    </>
+  )
+}
+
 function RemoveButton({ row }: { row: Row }) {
   const { mutate, busy } = useWishlist()
   const { showFeedback } = useKnives()
+  const [askOpen, setAskOpen] = useState(false)
+  // A planned purchase stays until it is bought or deleted.
+  if (row.knife.wishlistOnly)
+    return (
+      <>
+        <button
+          type="button"
+          data-wishlist-remove
+          aria-label={`Remove ${knifeTitle(row.knife)} from the wishlist`}
+          title="Remove from wishlist"
+          onClick={() => setAskOpen(true)}
+        >
+          <X className="size-3.5" />
+        </button>
+        {askOpen && (
+          <MarkBoughtDialog
+            knife={row.knife}
+            open={askOpen}
+            onOpenChange={setAskOpen}
+            offerDelete
+          />
+        )}
+      </>
+    )
   return (
     <button
       type="button"
@@ -680,6 +738,7 @@ function DealGroups({ rows, tabs }: { rows: Row[]; tabs?: ReactNode }) {
                         {row.knife.name}
                       </Link>
                       <PriceDetailsLink row={row} />
+                      {row.knife.wishlistOnly && <BoughtButton row={row} />}
                       <RemoveButton row={row} />
                     </div>
                     <span data-wishlist-sub className="block truncate">
@@ -923,9 +982,18 @@ function AddKnivesDialog({
         <DialogHeader>
           <DialogTitle>Add knives to the wishlist</DialogTitle>
           <DialogDescription>
-            Pick knives from your vault. To add a new one, create it first with
-            Add Knife.
+            Pick knives from your vault, or add a knife you plan to buy. Planned
+            purchases stay out of your collection until you buy them.
           </DialogDescription>
+          <Button
+            variant="outline"
+            className="w-fit"
+            render={<Link href="/add?for=wishlist" />}
+            nativeButton={false}
+          >
+            <Plus className="size-4" />
+            New knife you plan to buy
+          </Button>
         </DialogHeader>
         <div className="flex gap-2">
           <Input
@@ -1067,6 +1135,7 @@ export function WishlistView() {
             {error}
           </p>
         )}
+        <PlannedPurchaseHint knives={rows.map((row) => row.knife)} />
         {!rows.length ? (
           <EmptyState
             icon={<Heart className="size-8" />}

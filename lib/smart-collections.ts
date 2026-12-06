@@ -70,6 +70,9 @@ export function rangeError(params: URLSearchParams): string | null {
   return null
 }
 
+/** URL key for the Collection's ownership filter: `owned` or `wishlist`. */
+export const OWNERSHIP_PARAM = 'own'
+
 export function matchesCollection(
   knife: Knife,
   params: URLSearchParams,
@@ -100,6 +103,12 @@ export function matchesCollection(
     if (!matchesMarketFilter(marketById.get(knife.id), marketValues))
       return false
   }
+  // Ownership, when the Collection also lists planned purchases.
+  const own = params
+    .getAll(OWNERSHIP_PARAM)
+    .filter((value) => value === 'owned' || value === 'wishlist')
+  if (own.length && !own.includes(knife.wishlistOnly ? 'wishlist' : 'owned'))
+    return false
   const knifeType = params.get('knifeType')
   if (knifeType === 'fixed' || knifeType === 'folding') {
     const lock = knife.specs.lockingMechanism?.trim() ?? ''

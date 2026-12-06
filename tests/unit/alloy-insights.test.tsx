@@ -14,6 +14,7 @@ const preference = vi.hoisted(() => ({
 vi.mock('@/components/providers/knives-provider', () => ({
   useKnives: () => ({
     knives: [createKnife()],
+    ownedKnives: [createKnife()],
     isLoading: false,
     themeStyle: 'alloy',
     dimensionUnit: preference.dimensionUnit,

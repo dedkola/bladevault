@@ -88,7 +88,8 @@ export function Sidebar() {
   const selectedBrands = searchParams.getAll('brand')
   const routeKey = searchParamsKey ? `${pathname}?${searchParamsKey}` : pathname
   const {
-    knives,
+    collectionKnives: knives,
+    ownedKnives,
     pinnedCardFields,
     customFieldDefinitions,
     dimensionUnit,
@@ -308,7 +309,7 @@ export function Sidebar() {
                 <Icon className="h-4 w-4" />
                 <span className="flex flex-1 items-center justify-between gap-2">
                   <span>{link.label}</span>
-                  {link.href === '/collection' && knives.length > 0 ? (
+                  {link.href === '/collection' && ownedKnives.length > 0 ? (
                     <span
                       data-sidebar-collection-count
                       data-sidebar-count
@@ -319,7 +320,7 @@ export function Sidebar() {
                           : 'bg-muted text-foreground',
                       )}
                     >
-                      {knives.length}
+                      {ownedKnives.length}
                     </span>
                   ) : null}
                   {link.href === '/wishlist' ? (

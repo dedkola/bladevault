@@ -2,6 +2,12 @@
 
 import { isScreenshotDraft } from '@/lib/webpage-screenshot-shared'
 import { COMPARISONS_REFRESH_EVENT } from '@/lib/comparisons'
+import {
+  collectionKnives,
+  ownedKnives,
+  wishlistOnlyKnives,
+} from '@/lib/ownership'
+import { WISHLIST_REFRESH_EVENT } from '@/lib/wishlist'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import {
   createContext,
@@ -65,7 +71,25 @@ import { MAINTENANCE_UPDATED_EVENT } from '@/lib/maintenance-due'
 type KnivesContextValue = {
   collectionDisplay: CollectionDisplay
   updateCollectionDisplay: (patch: Partial<CollectionDisplay>) => Promise<void>
+  /**
+   * Every knife in the vault, planned purchases included: use it to look a
+   * knife up by id (detail, Wishlist, Price Drops, compare, search).
+   */
   knives: Knife[]
+  /** Knives the collector owns: counts, Insights, care, achievements. */
+  ownedKnives: Knife[]
+  /**
+   * Knives the Collection list shows: owned ones, plus wishlist-only ones
+   * when "Show wishlist items in Collection" is on.
+   */
+  collectionKnives: Knife[]
+  /** Planned purchases (wishlist-only knives). */
+  wishlistOnlyKnives: Knife[]
+  /** Moves a wishlist-only knife into the collection. */
+  markKnifeBought: (
+    id: string,
+    input?: { purchasedAt?: string; price?: string },
+  ) => Promise<Knife>
   refreshVault: () => Promise<void>
   addKnife: (draft: KnifeDraft) => Promise<Knife>
   updateKnife: (id: string, updates: KnifeUpdates) => Promise<Knife>
@@ -739,6 +763,8 @@ export function KnivesProvider({
       const data = await response.json()
       const knife = data.knife as Knife
       setKnives((prev) => [knife, ...prev])
+      if (knife.wishlistOnly)
+        window.dispatchEvent(new Event(WISHLIST_REFRESH_EVENT))
       if (isAutoBackupConfigured) {
         scheduleAutoBackup()
       }
@@ -773,12 +799,39 @@ export function KnivesProvider({
       const data = await response.json()
       const knife = data.knife as Knife
       setKnives((prev) => prev.map((k) => (k.id === id ? knife : k)))
+      // A knife marked wishlist-only joins the Wishlist on the server.
+      if ('wishlistOnly' in updates)
+        window.dispatchEvent(new Event(WISHLIST_REFRESH_EVENT))
       const hasBackupWorthyUpdate = Object.keys(updates).some(
         (field) => field !== 'pinned',
       )
       if (hasBackupWorthyUpdate && isAutoBackupConfigured) {
         scheduleAutoBackup()
       }
+      return knife
+    },
+    [isAutoBackupConfigured, scheduleAutoBackup],
+  )
+
+  const markKnifeBought = useCallback(
+    async (
+      id: string,
+      input: { purchasedAt?: string; price?: string } = {},
+    ): Promise<Knife> => {
+      const response = await fetch(`/api/knives/${id}/bought`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      const data = await readJsonResponse<{ knife?: Knife; error?: string }>(
+        response,
+      )
+      if (!response.ok || !data.knife)
+        throw new Error(getApiErrorMessage(data, 'Could not mark as bought'))
+      const knife = data.knife
+      setKnives((prev) => prev.map((k) => (k.id === id ? knife : k)))
+      window.dispatchEvent(new Event(WISHLIST_REFRESH_EVENT))
+      if (isAutoBackupConfigured) scheduleAutoBackup()
       return knife
     },
     [isAutoBackupConfigured, scheduleAutoBackup],
@@ -973,11 +1026,22 @@ export function KnivesProvider({
     [],
   )
 
+  const owned = useMemo(() => ownedKnives(knives), [knives])
+  const planned = useMemo(() => wishlistOnlyKnives(knives), [knives])
+  const listed = useMemo(
+    () => collectionKnives(knives, collectionDisplay.showWishlistItems),
+    [knives, collectionDisplay.showWishlistItems],
+  )
+
   const contextValue = useMemo(
     () => ({
       collectionDisplay,
       updateCollectionDisplay,
       knives,
+      ownedKnives: owned,
+      collectionKnives: listed,
+      wishlistOnlyKnives: planned,
+      markKnifeBought,
       refreshVault,
       addKnife,
       updateKnife,
@@ -1008,6 +1072,10 @@ export function KnivesProvider({
       collectionDisplay,
       updateCollectionDisplay,
       knives,
+      owned,
+      listed,
+      planned,
+      markKnifeBought,
       refreshVault,
       addKnife,
       updateKnife,

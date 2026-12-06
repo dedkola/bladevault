@@ -15,7 +15,16 @@ import { useKnives } from '@/components/providers/knives-provider'
  * style.
  */
 export function WorkspaceFooter() {
-  const { knives, isLoading } = useKnives()
+  const {
+    ownedKnives: knives,
+    wishlistOnlyKnives,
+    collectionDisplay,
+    isLoading,
+  } = useKnives()
+  // Planned purchases are listed apart from the count of knives owned.
+  const planned = collectionDisplay.showWishlistItems
+    ? wishlistOnlyKnives.length
+    : 0
 
   return (
     <footer data-workspace-footer>
@@ -23,7 +32,9 @@ export function WorkspaceFooter() {
         <span>
           {isLoading
             ? 'Loading collection…'
-            : `${knives.length} ${knives.length === 1 ? 'knife' : 'knives'}`}
+            : `${knives.length} ${knives.length === 1 ? 'knife' : 'knives'}${
+                planned ? ` · +${planned} on wishlist` : ''
+              }`}
         </span>
         <button
           type="button"

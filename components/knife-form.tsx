@@ -42,6 +42,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes'
 import { useKnives } from '@/components/providers/knives-provider'
+import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import { DimensionInput } from '@/components/dimension-input'
 import { PriceWatchEditor } from '@/components/price-drops/price-watch-editor'
 
@@ -65,6 +66,8 @@ export type KnifeFormData = {
   price: string
   country: string
   sold: boolean
+  /** A planned purchase: on the Wishlist, not in the collection yet. */
+  wishlistOnly: boolean
   customFields: Record<string, string>
   images: string[]
   sourceUrl: string
@@ -90,6 +93,7 @@ export const EMPTY_KNIFE_FORM: KnifeFormData = {
   price: '',
   country: '',
   sold: false,
+  wishlistOnly: false,
   customFields: {},
   images: [],
   sourceUrl: '',
@@ -130,6 +134,7 @@ export function knifeToFormData(
     price: knife.specs.price ?? '',
     country: knife.specs.country,
     sold: knife.sold,
+    wishlistOnly: knife.wishlistOnly === true,
     customFields: seedCustomFields(knife.customFields, customFieldDefinitions),
     images: knife.images,
     sourceUrl: knife.sourceUrl,
@@ -147,7 +152,7 @@ export function formDataToKnifeDraft(
     handleMaterial: form.handleMaterial,
     pinned: false,
     sold: false,
-    wishlistOnly: false,
+    wishlistOnly: form.wishlistOnly,
     images: form.images.filter((src) => selectedImages.has(src)),
     specs: {
       weight: form.weight,
@@ -283,6 +288,8 @@ export function KnifeFormFields({
   extraSections,
 }: KnifeFormFieldsProps) {
   const { dimensionUnit } = useKnives()
+  // Planned purchases live on the Wishlist, which needs the app's server.
+  const canPlanPurchase = hasServerRuntime()
   const imageInputRef = useRef<HTMLInputElement>(null)
   const formId = useId()
   const [isDraggingImages, setIsDraggingImages] = useState(false)
@@ -419,30 +426,81 @@ export function KnifeFormFields({
         </div>
       </FormSection>
 
-      {showSold && (
+      {(showSold || canPlanPurchase) && (
         <FormSection
           title="Ownership"
-          description="Mark the item as sold. Sold items stay in the vault and get a marker on their card."
+          description={
+            canPlanPurchase
+              ? 'Planned purchases stay on your Wishlist and out of counts, Insights and achievements until you buy them.'
+              : 'Mark the item as sold. Sold items stay in the vault and get a marker on their card.'
+          }
           className={wideLayout ? 'xl:col-span-2' : undefined}
         >
-          <label className="flex w-fit cursor-pointer items-start gap-3">
-            <Checkbox
-              aria-label="Sold"
-              checked={form.sold}
-              onCheckedChange={(checked) =>
-                updateField('sold', checked === true)
-              }
-              className="mt-0.5"
-            />
-            <span className="space-y-0.5">
-              <span className="block text-sm xl:text-base font-medium text-foreground">
-                Sold
-              </span>
-              <span className="block text-xs xl:text-sm text-muted-foreground">
-                Nothing is deleted — the item keeps its place in the vault.
-              </span>
-            </span>
-          </label>
+          <div className="space-y-4">
+            {canPlanPurchase && (
+              <div
+                role="radiogroup"
+                aria-label="Ownership"
+                className="flex flex-wrap gap-2"
+              >
+                {(
+                  [
+                    [false, 'In my collection', 'I own this knife'],
+                    [true, 'Wishlist only', 'Planning to buy it'],
+                  ] as const
+                ).map(([value, label, hint]) => (
+                  <label
+                    key={label}
+                    className={cn(
+                      'flex min-w-44 cursor-pointer items-start gap-2.5 rounded-lg border border-[var(--bladevault-line)] px-3 py-2.5 transition-colors',
+                      form.wishlistOnly === value
+                        ? 'border-foreground/60 bg-[color:var(--bladevault-surface-soft)]'
+                        : 'hover:bg-[color:var(--bladevault-surface-soft)]/60',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={`${formId}-ownership`}
+                      checked={form.wishlistOnly === value}
+                      onChange={() => {
+                        updateField('wishlistOnly', value)
+                        if (value) updateField('sold', false)
+                      }}
+                      className="mt-1 accent-current"
+                    />
+                    <span className="space-y-0.5">
+                      <span className="block text-sm xl:text-base font-medium text-foreground">
+                        {label}
+                      </span>
+                      <span className="block text-xs xl:text-sm text-muted-foreground">
+                        {hint}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+            {showSold && !form.wishlistOnly && (
+              <label className="flex w-fit cursor-pointer items-start gap-3">
+                <Checkbox
+                  aria-label="Sold"
+                  checked={form.sold}
+                  onCheckedChange={(checked) =>
+                    updateField('sold', checked === true)
+                  }
+                  className="mt-0.5"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-sm xl:text-base font-medium text-foreground">
+                    Sold
+                  </span>
+                  <span className="block text-xs xl:text-sm text-muted-foreground">
+                    Nothing is deleted — the item keeps its place in the vault.
+                  </span>
+                </span>
+              </label>
+            )}
+          </div>
         </FormSection>
       )}
 

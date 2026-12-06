@@ -33,7 +33,7 @@ export function CategoryDetail({
   title: string
   eyebrow?: string
 }) {
-  const { knives } = useKnives()
+  const { ownedKnives: knives } = useKnives()
   const stats = useMemo(() => createCollectionStats(knives, 'all'), [knives])
   const categories = stats.categories[categoryKey],
     labels = LABELS[categoryKey]

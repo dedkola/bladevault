@@ -127,6 +127,13 @@ export function AddKnifeForm() {
   const startMode = searchParams.get('start')
 
   const [handledStartMode, setHandledStartMode] = useState<string | null>(null)
+  // The Wishlist links here with ?for=wishlist to add a planned purchase.
+  const forWishlist = searchParams.get('for') === 'wishlist'
+  const [handledForWishlist, setHandledForWishlist] = useState(false)
+  if (forWishlist !== handledForWishlist) {
+    setHandledForWishlist(forWishlist)
+    if (forWishlist) setForm((prev) => ({ ...prev, wishlistOnly: true }))
+  }
 
   // The sidebar's Add menu links here with ?start=batch or ?start=manual.
   // Open that flow once, then drop the parameter so the menu works again.
@@ -277,7 +284,8 @@ export function AddKnifeForm() {
     try {
       await addKnife(formDataToKnifeDraft(form, selectedImages))
       allowNavigation()
-      router.push('/collection')
+      // A planned purchase is found on the Wishlist, not in the Collection.
+      router.push(form.wishlistOnly ? '/wishlist' : '/collection')
     } catch (error) {
       setSaveError(
         error instanceof Error ? error.message : 'Failed to save knife',

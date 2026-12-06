@@ -958,6 +958,13 @@ html[data-theme-variant='shelf']
   color: #fbf6f1;
 }
 
+/* Planned purchase: dashed and muted so it does not read as Pinned. */
+[data-shelf-badge='wishlist'] {
+  border: 1px dashed rgb(63 55 51 / 55%);
+  background: rgb(255 255 255 / 70%);
+  color: #6b625c;
+}
+
 [data-shelf-card-title] {
   display: block;
   margin-top: 10px;

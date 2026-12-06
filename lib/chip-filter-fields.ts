@@ -6,7 +6,7 @@ import {
   NOT_SET_FILTER_VALUE,
 } from '@/lib/collection-filters'
 import type { CustomField, CustomFieldType } from '@/lib/settings-shared'
-import { rangeDefinitions } from '@/lib/smart-collections'
+import { OWNERSHIP_PARAM, rangeDefinitions } from '@/lib/smart-collections'
 import {
   CARE_FILTER_VALUES,
   CARE_STATUS_LABELS,
@@ -114,6 +114,21 @@ export function buildChipFilterFields(
       })),
     }
   })
+
+  // Only when the Collection also lists planned purchases.
+  const planned = knives.filter((knife) => knife.wishlistOnly).length
+  if (planned > 0) {
+    fields.push({
+      key: OWNERSHIP_PARAM,
+      label: 'Ownership',
+      custom: false,
+      rangeUnit: undefined,
+      options: [
+        { value: 'owned', label: 'Owned', count: knives.length - planned },
+        { value: 'wishlist', label: 'Wishlist', count: planned },
+      ],
+    })
+  }
 
   if (careStatusById) {
     const counts = countCareStatuses(careStatusById)

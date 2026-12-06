@@ -21,7 +21,7 @@ export function MeasurementDetail({
 }: {
   initialTab?: MeasurementKey
 }) {
-  const { knives, dimensionUnit = 'in' } = useKnives()
+  const { ownedKnives: knives, dimensionUnit = 'in' } = useKnives()
   const stats = useMemo(
     () =>
       createCollectionStats(knives, 'all', undefined, undefined, dimensionUnit),

@@ -20,7 +20,7 @@ import { createCollectionStats } from '@/lib/collection-stats'
 import { type KnifeActivityEvent } from '@/lib/data'
 
 export function ActivityDetail() {
-  const { knives, themeStyle, timeFormat } = useKnives(),
+  const { ownedKnives: knives, themeStyle, timeFormat } = useKnives(),
     [recordedActivity, setRecordedActivity] = useState<KnifeActivityEvent[]>(),
     [failed, setFailed] = useState(false),
     [now] = useState(() => new Date()),

@@ -17,7 +17,7 @@ import {
 import { createCollectionStats } from '@/lib/collection-stats'
 
 export function LibraryDetail() {
-  const { knives } = useKnives()
+  const { ownedKnives: knives } = useKnives()
   const stats = useMemo(() => createCollectionStats(knives, 'all'), [knives])
   const [selection, setSelection] = useState<InsightSelection | null>(null)
   const months = useMemo(() => {

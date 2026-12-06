@@ -147,6 +147,9 @@ export const AlloyCollectionCard = memo(function AlloyCollectionCard({
           </span>
         )}
         {knife.sold && <span data-alloy-card-sold>Sold</span>}
+        {knife.wishlistOnly && (
+          <span data-alloy-card-sold="wishlist">Wishlist</span>
+        )}
       </div>
       <div data-alloy-card-caption>
         <div>
