@@ -2374,13 +2374,15 @@ html[data-theme-variant]
 }
 
 /* Columns is icon-only on small phones so the whole tool row fits on one
- * line (its aria-label stays "Choose columns"). */
+ * line (its aria-label stays "Choose columns"). Plain Modern too, so its
+ * phone toolbar matches the variants. */
 @media (max-width: 560px) {
-  html[data-theme-variant]
+  html[data-theme-style='modern']
     [data-modern-collection-tools]
     > button:not(.group\/button) {
     justify-content: center;
-    width: 26px;
+    width: auto;
+    aspect-ratio: 1;
     gap: 0;
     padding: 0;
     font-size: 0;

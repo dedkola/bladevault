@@ -589,7 +589,7 @@ export function CollectionChipFilter({
         onFocus={() => setIsOpen(true)}
         onClick={() => setIsOpen(true)}
         onKeyDown={handleKeyDown}
-        className="h-7 min-w-32 flex-1 border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        className="h-7 min-w-32 flex-1 border-0 bg-transparent p-0 text-sm text-ellipsis text-foreground outline-none placeholder:text-muted-foreground"
       />
       {summary && (
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">

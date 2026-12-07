@@ -58,29 +58,32 @@ function dateSortValue(value: string | undefined): SortValue {
   return Number.isNaN(time) ? undefined : time
 }
 
+// Room for each heading (with its sort button and resize grip) and a typical
+// value such as "CPM-S45VN", so neither is cut to "St…" or "CPM-…"; the
+// columns give some of it back before the table has to scroll sideways.
 const defaultColumns: CollectionColumnDefinition[] = [
   {
     key: 'maker',
     label: 'Maker',
-    width: 'minmax(64px, 0.6fr)',
+    width: 'minmax(72px, 0.6fr)',
     getValue: (knife) => knife.brand,
   },
   {
     key: 'steel',
     label: 'Steel',
-    width: '54px',
+    width: 'minmax(72px, 96px)',
     getValue: (knife) => knife.specs.bladeMaterial ?? '',
   },
   {
     key: 'blade',
     label: 'Blade',
-    width: '48px',
+    width: 'minmax(56px, 72px)',
     getValue: (knife) => formatDimension(knife.specs.bladeLength),
   },
   {
     key: 'weight',
     label: 'Weight',
-    width: '52px',
+    width: 'minmax(60px, 80px)',
     getValue: (knife) => formatWeight(knife.specs.weight),
   },
   {
