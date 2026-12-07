@@ -63,7 +63,7 @@ const UNAVAILABLE: WishlistContextValue = {
 const Context = createContext<WishlistContextValue | null>(null)
 
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
-  const { showFeedback } = useKnives()
+  const { showFeedback, refreshVault } = useKnives()
   const available = hasServerRuntime()
   const [items, setItems] = useState<WishlistItem[]>([])
   const [trends, setTrends] = useState<Record<string, WishlistTrend>>({})
@@ -161,6 +161,12 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
             apply(data)
             setLoading(false)
             channel.current?.postMessage('refresh')
+            // Adding makes knives planned purchases (and Undo makes them owned
+            // again), so the Collection and its counts need the new state.
+            if (data.knivesChanged)
+              await refreshVault().catch(() => {
+                // The vault change check reloads the knives shortly.
+              })
             if (data.undo && message) setUndo({ command: data.undo, message })
             else if (message) showFeedback(message)
             return data
@@ -172,7 +178,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       queue.current = task
       return task
     },
-    [apply, showFeedback],
+    [apply, refreshVault, showFeedback],
   )
 
   const ids = useMemo(() => new Set(items.map((item) => item.knifeId)), [items])

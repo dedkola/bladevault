@@ -932,8 +932,22 @@ function CollectionContent() {
     try {
       await wishlist.mutate(
         { action: 'add', knifeIds: ids, lane: 'saving' },
-        `Added ${ids.length} ${ids.length === 1 ? 'knife' : 'knives'} to the wishlist`,
+        ids.length === 1
+          ? 'Added 1 knife to the wishlist as a planned purchase'
+          : `Added ${ids.length} knives to the wishlist as planned purchases`,
       )
+      // They are planned purchases now (sold knives stay sold), so they leave
+      // the list unless it shows Wishlist items; don't keep them selected.
+      if (!collectionDisplay.showWishlistItems) {
+        const sold = new Set(
+          knives.filter((knife) => knife.sold).map((knife) => knife.id),
+        )
+        setSelectedIds((current) => {
+          const next = new Set(current)
+          for (const id of ids) if (!sold.has(id)) next.delete(id)
+          return next
+        })
+      }
     } catch (error) {
       showFeedback(
         error instanceof Error

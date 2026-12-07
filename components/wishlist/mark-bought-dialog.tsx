@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { ShoppingBag, Trash2 } from 'lucide-react'
+import { PackageCheck, ShoppingBag, Trash2 } from 'lucide-react'
 import { useKnives } from '@/components/providers/knives-provider'
+import { useWishlist } from '@/components/providers/wishlist-provider'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -26,7 +27,9 @@ function todayKey(): string {
 /**
  * Moves a planned purchase into the collection, asking what was paid and
  * when. With `offerDelete` (taking it off the Wishlist), it also offers to
- * delete the knife, since a planned purchase cannot just leave the Wishlist.
+ * delete the knife, since a planned purchase cannot just leave the Wishlist,
+ * or, for a knife you already own (say, added to the Wishlist by mistake),
+ * to put it back in the collection as it was and take it off the Wishlist.
  */
 export function MarkBoughtDialog({
   knife,
@@ -39,10 +42,12 @@ export function MarkBoughtDialog({
   onOpenChange: (open: boolean) => void
   offerDelete?: boolean
 }) {
-  const { markKnifeBought, deleteKnife, showFeedback } = useKnives()
+  const { markKnifeBought, deleteKnife, updateKnife, showFeedback } =
+    useKnives()
+  const { mutate } = useWishlist()
   const [price, setPrice] = useState(knife.specs.price ?? '')
   const [date, setDate] = useState(todayKey)
-  const [saving, setSaving] = useState<'buy' | 'delete' | null>(null)
+  const [saving, setSaving] = useState<'buy' | 'own' | 'delete' | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const title = [knife.brand, knife.name].filter(Boolean).join(' ')
 
@@ -64,6 +69,27 @@ export function MarkBoughtDialog({
     } catch (error) {
       showFeedback(
         error instanceof Error ? error.message : 'Could not mark as bought.',
+        'error',
+      )
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  // Owned again with its added date and price untouched, unlike Bought it;
+  // then it can leave the Wishlist like any knife you own.
+  const keepOwned = async () => {
+    setSaving('own')
+    try {
+      await updateKnife(knife.id, { wishlistOnly: false })
+      await mutate({ action: 'remove', knifeIds: [knife.id] })
+      showFeedback(`${knife.name} is back in your collection`)
+      onOpenChange(false)
+    } catch (error) {
+      showFeedback(
+        error instanceof Error
+          ? error.message
+          : 'Could not move it back to your collection.',
         'error',
       )
     } finally {
@@ -93,14 +119,19 @@ export function MarkBoughtDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="sm:max-w-md" data-mark-bought-dialog>
+      <DialogContent
+        // Room for its extra choices; the footer wraps where they still
+        // don't fit (narrower styles, mono fonts, "Delete for good").
+        className={offerDelete ? 'sm:max-w-xl' : 'sm:max-w-md'}
+        data-mark-bought-dialog
+      >
         <DialogHeader>
           <DialogTitle>
             {offerDelete ? 'Not in your collection yet' : 'Bought it?'}
           </DialogTitle>
           <DialogDescription>
             {offerDelete
-              ? `${title} is a planned purchase, so it stays on your Wishlist until you buy it or delete it.`
+              ? `${title} is a planned purchase, so it stays on your Wishlist until you buy it or delete it. Already own it? Put it back in your collection with its added date and price unchanged.`
               : `${title} moves into your collection. Its store links and price history stay.`}
           </DialogDescription>
         </DialogHeader>
@@ -130,21 +161,32 @@ export function MarkBoughtDialog({
           </label>
           <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
         </form>
-        <DialogFooter className="gap-2 sm:justify-between">
+        <DialogFooter className="gap-2 sm:flex-wrap sm:justify-between">
           {offerDelete ? (
-            <Button
-              type="button"
-              variant={confirmDelete ? 'destructive' : 'outline'}
-              disabled={saving !== null}
-              onClick={() => void remove()}
-            >
-              <Trash2 className="size-4" />
-              {confirmDelete ? 'Delete for good' : 'Delete knife'}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving !== null}
+                onClick={() => void keepOwned()}
+              >
+                <PackageCheck className="size-4" />
+                {saving === 'own' ? 'Moving…' : 'Already own it'}
+              </Button>
+              <Button
+                type="button"
+                variant={confirmDelete ? 'destructive' : 'outline'}
+                disabled={saving !== null}
+                onClick={() => void remove()}
+              >
+                <Trash2 className="size-4" />
+                {confirmDelete ? 'Delete for good' : 'Delete knife'}
+              </Button>
+            </div>
           ) : (
             <span />
           )}
-          <div className="flex gap-2">
+          <div className="ml-auto flex gap-2">
             <Button
               type="button"
               variant="ghost"

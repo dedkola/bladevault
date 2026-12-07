@@ -73,6 +73,8 @@ export type WishlistResponse = {
    */
   stores?: Record<string, KnifeStoreEntry[]>
   undo?: WishlistCommand
+  /** Knives changed ownership, so the knife list needs a reload. */
+  knivesChanged?: boolean
 }
 
 const knifeId = z.string().trim().min(1)
@@ -101,6 +103,15 @@ export const wishlistCommandSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('remove'),
     knifeIds: z.array(knifeId).min(1).max(500),
+    /**
+     * Planned purchases among `knifeIds` to put back in the collection
+     * first: how Undo reverses an add, which made them planned. Each one
+     * only while its `updatedAt` is still the one that add gave it.
+     */
+    owned: z
+      .array(z.object({ knifeId, updatedAt: z.string().min(1) }))
+      .max(500)
+      .optional(),
   }),
   z.object({
     action: z.literal('move'),

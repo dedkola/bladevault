@@ -525,6 +525,62 @@ function computeUpdateChanges(
 }
 
 /**
+ * Sets the planned-purchase flag of Wishlist knives inside the caller's
+ * transaction: a knife added to the Wishlist becomes a planned purchase,
+ * and undoing that add puts it back in the collection. Sold knives and
+ * knives already in that state are left alone, and so is a knife whose
+ * `updatedAt` no longer matches `expectedUpdatedAt` (changed since). Returns
+ * each changed knife with its new `updatedAt`.
+ */
+export function setWishlistKnivesPlanned(
+  database: ReturnType<typeof getLocalDb>,
+  ids: readonly string[],
+  planned: boolean,
+  expectedUpdatedAt?: ReadonlyMap<string, string>,
+): Array<{ knifeId: string; updatedAt: string }> {
+  const select = database.prepare('SELECT * FROM knives WHERE id = ?')
+  const update = database.prepare(
+    'UPDATE knives SET wishlist_only = ?, updated_at = ? WHERE id = ?',
+  )
+  const activity = database.prepare(
+    `INSERT INTO knife_activity (knife_id, event_type, occurred_at)
+     VALUES (?, 'updated', ?)`,
+  )
+  const operationId = generateOperationId()
+  const changed: Array<{ knifeId: string; updatedAt: string }> = []
+  for (const id of new Set(ids)) {
+    const row = select.get(id) as Record<string, unknown> | undefined
+    if (!row) continue
+    const existing = rowToKnife(row)
+    if (existing.sold || existing.wishlistOnly === planned) continue
+    const expected = expectedUpdatedAt?.get(id)
+    if (expectedUpdatedAt && expected !== existing.updatedAt) continue
+    const updated: Knife = {
+      ...existing,
+      wishlistOnly: planned,
+      updatedAt: nextUpdatedAt(existing.updatedAt),
+    }
+    update.run(planned ? 1 : 0, updated.updatedAt, id)
+    activity.run(id, updated.updatedAt)
+    recordAuditEvent(database, {
+      operationId,
+      type: 'updated',
+      knifeId: id,
+      subject: formatKnifeSubject(updated),
+      actor: 'You',
+      source: 'Wishlist',
+      summary: planned
+        ? 'Added to the Wishlist as a planned purchase.'
+        : 'Put back in the collection.',
+      changes: computeUpdateChanges(existing, updated),
+      occurredAt: updated.updatedAt,
+    })
+    changed.push({ knifeId: id, updatedAt: updated.updatedAt })
+  }
+  return changed
+}
+
+/**
  * Keeps a wishlist-only knife on the Wishlist, so it can always be found
  * even when the Collection hides planned purchases. Runs inside the write's
  * transaction; a knife already on the Wishlist keeps its lane and place.

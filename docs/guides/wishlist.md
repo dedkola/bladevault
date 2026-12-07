@@ -13,18 +13,20 @@ A Wishlist entry points at a knife record in your vault, so create the knife fir
 - On the Wishlist page, select **Add to wishlist**, search by name, brand, steel, or model number, and select **Add** next to each knife.
 - In **Collection**, select several knives and choose **Add to wishlist** in the selection bar. Only knives that are not on the Wishlist yet are added.
 
-To remove a knife, select the **×** on its Wishlist row or the **On wishlist** button on its page. Removing a knife from the Wishlist never deletes the knife or its price history.
+A knife you add to the Wishlist counts as not bought yet: it becomes a [planned purchase](#knives-you-dont-own-yet) and leaves your collection until you mark it as bought. A sold knife stays sold. Select **Undo** in the message that appears right after adding to put the knife back in your collection.
+
+Removing a knife from the Wishlist never deletes the knife or its price history. A planned purchase can't just be taken off the Wishlist (see below). A knife that still counts as owned, such as one added before planned purchases existed, comes off with the **×** on its Wishlist row or the **On wishlist** button on its page.
 
 ## Knives you don't own yet
 
-A knife on the Wishlist still counts as part of your collection unless you mark it as a **planned purchase**. Planned purchases stay on the Wishlist and in Price Drops, with monitoring and store search as usual, but are left out of collection totals, Insights, achievements, care reminders and the collection history until you buy them.
+Knives on the Wishlist are **planned purchases**. They stay on the Wishlist and in Price Drops, with monitoring and store search as usual, but are left out of collection totals, Insights, achievements, care reminders and the collection history until you buy them.
 
-- **Add one:** on the Wishlist page, select **Add to wishlist**, then **New knife you plan to buy**. Or, in the Add form, choose **Wishlist only** under **Ownership**.
-- **Change an existing knife:** edit it and choose **Wishlist only** or **In my collection** under **Ownership**. A sold knife can't be a planned purchase.
-- **Wishlists made before this:** the Wishlist page offers **Choose knives** to mark the ones you haven't bought yet. **Dismiss** hides the offer.
+- **Add one:** add any knife to the Wishlist, or on the Wishlist page select **Add to wishlist**, then **New knife you plan to buy**. Or, in the Add form, choose **Wishlist only** under **Ownership**.
+- **Change an existing knife:** edit it and choose **Wishlist only** or **In my collection** under **Ownership**. Choose **In my collection** for a knife you already own but want on the Wishlist, for example to watch its price. A sold knife can't be a planned purchase.
+- **Wishlists made before this:** knives already on the Wishlist keep counting as owned. The Wishlist page offers **Choose knives** to mark the ones you haven't bought yet. **Dismiss** hides the offer.
 - **Bought it:** select the bag button on its Wishlist row, or **Bought it** on its page. Enter the price you paid and the date. The knife moves into your collection on that date, leaves the Wishlist, and keeps its store links and price history.
 
-A planned purchase can't just be taken off the Wishlist, so it can't get lost: the **×** asks whether to move it into your collection or delete it.
+A planned purchase can't just be taken off the Wishlist, so it can't get lost: the **×** asks whether to move it into your collection as bought, put it back with **Already own it**, or delete it. **Already own it** is for a knife you added to the Wishlist but already have: it returns to your collection with its added date and price unchanged and leaves the Wishlist.
 
 Planned purchases are hidden from **Collection** by default. To list them there too, marked **Wishlist**, turn on **Settings → Appearance → Show wishlist items in Collection**. They still don't count toward totals, Insights or achievements, and an **Ownership** filter (**Owned** or **Wishlist**) appears in the collection filters. Global search always finds them.
 
@@ -74,7 +76,7 @@ To be told only about a price you would pay, set a **Target price** under **Aler
 
 ## After you buy a knife
 
-The Wishlist does not track ownership. When a Wishlist knife arrives, take it off the Wishlist, and update its record if you paid a different price. If you keep it on the Wishlist, price monitoring keeps checking it.
+Select **Bought it** on the knife's Wishlist row or page and enter the price you paid and the date. The knife moves into your collection and leaves the Wishlist. A knife on the Wishlist that already counts as owned only needs to come off the Wishlist; while it stays there, price monitoring keeps checking it.
 
 ## Related
 
