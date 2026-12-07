@@ -7,8 +7,11 @@ import {
   parseSystemMessageAction,
   planSystemMessageReport,
   planSystemMessageResolve,
+  readDigestLinks,
   readPriceAgentNote,
+  readSystemMessagePayload,
   sortSystemMessages,
+  splitKnifeNames,
   type SystemMessage,
 } from '@/lib/system-messages'
 
@@ -279,5 +282,62 @@ describe('AI supervisor questions', () => {
       payload: { type: 'advice', knifeId: 'k1', topic: 'deal' },
       answer: null,
     })
+  })
+})
+
+describe('AI summary links', () => {
+  const knives = [
+    { knifeId: 'k1', label: 'Vosteed Raccoon' },
+    { knifeId: 'k2', label: 'Vosteed Raccoon TiSlim' },
+    { knifeId: 'k3', label: 'Spyderco Native Chief Lightweight' },
+  ]
+
+  it('reads a stored digest payload and rejects malformed ones', () => {
+    const payload = { type: 'digest', headlineKnifeId: 'k3', knives }
+    expect(readSystemMessagePayload(payload)).toEqual(payload)
+    expect(
+      readDigestLinks({ type: 'digest', headlineKnifeId: null, knives: [] }),
+    ).toEqual({ type: 'digest', headlineKnifeId: null, knives: [] })
+    expect(
+      readDigestLinks({ type: 'digest', headlineKnifeId: '', knives }),
+    ).toBeNull()
+    expect(
+      readDigestLinks({
+        type: 'digest',
+        headlineKnifeId: 'k1',
+        knives: [{ knifeId: 'k1' }],
+      }),
+    ).toBeNull()
+    expect(readDigestLinks({ type: 'advice', knifeId: 'k1' })).toBeNull()
+    // Supervisor notes still read as before.
+    expect(
+      readSystemMessagePayload({
+        type: 'advice',
+        knifeId: 'k1',
+        topic: 'deal',
+      }),
+    ).toEqual({ type: 'advice', knifeId: 'k1', topic: 'deal' })
+  })
+
+  it('links whole knife names, the longest first', () => {
+    expect(
+      splitKnifeNames(
+        'Vosteed Raccoon TiSlim dropped. vosteed raccoon too. Spyderco Native Chief Lightweight at $122.75.',
+        knives,
+      ),
+    ).toEqual([
+      { text: 'Vosteed Raccoon TiSlim', knifeId: 'k2' },
+      { text: ' dropped. ' },
+      { text: 'vosteed raccoon', knifeId: 'k1' },
+      { text: ' too. ' },
+      { text: 'Spyderco Native Chief Lightweight', knifeId: 'k3' },
+      { text: ' at $122.75.' },
+    ])
+    expect(splitKnifeNames('Vosteed Raccoons sold out.', knives)).toEqual([
+      { text: 'Vosteed Raccoons sold out.' },
+    ])
+    expect(splitKnifeNames('Nothing new.', [])).toEqual([
+      { text: 'Nothing new.' },
+    ])
   })
 })

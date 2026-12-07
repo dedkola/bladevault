@@ -564,6 +564,7 @@ describe('Daily Inbox digest', () => {
     expect(data.monitoredSources).toBe(1)
     expect(data.deals).toEqual([
       {
+        knifeId: expect.any(String),
         knife: 'Vosteed Raccoon',
         store: expect.any(String),
         price: '$100.00',
@@ -578,7 +579,7 @@ describe('Daily Inbox digest', () => {
 
   it('writes one Inbox item a day from aggregated data only', async () => {
     installAiCallJournal()
-    await knifeWithHistory()
+    const source = await knifeWithHistory()
     aiFetch.mockResolvedValueOnce(
       chat({
         title: 'Raccoon dropped to $100.00',
@@ -597,6 +598,8 @@ describe('Daily Inbox digest', () => {
     expect(body).toContain('Vosteed Raccoon')
     expect(body).not.toContain(NOTE)
     expect(body).not.toContain(PRODUCT_URL)
+    // Knife ids stay on the server; the Inbox item keeps them for links.
+    expect(body).not.toContain(source.knife_id)
     expect(rows('SELECT purpose FROM price_ai_calls')).toEqual([
       { purpose: 'digest' },
     ])
@@ -608,6 +611,12 @@ describe('Daily Inbox digest', () => {
       title: 'Raccoon dropped to $100.00',
       resolvedAt: null,
       readAt: null,
+      // No headline from the model: the title's price tells the knife.
+      payload: {
+        type: 'digest',
+        headlineKnifeId: source.knife_id,
+        knives: [{ knifeId: source.knife_id, label: 'Vosteed Raccoon' }],
+      },
     })
 
     // Not again the same day.

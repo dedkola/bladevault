@@ -3,7 +3,10 @@ import type { Knife } from '@/lib/data'
 import {
   digestDue,
   digestHasNews,
+  digestKnifeLinks,
+  digestPromptData,
   parseDigestAnswer,
+  resolveDigestHeadline,
   type DigestData,
 } from '@/lib/price-monitor/digest'
 import {
@@ -184,6 +187,137 @@ describe('verify inputs', () => {
   })
 })
 
+describe('digest knife links', () => {
+  const data: DigestData = {
+    monitoredSources: 3,
+    checks: { total: 0, failed: 0, blocked: 0, noPrice: 0 },
+    deals: [
+      {
+        knifeId: 'native',
+        knife: 'Spyderco Native Chief Lightweight',
+        store: 'amazon.com',
+        price: '$122.75',
+        regularPrice: '$215.00',
+        belowRegularPct: 42.9,
+      },
+      {
+        knifeId: 'native',
+        knife: 'Spyderco Native Chief Lightweight',
+        store: 'smkw.com',
+        price: '$161.25',
+        regularPrice: '$215.00',
+        belowRegularPct: 25,
+      },
+      {
+        knifeId: 'para-black',
+        knife: 'Spyderco Para 3',
+        store: 'a.com',
+        price: '$150.00',
+        regularPrice: '$200.00',
+        belowRegularPct: 25,
+      },
+      {
+        knifeId: 'para-blue',
+        knife: 'Spyderco Para 3',
+        store: 'b.com',
+        price: '$151.00',
+        regularPrice: '$200.00',
+        belowRegularPct: 24.5,
+      },
+    ],
+    drops: [
+      {
+        knifeId: 'raccoon',
+        knife: 'Vosteed Raccoon TiSlim',
+        store: 'amazon.com',
+        from: '$178.00',
+        to: '$135.00',
+        pct: -24.16,
+      },
+    ],
+    increases: 0,
+    restocks: [],
+    wentOutOfStock: 0,
+    needAttention: [],
+    needAttentionCount: 0,
+    ai: {
+      pricesRead: 0,
+      storesHelped: [],
+      errorsWorked: 0,
+      readingsUnconfirmed: 0,
+      readingsDoubted: 0,
+      requests: 0,
+      failedRequests: 0,
+    },
+  }
+  const links = digestKnifeLinks(data)
+
+  it('links each knife once and skips names two knives share', () => {
+    expect(links).toEqual([
+      { knifeId: 'native', label: 'Spyderco Native Chief Lightweight' },
+      { knifeId: 'raccoon', label: 'Vosteed Raccoon TiSlim' },
+    ])
+  })
+
+  it('does not link a shorter name inside a shared one', () => {
+    const row = (knifeId: string, knife: string) => ({
+      knifeId,
+      knife,
+      store: 'a.com',
+      from: '$2.00',
+      to: '$1.00',
+      pct: -50,
+    })
+    const shared: DigestData = {
+      ...data,
+      deals: [],
+      drops: [
+        row('tislim-black', 'Vosteed Raccoon TiSlim'),
+        row('tislim-blue', 'Vosteed Raccoon TiSlim'),
+        row('raccoon', 'Vosteed Raccoon'),
+        row('raccoons', 'Vosteed Raccoons'),
+      ],
+    }
+    const sharedLinks = digestKnifeLinks(shared)
+    expect(sharedLinks).toEqual([
+      { knifeId: 'raccoons', label: 'Vosteed Raccoons' },
+    ])
+    expect(
+      resolveDigestHeadline(
+        { title: 'Vosteed Raccoon TiSlim back in stock', headline: '' },
+        shared,
+        sharedLinks,
+      ),
+    ).toBeNull()
+  })
+
+  it('keeps knife ids out of the AI prompt', () => {
+    const text = JSON.stringify(digestPromptData(data))
+    expect(text).not.toContain('knifeId')
+    expect(text).not.toContain('para-blue')
+    expect(text).toContain('Spyderco Native Chief Lightweight')
+  })
+
+  it('finds the knife the title is about', () => {
+    const headline = (title: string, name = '') =>
+      resolveDigestHeadline({ title, headline: name }, data, links)
+    // The model's headline names a linked knife.
+    expect(
+      headline('Big drop today', 'spyderco native chief lightweight'),
+    ).toBe('native')
+    // An abbreviated name: the quoted price and store tell the knife.
+    expect(headline('Native Chief LW $122.75 at amazon.com')).toBe('native')
+    expect(headline('Raccoon down to $135 on amazon.com')).toBe('raccoon')
+    // A shared name has no link, but its price and store still tell it.
+    expect(headline('Para 3 at $151.00 on b.com', 'Spyderco Para 3')).toBe(
+      'para-blue',
+    )
+    // The full name in the title.
+    expect(headline('Vosteed Raccoon TiSlim keeps falling')).toBe('raccoon')
+    expect(headline('3 deals and 1 drop')).toBeNull()
+  })
+})
+
 describe('digest', () => {
   const DATA = JSON.stringify({ price: '$100.00', regularPrice: '$1,299.00' })
 
@@ -193,7 +327,17 @@ describe('digest', () => {
         { title: '**Deal**', summary: 'Now $100.00, regular price $1,299.' },
         DATA,
       ),
-    ).toEqual({ title: 'Deal', summary: 'Now $100.00, regular price $1,299.' })
+    ).toEqual({
+      title: 'Deal',
+      summary: 'Now $100.00, regular price $1,299.',
+      headline: '',
+    })
+    expect(
+      parseDigestAnswer(
+        { title: 'Deal', summary: 'Now $100.00.', headline: ' *Raccoon* ' },
+        DATA,
+      )?.headline,
+    ).toBe('Raccoon')
     expect(
       parseDigestAnswer({ title: 'Deal', summary: 'Now $99.00.' }, DATA),
     ).toBeNull()

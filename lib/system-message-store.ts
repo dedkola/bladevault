@@ -12,7 +12,7 @@ import {
   type SystemMessageChanges,
   type SystemMessageKind,
   type SystemMessageReport,
-  readPriceAgentNote,
+  readSystemMessagePayload,
 } from '@/lib/system-messages'
 
 type SystemMessageRow = {
@@ -35,7 +35,7 @@ type SystemMessageRow = {
 function readPayload(value: string | null) {
   if (!value) return null
   try {
-    return readPriceAgentNote(JSON.parse(value))
+    return readSystemMessagePayload(JSON.parse(value))
   } catch {
     return null
   }
