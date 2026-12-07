@@ -3,6 +3,7 @@ import { getLocalDb } from '@/lib/local-db'
 import { readKnifeStores } from '@/lib/price-monitor/knife-stores'
 import { parseStoredPrice } from '@/lib/price-monitor/money'
 import { getSettings } from '@/lib/settings'
+import { setWishlistKnivesPlanned } from '@/lib/storage/local'
 import { withVaultWriteSync } from '@/lib/vault-access'
 import {
   WISHLIST_LANES,
@@ -358,6 +359,7 @@ function laneIds(db: Database.Database, lane: WishlistLane): string[] {
 export function mutateWishlist(command: WishlistCommand): WishlistResponse {
   return withVaultWriteSync(() => {
     const db = getLocalDb()
+    let knivesChanged = false
     const undo = db.transaction((): WishlistCommand | undefined => {
       const now = new Date().toISOString()
       const before = readItems(db)
@@ -389,14 +391,38 @@ export function mutateWishlist(command: WishlistCommand): WishlistResponse {
           fresh.forEach((id, index) =>
             insert.run(id, command.lane, start + index, now, now),
           )
+          // A knife added to the Wishlist is one you plan to buy: it leaves
+          // the collection until it is marked as bought.
+          const planned = setWishlistKnivesPlanned(db, fresh, true)
+          if (planned.length) knivesChanged = true
           return fresh.length
-            ? { action: 'remove', knifeIds: fresh }
+            ? {
+                action: 'remove',
+                knifeIds: fresh,
+                ...(planned.length ? { owned: planned } : {}),
+              }
             : undefined
         }
         case 'remove': {
           const removed = command.knifeIds
             .map((id) => byId.get(id))
             .filter((item): item is WishlistItem => Boolean(item))
+          if (command.owned?.length) {
+            const listed = new Set(removed.map((item) => item.knifeId))
+            const expected = new Map(
+              command.owned
+                .filter((entry) => listed.has(entry.knifeId))
+                .map((entry) => [entry.knifeId, entry.updatedAt]),
+            )
+            // Only knives this Undo's add planned and nothing changed since.
+            const owned = setWishlistKnivesPlanned(
+              db,
+              [...expected.keys()],
+              false,
+              expected,
+            )
+            if (owned.length) knivesChanged = true
+          }
           // A planned purchase lives on the Wishlist until it is bought or
           // deleted, so it can always be found.
           const planned = removed.length
@@ -490,6 +516,10 @@ export function mutateWishlist(command: WishlistCommand): WishlistResponse {
         }
       }
     })()
-    return { ...getWishlist(), ...(undo ? { undo } : {}) }
+    return {
+      ...getWishlist(),
+      ...(undo ? { undo } : {}),
+      ...(knivesChanged ? { knivesChanged } : {}),
+    }
   })
 }

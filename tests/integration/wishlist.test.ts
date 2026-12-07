@@ -233,6 +233,11 @@ describe('wishlist', () => {
     expect(lane('saving')).toEqual(['third', 'second'])
     expect(lane('next')).toEqual(['first'])
 
+    // Adding made it a planned purchase, which can't just leave the
+    // Wishlist; an entry that counts as owned can.
+    getLocalDb()
+      .prepare("UPDATE knives SET wishlist_only = 0 WHERE id = 'third'")
+      .run()
     const removed = mutateWishlist({ action: 'remove', knifeIds: ['third'] })
     expect(lane('saving')).toEqual(['second'])
     mutateWishlist(removed.undo!)

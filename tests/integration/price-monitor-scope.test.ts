@@ -68,6 +68,9 @@ describe('monitoring scope', () => {
     expect(readMonitorScopeKnifeIds(db, scope)).toEqual(
       new Set(['first', 'second']),
     )
+    // Adding made them planned purchases, which can't just leave the
+    // Wishlist; an entry that counts as owned can.
+    db.prepare("UPDATE knives SET wishlist_only = 0 WHERE id = 'first'").run()
     mutateWishlist({ action: 'remove', knifeIds: ['first'] })
     mutateWishlist({ action: 'add', knifeIds: ['third'], lane: 'someday' })
     expect(readMonitorScopeKnifeIds(db, scope)).toEqual(

@@ -1029,7 +1029,7 @@ function AddKnivesDialog({
                   onClick={() =>
                     void mutate(
                       { action: 'add', knifeIds: [knife.id], lane: 'saving' },
-                      `Added ${knife.name} to the wishlist`,
+                      `Added ${knife.name} to the wishlist as a planned purchase`,
                     ).catch((error) =>
                       showFeedback(
                         error instanceof Error

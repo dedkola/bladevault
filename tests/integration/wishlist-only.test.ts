@@ -19,6 +19,7 @@ import { DEFAULT_MAINTENANCE_REMINDERS } from '@/lib/settings-shared'
 import { LocalStorage } from '@/lib/storage/local'
 import type { CreateKnifeInput } from '@/lib/storage/types'
 import { buildTimelineEntries } from '@/lib/timeline'
+import type { WishlistCommand } from '@/lib/wishlist'
 import { getWishlist, mutateWishlist } from '@/lib/wishlist-storage'
 import { validateKnifeChanges } from '@/lib/knife-fields'
 import { createKnife } from '@/tests/fixtures/knife'
@@ -103,6 +104,109 @@ describe('wishlist-only knives in storage', () => {
     expect(getWishlist().items).toEqual([
       expect.objectContaining({ knifeId: knife.id, lane: 'next' }),
     ])
+  })
+
+  it('makes knives added to the Wishlist planned purchases, and Undo owns them again', async () => {
+    const owned = await storage.createKnife(input('Owned'))
+    const sold = await storage.createKnife(input('Sold', { sold: true }))
+
+    const added = mutateWishlist({
+      action: 'add',
+      knifeIds: [owned.id, sold.id],
+      lane: 'saving',
+    })
+    expect(added.knivesChanged).toBe(true)
+    const planned = await storage.getKnifeById(owned.id)
+    expect(planned?.wishlistOnly).toBe(true)
+    expect(planned!.updatedAt > owned.updatedAt).toBe(true)
+    // A sold knife can't be a planned purchase: it just goes on the list.
+    expect((await storage.getKnifeById(sold.id))?.wishlistOnly).toBe(false)
+    expect(added.undo).toEqual({
+      action: 'remove',
+      knifeIds: [owned.id, sold.id],
+      owned: [{ knifeId: owned.id, updatedAt: planned!.updatedAt }],
+    })
+    const audit = getLocalDb()
+      .prepare(
+        "SELECT source, summary FROM audit_log WHERE knife_id = ? AND event_type = 'updated'",
+      )
+      .all(owned.id)
+    expect(audit).toEqual([
+      {
+        source: 'Wishlist',
+        summary: 'Added to the Wishlist as a planned purchase.',
+      },
+    ])
+
+    const undone = mutateWishlist(added.undo!)
+    expect(undone.knivesChanged).toBe(true)
+    expect(wishlistIds()).toEqual([])
+    expect((await storage.getKnifeById(owned.id))?.wishlistOnly).toBe(false)
+
+    // Re-adding a knife already on the Wishlist changes nothing.
+    mutateWishlist({ action: 'add', knifeIds: [sold.id], lane: 'saving' })
+    const again = mutateWishlist({
+      action: 'add',
+      knifeIds: [sold.id],
+      lane: 'next',
+    })
+    expect(again.undo).toBeUndefined()
+    expect(again.knivesChanged).toBeUndefined()
+  })
+
+  it('only owns again the knives that Undo also takes off the Wishlist', async () => {
+    const planned = await storage.createKnife(
+      input('Planned', { wishlistOnly: true }),
+    )
+    const other = await storage.createKnife(input('Other'))
+    mutateWishlist({ action: 'add', knifeIds: [other.id], lane: 'saving' })
+    getLocalDb()
+      .prepare('UPDATE knives SET wishlist_only = 0 WHERE id = ?')
+      .run(other.id)
+    // `owned` naming a knife it doesn't remove changes nothing.
+    const result = mutateWishlist({
+      action: 'remove',
+      knifeIds: [other.id],
+      owned: [{ knifeId: planned.id, updatedAt: planned.updatedAt }],
+    })
+    expect(result.knivesChanged).toBeUndefined()
+    expect((await storage.getKnifeById(planned.id))?.wishlistOnly).toBe(true)
+    expect(wishlistIds()).toEqual([planned.id])
+  })
+
+  it('leaves a knife planned when it changed after the add Undo reverses', async () => {
+    const knife = await storage.createKnife(input('Edited'))
+    const added = mutateWishlist({
+      action: 'add',
+      knifeIds: [knife.id],
+      lane: 'saving',
+    })
+    await storage.updateKnife(knife.id, { description: 'Still planning' })
+    // A stale Undo can't own it again, and a planned purchase stays listed.
+    expect(() => mutateWishlist(added.undo!)).toThrow(
+      /Mark it as bought, or delete it/,
+    )
+    expect((await storage.getKnifeById(knife.id))?.wishlistOnly).toBe(true)
+    expect(wishlistIds()).toEqual([knife.id])
+  })
+
+  it('rolls back an Undo that also names a planned knife it may not remove', async () => {
+    const owned = await storage.createKnife(input('Owned'))
+    const planned = await storage.createKnife(
+      input('Planned', { wishlistOnly: true }),
+    )
+    const added = mutateWishlist({
+      action: 'add',
+      knifeIds: [owned.id],
+      lane: 'saving',
+    })
+    const undo = added.undo as Extract<WishlistCommand, { action: 'remove' }>
+    expect(() =>
+      mutateWishlist({ ...undo, knifeIds: [owned.id, planned.id] }),
+    ).toThrow(/not in your collection yet/)
+    // The refusal undoes the ownership flip made in the same transaction.
+    expect((await storage.getKnifeById(owned.id))?.wishlistOnly).toBe(true)
+    expect(wishlistIds().sort()).toEqual([owned.id, planned.id].sort())
   })
 
   it('adds wishlist-only knives from bulk edits to the Wishlist', async () => {

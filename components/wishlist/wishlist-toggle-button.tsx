@@ -37,7 +37,7 @@ export function useWishlistToggle(
           : { action: 'add', knifeIds: [knifeId], lane: 'saving' },
         listed
           ? `Removed ${knifeName} from the wishlist`
-          : `Added ${knifeName} to the wishlist`,
+          : `Added ${knifeName} to the wishlist as a planned purchase`,
       )
     } catch (err) {
       showFeedback(
