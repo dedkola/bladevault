@@ -1047,11 +1047,29 @@ html[data-theme-variant='atrium']
     padding-inline: 14px;
   }
 
+  /* Atrium's phone search is a full-width field on its own row, so it keeps
+     its grey pill instead of the variants' ghost icon. */
+  html[data-theme-variant='atrium']
+    [data-atrium-global-search]
+    [data-global-knife-search][data-embedded][data-state='closed'] {
+    background: var(--atrium-hover);
+  }
+
+  /* Full width on its own row: the long label fits, so drop the short
+     "Find" that narrow phones get. */
   [data-atrium-global-search]
     [data-global-knife-search][data-embedded]
     > div:first-child
     > button
-    span {
+    > span:first-of-type {
+    display: none;
+  }
+
+  [data-atrium-global-search]
+    [data-global-knife-search][data-embedded]
+    > div:first-child
+    > button
+    > span:last-of-type {
     display: inline;
   }
 

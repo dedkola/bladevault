@@ -2795,6 +2795,35 @@ html[data-theme-variant='phosphor']
   display: none;
 }
 
+/* Photo count badge: amber on a dark chip, readable on the dark title row
+ * and on a card's light photo plate alike. */
+html[data-theme-variant='phosphor'] [data-image-count-badge] {
+  border-color: rgb(255 176 0 / 55%);
+  background: #15110b;
+  color: #ffb000;
+}
+
+/* The open pinned knife: dark text on the amber block, like other rows. */
+html[data-theme-variant='phosphor'][data-theme-variant][data-theme-variant]
+  [data-workspace-body]
+  [data-sidebar-pinned-item][aria-current='page']
+  :is(span, [data-sidebar-pinned-details]) {
+  color: #0d0b08;
+}
+
+html[data-theme-variant='phosphor'][data-theme-variant][data-theme-variant]
+  [data-workspace-body]
+  [data-sidebar-pinned-item][aria-current='page']
+  > span
+  > span
+  > span:not(:last-child),
+html[data-theme-variant='phosphor'][data-theme-variant][data-theme-variant]
+  [data-workspace-body]
+  [data-sidebar-pinned-item][aria-current='page']
+  [data-sidebar-pinned-details] {
+  color: rgb(13 11 8 / 72%);
+}
+
 /* Cards: flat; a thin amber edge and soft glow when hovered or active. */
 html[data-theme-variant='phosphor'] [data-forge-card]:hover {
   transform: none;

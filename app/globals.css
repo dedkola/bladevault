@@ -2970,3 +2970,8 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
     font-size: 13px;
   }
 }
+
+/* The selection bar floats above the workspace footer, not over its buttons. */
+html:has([data-workspace-footer]) [data-collection-bulk-actions] {
+  bottom: calc(34px + 1rem);
+}

@@ -14,6 +14,7 @@ export function ImageCountBadge({
 
   return (
     <span
+      data-image-count-badge
       className={cn(
         'inline-flex items-center gap-1 rounded-full border font-semibold tabular-nums transition-all',
         'border-[var(--bladevault-gold)] bg-white text-[var(--bladevault-olive)] shadow-sm',

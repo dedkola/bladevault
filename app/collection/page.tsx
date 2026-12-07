@@ -1844,6 +1844,7 @@ function CollectionContent() {
           selectedIds.size > 0)) && (
         <div
           data-alloy-bulk-actions={isAlloy || undefined}
+          data-collection-bulk-actions
           className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4"
         >
           <div

@@ -2005,7 +2005,7 @@ export function CareInboxView() {
       <div
         role="tablist"
         aria-label="Message type"
-        className="mb-3 flex gap-1 overflow-x-auto border-b border-border"
+        className="relative mb-3 flex gap-1 overflow-x-auto border-b border-border"
       >
         {filterTabs.map((tab) => {
           const selected = filter === tab.filter
@@ -2101,7 +2101,7 @@ export function CareInboxView() {
           to get messages when a knife is due.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-[var(--bladevault-line)]/70 bg-card">
+        <div className="relative overflow-hidden rounded-xl border border-[var(--bladevault-line)]/70 bg-card">
           {isLoading && showCare && notifications.length === 0 ? (
             <p
               role="status"
