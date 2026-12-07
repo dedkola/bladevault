@@ -1860,7 +1860,7 @@ export function KnifeScrapeEditor({
       {mode === 'edit' && saveShortcut && !isSaving && (
         <kbd
           aria-hidden="true"
-          className="ml-0.5 hidden font-sans text-[11px] opacity-70 md:inline"
+          className="ml-0.5 hidden rounded-[4px] border border-[color-mix(in_srgb,currentColor_45%,transparent)] px-1 font-sans text-[10px] leading-4 md:inline"
         >
           {saveShortcut}
         </kbd>
@@ -1880,6 +1880,7 @@ export function KnifeScrapeEditor({
         title={title}
         description={description}
         breadcrumbs={breadcrumbs}
+        sticky
         actions={
           <>
             {actions}
@@ -1899,13 +1900,17 @@ export function KnifeScrapeEditor({
                 role="status"
                 data-knife-save-status
                 title={changedFields.join(', ') || undefined}
-                className="flex items-center gap-1.5 text-xs xl:text-sm"
+                className={cn(
+                  'flex basis-full items-center gap-1.5 text-xs sm:basis-auto',
+                  // Keep the live region announced without an empty gap.
+                  changedFields.length === 0 && 'sr-only',
+                )}
               >
                 {changedFields.length > 0 && (
                   <>
                     <span
                       aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full bg-[var(--bladevault-title)]"
+                      className="size-2 shrink-0 rounded-full bg-[var(--forge-accent,var(--primary))]"
                     />
                     <span className="font-medium text-foreground">
                       {changedFields.length} unsaved{' '}
@@ -1930,6 +1935,16 @@ export function KnifeScrapeEditor({
           </>
         }
       />
+
+      {saveError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs xl:text-sm text-destructive"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{saveError}</span>
+        </div>
+      )}
 
       <div className="space-y-6 flex-1 min-h-0 flex flex-col">
         {!summaryLayout && sourceCard}
@@ -2074,13 +2089,6 @@ export function KnifeScrapeEditor({
           </ResizablePreviewLayout>
         )}
       </div>
-
-      {(saveError || scrapeError) && (
-        <div className="mt-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs xl:text-sm text-destructive">
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>{saveError ?? scrapeError}</span>
-        </div>
-      )}
     </div>
   )
 }

@@ -1097,6 +1097,7 @@ export function AddKnifeForm() {
     >
       <PageHeader
         title="Add knife"
+        sticky={showForm}
         description={
           showForm ? 'Nothing is saved until you press Save Item.' : undefined
         }
@@ -1139,6 +1140,16 @@ export function AddKnifeForm() {
           </>
         }
       />
+
+      {saveError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs xl:text-sm text-destructive"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{saveError}</span>
+        </div>
+      )}
 
       <div
         className={`flex flex-col gap-6 ${hasScraped ? 'flex-1 min-h-0' : ''}`}
@@ -1257,13 +1268,6 @@ export function AddKnifeForm() {
           )
         )}
       </div>
-
-      {saveError && (
-        <div className="mt-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs xl:text-sm text-destructive">
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>{saveError}</span>
-        </div>
-      )}
 
       <BatchScrapeDialog open={isBatchOpen} onOpenChange={setIsBatchOpen} />
     </div>

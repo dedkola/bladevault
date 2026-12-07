@@ -15,6 +15,8 @@ type PageHeaderProps = {
   description?: string
   breadcrumbs?: BreadcrumbItemData[]
   actions?: React.ReactNode
+  /** Keep the header, and its actions, in view while the page scrolls. */
+  sticky?: boolean
 }
 
 export function PageHeader({
@@ -23,6 +25,7 @@ export function PageHeader({
   description,
   breadcrumbs = [],
   actions,
+  sticky = false,
 }: PageHeaderProps) {
   const segments: BreadcrumbSegment[] = breadcrumbs.map((item, index) => {
     const isLast = index === breadcrumbs.length - 1
@@ -35,7 +38,11 @@ export function PageHeader({
   })
 
   return (
-    <div className="mb-8" data-page-header>
+    <div
+      className="mb-8"
+      data-page-header
+      data-sticky-header={sticky || undefined}
+    >
       {breadcrumbs.length > 0 && (
         <Breadcrumb3
           className="mb-4"
