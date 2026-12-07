@@ -77,6 +77,22 @@ export type PriceAgentNote =
       url: string
     }
 
+/** A linked knife of the daily AI summary. */
+export type DigestKnifeLink = { knifeId: string; label: string }
+
+/**
+ * The daily AI summary's knives: the one its title is about (null when the
+ * title is not about one knife) and every knife its data named, so the Inbox
+ * can link their names. Knife ids stay on the server; AI sees only labels.
+ */
+export type DigestLinks = {
+  type: 'digest'
+  headlineKnifeId: string | null
+  knives: DigestKnifeLink[]
+}
+
+export type SystemMessagePayload = PriceAgentNote | DigestLinks
+
 export type SystemMessage = {
   id: number
   kind: SystemMessageKind
@@ -97,8 +113,11 @@ export type SystemMessage = {
   dismissedAt: string | null
   /** Set when the problem went away on its own, e.g. a later backup worked. */
   resolvedAt: string | null
-  /** AI supervisor messages: the knife they are about, and what Yes does. */
-  payload?: PriceAgentNote | null
+  /**
+   * AI supervisor messages: the knife they are about, and what Yes does. The
+   * daily AI summary: the knives it links.
+   */
+  payload?: SystemMessagePayload | null
   /** A question's answer; set when answered (the message is then resolved). */
   answer?: SystemMessageAnswer | null
 }
@@ -202,6 +221,84 @@ export function readPriceAgentNote(value: unknown): PriceAgentNote | null {
   }
 }
 
+/** The most knives one AI summary links. */
+export const DIGEST_LINKS_MAX = 20
+
+/** A stored AI summary payload, or null when it is not one. */
+export function readDigestLinks(value: unknown): DigestLinks | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const record = value as Record<string, unknown>
+  if (record.type !== 'digest' || !Array.isArray(record.knives)) return null
+  const headline =
+    typeof record.headlineKnifeId === 'string' && record.headlineKnifeId
+      ? record.headlineKnifeId
+      : null
+  if (headline === null && record.headlineKnifeId !== null) return null
+  const knives: DigestKnifeLink[] = []
+  for (const item of record.knives.slice(0, DIGEST_LINKS_MAX)) {
+    if (!item || typeof item !== 'object') return null
+    const { knifeId, label } = item as Record<string, unknown>
+    if (typeof knifeId !== 'string' || !knifeId) return null
+    if (typeof label !== 'string' || !label.trim()) return null
+    knives.push({ knifeId, label })
+  }
+  return { type: 'digest', headlineKnifeId: headline, knives }
+}
+
+/** Any stored message payload, or null when it is not one. */
+export function readSystemMessagePayload(
+  value: unknown,
+): SystemMessagePayload | null {
+  return readPriceAgentNote(value) ?? readDigestLinks(value)
+}
+
+export type TextPart = { text: string; knifeId?: string }
+
+/** Whether `name` appears in `text` as whole words, ignoring case. */
+export function containsName(text: string, name: string): boolean {
+  if (!name.trim()) return false
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`,
+    'iu',
+  ).test(text)
+}
+
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Splits an AI summary into plain text and the knife names it links, longest
+ * name first so "Vosteed Raccoon TiSlim" wins over "Vosteed Raccoon". Names
+ * match whole words, ignoring case.
+ */
+export function splitKnifeNames(
+  text: string,
+  knives: readonly DigestKnifeLink[],
+): TextPart[] {
+  const named = knives
+    .filter((knife) => knife.label.trim())
+    .sort((a, b) => b.label.length - a.label.length)
+  if (!named.length || !text) return text ? [{ text }] : []
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${named.map((knife) => escapeRegExp(knife.label)).join('|')})(?![\\p{L}\\p{N}])`,
+    'giu',
+  )
+  const parts: TextPart[] = []
+  let last = 0
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index ?? 0
+    const knife = named.find(
+      (item) => item.label.toLowerCase() === match[0].toLowerCase(),
+    )
+    if (!knife) continue
+    if (start > last) parts.push({ text: text.slice(last, start) })
+    parts.push({ text: match[0], knifeId: knife.knifeId })
+    last = start + match[0].length
+  }
+  if (last < text.length) parts.push({ text: text.slice(last) })
+  return parts
+}
+
 /** An open AI question that still waits for Yes or No. */
 export function isOpenPriceQuestion(message: SystemMessage): boolean {
   return (
@@ -254,7 +351,7 @@ export type SystemMessageReport = {
   key?: string
   title: string
   detail: string
-  payload?: PriceAgentNote
+  payload?: SystemMessagePayload
 }
 
 export type SystemMessageChanges = {

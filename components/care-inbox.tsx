@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { Menu } from '@base-ui/react/menu'
 import {
@@ -64,6 +64,7 @@ import {
   isOpenPriceQuestion,
   isSystemMessageUnread,
   sortSystemMessages,
+  splitKnifeNames,
   systemMessageTime,
   type PriceAgentNote,
   type SystemMessage,
@@ -612,11 +613,54 @@ const SYSTEM_MESSAGE_HREF: Record<SystemMessage['kind'], string> = {
   'price-question': '/price-drops',
 }
 
-/** AI supervisor messages open the knife's Price Drops details. */
+const knifeMarketHref = (knifeId: string) =>
+  `/price-drops?knife=${encodeURIComponent(knifeId)}`
+
+/**
+ * AI supervisor messages open the knife's Price Drops details; the daily AI
+ * summary opens the knife its title is about.
+ */
 function systemMessageHref(message: SystemMessage): string {
-  return message.payload
-    ? `/price-drops?knife=${encodeURIComponent(message.payload.knifeId)}`
+  const payload = message.payload
+  if (payload?.type === 'digest')
+    return payload.headlineKnifeId
+      ? knifeMarketHref(payload.headlineKnifeId)
+      : SYSTEM_MESSAGE_HREF[message.kind]
+  return payload
+    ? knifeMarketHref(payload.knifeId)
     : SYSTEM_MESSAGE_HREF[message.kind]
+}
+
+/** A message's text, with the AI summary's knife names linked. */
+function SystemMessageText({
+  message,
+  linked,
+  onOpen,
+}: {
+  message: SystemMessage
+  linked: boolean
+  onOpen: () => void
+}) {
+  const payload = message.payload
+  if (!linked || payload?.type !== 'digest') return <>{message.detail}</>
+  return (
+    <>
+      {splitKnifeNames(message.detail, payload.knives).map((part, index) =>
+        part.knifeId ? (
+          <Link
+            key={index}
+            href={knifeMarketHref(part.knifeId)}
+            onClick={onOpen}
+            className="underline decoration-current/50 underline-offset-2 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {part.text}
+          </Link>
+        ) : (
+          <Fragment key={index}>{part.text}</Fragment>
+        ),
+      )}
+    </>
+  )
 }
 
 /** Messages written by AI: calm colours instead of the problem red. */
@@ -850,7 +894,14 @@ function SystemMessageRow({
             compact && 'truncate',
           )}
         >
-          {message.detail}
+          <SystemMessageText
+            message={message}
+            linked={!compact}
+            onOpen={() => {
+              markRead()
+              onNavigate?.()
+            }}
+          />
         </p>
         {!compact && (
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -946,6 +997,23 @@ function SystemMessageRow({
                   </Button>
                 </>
               )}
+            {box === 'open' && message.kind === 'price-digest' && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                render={
+                  <Link
+                    href={SYSTEM_MESSAGE_HREF['price-digest']}
+                    onClick={markRead}
+                  />
+                }
+                nativeButton={false}
+              >
+                <LineChart className="size-3" />
+                All price drops
+              </Button>
+            )}
             {box === 'open' && message.kind === 'price-advice' && (
               <Button
                 type="button"

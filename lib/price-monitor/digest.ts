@@ -29,6 +29,12 @@ import {
   resolveSystemMessages,
 } from '@/lib/system-message-store'
 import {
+  containsName,
+  DIGEST_LINKS_MAX,
+  type DigestKnifeLink,
+  type DigestLinks,
+} from '@/lib/system-messages'
+import {
   assertVaultGeneration,
   getVaultAccessState,
   withVaultWrite,
@@ -39,8 +45,10 @@ import {
  * monitoring from aggregated vault data (best deals against the regular
  * price, the last 24 hours' drops and restocks, store pages that broke and
  * what AI fixed). Only knife names, store names and prices are sent: no
- * notes, photos, links or keys. Each day's digest replaces the previous one
- * in the Inbox, which then moves to Done.
+ * notes, photos, links, keys or knife ids. Each day's digest replaces the
+ * previous one in the Inbox, which then moves to Done. The Inbox item keeps
+ * the knife ids itself, so its title opens the knife it is about and the
+ * knife names in its text open theirs.
  */
 const MINUTE_MS = 60 * 1000
 const HOUR_MS = 60 * MINUTE_MS
@@ -62,6 +70,9 @@ export const SUSPECT_BELOW_REGULAR_PCT = 90
 export const DIGEST_TITLE_MAX = 80
 export const DIGEST_SUMMARY_MAX = 800
 
+/** Which knife a listed row is about; kept out of the AI prompt. */
+type KnifeRef = { knifeId: string }
+
 export type DigestDeal = {
   knife: string
   store: string
@@ -74,18 +85,24 @@ export type DigestDeal = {
 export type DigestData = {
   monitoredSources: number
   checks: { total: number; failed: number; blocked: number; noPrice: number }
-  deals: DigestDeal[]
-  drops: Array<{
-    knife: string
-    store: string
-    from: string
-    to: string
-    pct: number
-  }>
+  deals: Array<DigestDeal & KnifeRef>
+  drops: Array<
+    {
+      knife: string
+      store: string
+      from: string
+      to: string
+      pct: number
+    } & KnifeRef
+  >
   increases: number
-  restocks: Array<{ knife: string; store: string; price: string | null }>
+  restocks: Array<
+    { knife: string; store: string; price: string | null } & KnifeRef
+  >
   wentOutOfStock: number
-  needAttention: Array<{ knife: string; store: string; problem: string }>
+  needAttention: Array<
+    { knife: string; store: string; problem: string } & KnifeRef
+  >
   needAttentionCount: number
   ai: {
     pricesRead: number
@@ -201,14 +218,15 @@ export function readDigestData(
 
   const priced = database
     .prepare(
-      `SELECT s.id AS source_id, k.brand, k.name, k.specs, s.store_name,
-              s.last_price_minor, s.last_currency
+      `SELECT s.id AS source_id, k.id AS knife_id, k.brand, k.name, k.specs,
+              s.store_name, s.last_price_minor, s.last_currency
        FROM price_sources s JOIN knives k ON k.id = s.knife_id
        WHERE ${active} AND s.status = 'ok' AND k.sold = 0
          AND s.last_price_minor IS NOT NULL AND s.last_currency IS NOT NULL`,
     )
     .all() as Array<{
     source_id: number
+    knife_id: string
     brand: string
     name: string
     specs: string
@@ -216,7 +234,7 @@ export function readDigestData(
     last_price_minor: number
     last_currency: string
   }>
-  const deals: DigestDeal[] = []
+  const deals: DigestData['deals'] = []
   for (const row of priced.filter(isCovered)) {
     if (dropCards.has(row.source_id)) continue
     const paid = parseStoredPrice(storedPrice(row.specs))
@@ -227,6 +245,7 @@ export function readDigestData(
     if (paidMinor <= 0 || row.last_price_minor >= paidMinor) continue
     if (suspectBelowRegular(row.last_price_minor, paidMinor)) continue
     deals.push({
+      knifeId: row.knife_id,
       knife: knifeLabel(row.brand, row.name),
       store: row.store_name,
       price: money(row.last_price_minor, currency),
@@ -241,7 +260,8 @@ export function readDigestData(
   const changes = (
     database
       .prepare(
-        `SELECT e.source_id, e.direction, e.previous_price_minor, e.price_minor,
+        `SELECT e.source_id, e.knife_id, e.direction, e.previous_price_minor,
+              e.price_minor,
               e.currency, e.delta_pct, e.store_name, k.brand, k.name, k.specs
        FROM price_change_events e JOIN knives k ON k.id = e.knife_id
        WHERE e.occurred_at >= ?
@@ -249,6 +269,7 @@ export function readDigestData(
       )
       .all(since) as Array<{
       source_id: number
+      knife_id: string
       direction: 'drop' | 'increase'
       previous_price_minor: number
       price_minor: number
@@ -269,6 +290,7 @@ export function readDigestData(
     )
     .slice(0, LISTED)
     .map((row) => ({
+      knifeId: row.knife_id,
       knife: knifeLabel(row.brand, row.name),
       store: row.store_name,
       from: money(row.previous_price_minor, row.currency),
@@ -279,13 +301,14 @@ export function readDigestData(
   const stock = (
     database
       .prepare(
-        `SELECT e.source_id, e.kind, e.price_minor, e.currency, e.store_name,
-              k.brand, k.name
+        `SELECT e.source_id, e.knife_id, e.kind, e.price_minor, e.currency,
+              e.store_name, k.brand, k.name
        FROM stock_events e JOIN knives k ON k.id = e.knife_id
        WHERE e.occurred_at >= ? ORDER BY e.occurred_at DESC`,
       )
       .all(since) as Array<{
       source_id: number
+      knife_id: string
       kind: 'out_of_stock' | 'back_in_stock'
       price_minor: number | null
       currency: string | null
@@ -300,6 +323,7 @@ export function readDigestData(
     )
     .slice(0, LISTED)
     .map((row) => ({
+      knifeId: row.knife_id,
       knife: knifeLabel(row.brand, row.name),
       store: row.store_name,
       price:
@@ -311,7 +335,8 @@ export function readDigestData(
   const attention = (
     database
       .prepare(
-        `SELECT s.id AS source_id, k.brand, k.name, s.store_name, s.status
+        `SELECT s.id AS source_id, s.knife_id, k.brand, k.name, s.store_name,
+              s.status
        FROM price_sources s JOIN knives k ON k.id = s.knife_id
        WHERE ${active}
          AND s.status IN ('failed', 'blocked', 'price_unavailable',
@@ -320,6 +345,7 @@ export function readDigestData(
       )
       .all() as Array<{
       source_id: number
+      knife_id: string
       brand: string
       name: string
       store_name: string
@@ -359,6 +385,7 @@ export function readDigestData(
     restocks,
     wentOutOfStock: stock.filter((row) => row.kind === 'out_of_stock').length,
     needAttention: attention.slice(0, LISTED).map((row) => ({
+      knifeId: row.knife_id,
       knife: knifeLabel(row.brand, row.name),
       store: row.store_name,
       problem: PROBLEM[row.status] ?? row.status,
@@ -383,13 +410,66 @@ export function readDigestData(
   }
 }
 
+/**
+ * The data as AI sees it: knife names, stores and prices, without the knife
+ * ids the Inbox item links to.
+ */
+export function digestPromptData(data: DigestData) {
+  const strip = <T extends KnifeRef>({ knifeId: _knifeId, ...row }: T) => row
+  return {
+    ...data,
+    deals: data.deals.map(strip),
+    drops: data.drops.map(strip),
+    restocks: data.restocks.map(strip),
+    needAttention: data.needAttention.map(strip),
+  }
+}
+
+/**
+ * Every knife the data names, for links in the Inbox item. A name shared by
+ * two knives (e.g. two colours of one model) is left out: no link rather
+ * than the wrong knife. So is a shorter name inside it ("Vosteed Raccoon"
+ * in a shared "Vosteed Raccoon TiSlim"), which would link that text to
+ * another knife.
+ */
+export function digestKnifeLinks(data: DigestData): DigestKnifeLink[] {
+  const rows = [
+    ...data.deals,
+    ...data.drops,
+    ...data.restocks,
+    ...data.needAttention,
+  ]
+  const idsByLabel = new Map<string, Set<string>>()
+  for (const row of rows) {
+    const ids = idsByLabel.get(row.knife) ?? new Set<string>()
+    ids.add(row.knifeId)
+    idsByLabel.set(row.knife, ids)
+  }
+  const shared = [...idsByLabel]
+    .filter(([, ids]) => ids.size > 1)
+    .map(([label]) => label)
+  const links: DigestKnifeLink[] = []
+  const seen = new Set<string>()
+  for (const row of rows) {
+    if (
+      seen.has(row.knifeId) ||
+      shared.some((label) => containsName(label, row.knife))
+    )
+      continue
+    seen.add(row.knifeId)
+    links.push({ knifeId: row.knifeId, label: row.knife })
+  }
+  return links.slice(0, DIGEST_LINKS_MAX)
+}
+
 export const DIGEST_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['title', 'summary'],
+  required: ['title', 'summary', 'headline'],
   properties: {
     title: { type: 'string' },
     summary: { type: 'string' },
+    headline: { type: 'string' },
   },
 } as const
 
@@ -397,8 +477,9 @@ const SYSTEM_PROMPT = [
   "You write a short daily summary for the Inbox of a knife collector's price tracker.",
   'The data covers the last 24 hours: current prices below the stored regular price (deals), price drops, restocks, store pages that need attention, and what AI did (prices it read when the page parsers could not, checks it worked through, readings it doubted).',
   'Drops and restocks that already have their own Inbox card are left out of the data; never mention a knife or price that is not in it.',
-  'Answer with JSON only: {"title", "summary"}.',
+  'Answer with JSON only: {"title", "summary", "headline"}.',
   `title: at most 60 characters, naming the most useful news. summary: plain text, no markdown, at most 5 short sentences and ${DIGEST_SUMMARY_MAX - 200} characters.`,
+  'headline: the knife the title is about, written exactly as its "knife" in the data; an empty string when the title is not about one knife.',
   'Lead with what is worth acting on: a good deal or a notable drop, then restocks, then problems and what AI fixed. Skip empty topics.',
   'Use only knives, stores, prices and numbers from the data, written exactly as given. Never invent or compute prices.',
 ].join('\n')
@@ -413,14 +494,25 @@ const clean = (text: string) =>
 const MONEY_PATTERN =
   /(?:[$€£¥]\s?\d[\d,]*(?:\.\d+)?)|(?:\d[\d,]*(?:\.\d+)?\s?(?:USD|EUR|GBP|CAD|AUD|JPY))/g
 
+/** Each price quoted in the text, as the ways the data may write it. */
+function quotedPrices(text: string): string[][] {
+  return [...text.matchAll(MONEY_PATTERN)].map(([quoted]) =>
+    // "$129" stands for "$129.00" in the data.
+    /\.\d/.test(quoted)
+      ? [quoted]
+      : [quoted, quoted.replace(/(\d)(?=\s?[A-Z]{3}$|$)/, '$1.00')],
+  )
+}
+
 /**
  * The model's digest, or null when it is unusable: empty, or quoting a
- * price that is not in the data it was given.
+ * price that is not in the data it was given. A missing headline is only
+ * an empty one: the title then opens no single knife.
  */
 export function parseDigestAnswer(
   answer: unknown,
   dataText: string,
-): { title: string; summary: string } | null {
+): DigestAnswer | null {
   const record =
     answer && typeof answer === 'object' && !Array.isArray(answer)
       ? (answer as Record<string, unknown>)
@@ -433,16 +525,57 @@ export function parseDigestAnswer(
   if (!title || !summary) return null
   if (summary.length > DIGEST_SUMMARY_MAX)
     summary = `${summary.slice(0, DIGEST_SUMMARY_MAX - 1).trimEnd()}…`
-  for (const match of `${title} ${summary}`.matchAll(MONEY_PATTERN)) {
-    const quoted = match[0]
-    // "$129" stands for "$129.00" in the data.
-    const candidates = /\.\d/.test(quoted)
-      ? [quoted]
-      : [quoted, quoted.replace(/(\d)(?=\s?[A-Z]{3}$|$)/, '$1.00')]
+  for (const candidates of quotedPrices(`${title} ${summary}`)) {
     if (!candidates.some((text) => appearsLiterally(text, dataText)))
       return null
   }
-  return { title, summary }
+  const headline =
+    typeof record.headline === 'string' ? clean(record.headline) : ''
+  return { title, summary, headline }
+}
+
+export type DigestAnswer = { title: string; summary: string; headline: string }
+
+const sameText = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { sensitivity: 'accent' }) === 0
+
+/**
+ * The knife the digest's title is about, or null. Tries, in order: the
+ * model's headline as a linked knife name; a price and store quoted in the
+ * title (titles abbreviate names but quote prices as given); a linked knife
+ * name found in the title.
+ */
+export function resolveDigestHeadline(
+  answer: Pick<DigestAnswer, 'title' | 'headline'>,
+  data: DigestData,
+  links: readonly DigestKnifeLink[],
+): string | null {
+  if (answer.headline) {
+    const named = links.find((link) => sameText(link.label, answer.headline))
+    if (named) return named.knifeId
+  }
+
+  const title = answer.title.toLowerCase()
+  const quoted = quotedPrices(answer.title).flat()
+  if (quoted.length) {
+    const priced = [
+      ...data.deals.map((row) => ({ ...row, at: row.price })),
+      ...data.drops.map((row) => ({ ...row, at: row.to })),
+      ...data.restocks.map((row) => ({ ...row, at: row.price })),
+    ].filter((row) => row.at && quoted.includes(row.at))
+    const atStore = priced.filter((row) =>
+      title.includes(row.store.toLowerCase()),
+    )
+    for (const rows of [atStore, priced]) {
+      const ids = new Set(rows.map((row) => row.knifeId))
+      if (ids.size === 1) return [...ids][0]
+    }
+  }
+
+  const inTitle = links
+    .filter((link) => containsName(answer.title, link.label))
+    .sort((a, b) => b.label.length - a.label.length)
+  return inTitle[0]?.knifeId ?? null
 }
 
 /** Whether there is anything to tell. */
@@ -473,8 +606,9 @@ export async function writeDigestWithAi(input: {
   signal?: AbortSignal
   fetchImpl?: FetchLike
   timeoutMs?: number
-}): Promise<{ title: string; summary: string } | null> {
-  const dataText = JSON.stringify(input.data)
+}): Promise<DigestAnswer | null> {
+  // The same text goes to the model and to the price check.
+  const dataText = JSON.stringify(digestPromptData(input.data))
   const answer = await requestJsonCompletion(
     input.endpoint,
     {
@@ -600,12 +734,23 @@ export async function runPriceDigest(
       message: 'The AI summary quoted prices that are not in the data.',
     }
 
+  const knives = digestKnifeLinks(data)
+  const payload: DigestLinks = {
+    type: 'digest',
+    headlineKnifeId: resolveDigestHeadline(digest, data, knives),
+    knives,
+  }
   const at = new Date(now)
   await withVaultWrite(async () => {
     assertVaultGeneration(access.generation)
     await resolveSystemMessages('price-digest', at)
     await reportSystemMessage(
-      { kind: 'price-digest', title: digest.title, detail: digest.summary },
+      {
+        kind: 'price-digest',
+        title: digest.title,
+        detail: digest.summary,
+        payload,
+      },
       at,
     )
   })
