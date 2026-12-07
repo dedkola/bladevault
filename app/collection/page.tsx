@@ -5,7 +5,10 @@ import { AtriumCollection } from '@/components/atrium/atrium-collection'
 import { ShelfCollection } from '@/components/shelf/shelf-collection'
 import { LedgerCollection } from '@/components/ledger/ledger-collection'
 import { useComparisons } from '@/components/providers/comparisons-provider'
-import { useWishlist } from '@/components/providers/wishlist-provider'
+import {
+  useWishlist,
+  useWishlistKnives,
+} from '@/components/providers/wishlist-provider'
 
 import {
   Suspense,
@@ -138,7 +141,7 @@ function subscribeAlloyView(onChange: () => void) {
 const defaultAlloyView = () => 'grid' as const
 
 const PAGE_SIZE = 24
-type CollectionView = 'knives' | 'families' | 'pinned'
+type CollectionView = 'knives' | 'families' | 'pinned' | 'wishlist'
 type CollectionSort = CollectionDisplay['sort']
 type CustomFilterKey = `custom:${string}`
 type FilterKey = BuiltInFilterKey | CustomFilterKey
@@ -153,7 +156,7 @@ function customFilterKeyToFieldId(key: string): string {
 
 function CollectionContent() {
   const {
-    collectionKnives: knives,
+    collectionKnives: listedKnives,
     ownedKnives,
     pinnedItemsFirst,
     bulkUpdateKnives,
@@ -304,14 +307,31 @@ function CollectionContent() {
   const [activeKnifeId, setActiveKnifeId] = useState<string | null>(null)
   const debouncedQuery = useDebouncedValue(query, 200)
   const requestedView = searchParams.get('view')
-  const collectionView: CollectionView = isSelectionMode
-    ? 'knives'
-    : requestedView === 'families' || requestedView === 'pinned'
-      ? requestedView
-      : 'knives'
-  const hasPlannedKnives = knives.some((knife) => knife.wishlistOnly)
+  const {
+    available: hasWishlist,
+    knives: wishlistKnives,
+    loading: wishlistLoading,
+  } = useWishlistKnives()
+  // Selecting works on single knives, so it leaves Model families but keeps
+  // the Pinned and Wishlist tabs for bulk actions on just those knives.
+  const collectionView: CollectionView =
+    requestedView === 'families'
+      ? isSelectionMode
+        ? 'knives'
+        : 'families'
+      : requestedView === 'pinned' ||
+          (requestedView === 'wishlist' && hasWishlist)
+        ? requestedView
+        : 'knives'
   const isFamilyView = collectionView === 'families'
   const isPinnedView = collectionView === 'pinned'
+  const isWishlistView = collectionView === 'wishlist'
+  // The Wishlist tab lists what the Wishlist page lists, whether or not
+  // Settings shows planned purchases in the rest of the collection.
+  const knives = isWishlistView ? wishlistKnives : listedKnives
+  const hasAnyKnives = listedKnives.length > 0 || wishlistKnives.length > 0
+  const hasPlannedKnives = knives.some((knife) => knife.wishlistOnly)
+  const pinnedCount = listedKnives.filter((knife) => knife.pinned).length
 
   const replaceParams = useCallback(
     (
@@ -592,9 +612,12 @@ function CollectionContent() {
   const familiesByKey = useMemo(
     () =>
       new Map(
-        groupKnifeFamilies(knives).map((family) => [family.key, family.knives]),
+        groupKnifeFamilies(listedKnives).map((family) => [
+          family.key,
+          family.knives,
+        ]),
       ),
-    [knives],
+    [listedKnives],
   )
   const filteredFamilies = useMemo(
     () => groupKnifeFamilies(filteredKnives),
@@ -643,17 +666,20 @@ function CollectionContent() {
   const requestedKnifeType = searchParams.get('knifeType')
   const modernScope = isPinnedView
     ? 'pinned'
-    : isFamilyView
-      ? 'families'
-      : requestedKnifeType === 'fixed' || requestedKnifeType === 'folding'
-        ? requestedKnifeType
-        : 'all'
+    : isWishlistView
+      ? 'wishlist'
+      : isFamilyView
+        ? 'families'
+        : requestedKnifeType === 'fixed' || requestedKnifeType === 'folding'
+          ? requestedKnifeType
+          : 'all'
   const setModernScope = (scope: string) => {
     replaceParams((params) => {
       params.delete('view')
       params.delete('knifeType')
       params.delete('lockingMechanism')
-      if (scope === 'pinned' || scope === 'families') params.set('view', scope)
+      if (scope === 'pinned' || scope === 'families' || scope === 'wishlist')
+        params.set('view', scope)
       if (scope === 'fixed' || scope === 'folding')
         params.set('knifeType', scope)
     })
@@ -786,6 +812,21 @@ function CollectionContent() {
     })
     setVisibleCount(PAGE_SIZE)
   }
+
+  // Phones scroll the scope row sideways; keep the chosen scope in view.
+  const scopesRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const row = scopesRef.current
+    const active = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!row || !active || row.scrollWidth <= row.clientWidth) return
+    const left =
+      active.getBoundingClientRect().left -
+      row.getBoundingClientRect().left +
+      row.scrollLeft
+    if (left < row.scrollLeft) row.scrollLeft = left - 8
+    else if (left + active.offsetWidth > row.scrollLeft + row.clientWidth)
+      row.scrollLeft = left + active.offsetWidth - row.clientWidth + 8
+  }, [modernScope, hasAnyKnives])
 
   useEffect(() => {
     const loadMoreElement = loadMoreRef.current
@@ -1098,51 +1139,64 @@ function CollectionContent() {
         />
       )}
 
-      {isWorkspaceCollection && knives.length > 0 && (
+      {isWorkspaceCollection && hasAnyKnives && (
         <div data-modern-collection-toolbar>
-          <nav aria-label="Collection type" data-modern-collection-scopes>
-            {(['all', 'folding', 'fixed', 'families', 'pinned'] as const).map(
-              (scope) => (
-                <button
-                  key={scope}
-                  type="button"
-                  aria-pressed={modernScope === scope}
-                  onClick={() => setModernScope(scope)}
-                  disabled={isSelectionMode}
-                  title={
-                    scope === 'fixed' || scope === 'folding'
-                      ? 'Based on the recorded locking mechanism'
-                      : undefined
-                  }
-                >
-                  {scope === 'all'
-                    ? isAlloy
-                      ? 'All knives'
-                      : 'All'
-                    : scope === 'fixed' && isAlloy
-                      ? 'Fixed blade'
-                      : scope === 'families'
-                        ? 'Model families'
-                        : scope.charAt(0).toUpperCase() + scope.slice(1)}
-                  {isAlloy && (
-                    <span data-alloy-scope-count>
-                      {scope === 'all'
-                        ? knives.length
-                        : scope === 'pinned'
-                          ? knives.filter((knife) => knife.pinned).length
+          <nav
+            ref={scopesRef}
+            aria-label="Collection type"
+            data-modern-collection-scopes
+          >
+            {(
+              [
+                'all',
+                'folding',
+                'fixed',
+                'families',
+                'pinned',
+                ...(hasWishlist ? (['wishlist'] as const) : []),
+              ] as const
+            ).map((scope) => (
+              <button
+                key={scope}
+                type="button"
+                aria-pressed={modernScope === scope}
+                onClick={() => setModernScope(scope)}
+                disabled={isSelectionMode}
+                title={
+                  scope === 'fixed' || scope === 'folding'
+                    ? 'Based on the recorded locking mechanism'
+                    : undefined
+                }
+              >
+                {scope === 'all'
+                  ? isAlloy
+                    ? 'All knives'
+                    : 'All'
+                  : scope === 'fixed' && isAlloy
+                    ? 'Fixed blade'
+                    : scope === 'families'
+                      ? 'Model families'
+                      : scope.charAt(0).toUpperCase() + scope.slice(1)}
+                {isAlloy && (
+                  <span data-alloy-scope-count>
+                    {scope === 'all'
+                      ? listedKnives.length
+                      : scope === 'pinned'
+                        ? pinnedCount
+                        : scope === 'wishlist'
+                          ? wishlistKnives.length
                           : scope === 'families'
                             ? familiesByKey.size
-                            : knives.filter((knife) =>
+                            : listedKnives.filter((knife) =>
                                 matchesCollection(
                                   knife,
                                   new URLSearchParams({ knifeType: scope }),
                                 ),
                               ).length}
-                    </span>
-                  )}
-                </button>
-              ),
-            )}
+                  </span>
+                )}
+              </button>
+            ))}
           </nav>
           <div data-modern-collection-tools>
             {isAlloy && (
@@ -1229,7 +1283,7 @@ function CollectionContent() {
         </div>
       )}
       <div data-collection-main className="contents">
-        {isWorkspaceCollection && knives.length === 0 && (
+        {isWorkspaceCollection && !hasAnyKnives && (
           <SmartCollectionControls
             params={new URLSearchParams(searchParamsKey)}
             navigate={(query) => {
@@ -1240,7 +1294,7 @@ function CollectionContent() {
             }}
           />
         )}
-        {!isWorkspaceCollection && knives.length > 0 && (
+        {!isWorkspaceCollection && hasAnyKnives && (
           <nav
             aria-label="Collection grouping"
             data-collection-scopes
@@ -1248,13 +1302,12 @@ function CollectionContent() {
           >
             {(
               [
-                ['knives', 'All knives', knives.length],
+                ['knives', 'All knives', listedKnives.length],
                 ['families', 'Model families', familiesByKey.size],
-                [
-                  'pinned',
-                  'Pinned',
-                  knives.filter((knife) => knife.pinned).length,
-                ],
+                ['pinned', 'Pinned', pinnedCount],
+                ...(hasWishlist
+                  ? ([['wishlist', 'Wishlist', wishlistKnives.length]] as const)
+                  : []),
               ] as const
             ).map(([view, label, count]) => (
               <button
@@ -1278,7 +1331,7 @@ function CollectionContent() {
           </nav>
         )}
 
-        {usesChipFilter && knives.length > 0 && (
+        {usesChipFilter && hasAnyKnives && (
           <CollectionChipFilter
             fields={chipFilterFields}
             params={new URLSearchParams(searchParamsKey)}
@@ -1308,7 +1361,7 @@ function CollectionContent() {
           />
         )}
 
-        {knives.length > 0 && (
+        {hasAnyKnives && (
           <div
             data-collection-filter-panel
             className={cn(
@@ -1334,6 +1387,7 @@ function CollectionContent() {
                   <option value="knives">All knives</option>
                   <option value="families">Model families</option>
                   <option value="pinned">Pinned</option>
+                  {hasWishlist && <option value="wishlist">Wishlist</option>}
                 </select>
               )}
               {!isAlloy && !usesChipFilter && (
@@ -1644,6 +1698,7 @@ function CollectionContent() {
 
         {filteredKnives.length === 0 &&
         (isLoading ||
+          (isWishlistView && wishlistLoading) ||
           (marketLoading &&
             selectedMarketValues.length > 0)) ? null : filteredKnives.length ===
           0 ? (
@@ -1653,20 +1708,31 @@ function CollectionContent() {
                 ? 'No matches found'
                 : isPinnedView
                   ? 'No pinned knives yet'
-                  : 'Your library is empty'
+                  : isWishlistView
+                    ? 'Your wishlist is empty'
+                    : 'Your library is empty'
             }
             description={
               hasActiveFilters
                 ? 'Try clearing the search or filters to see more results.'
                 : isPinnedView
                   ? 'Pin knives in your collection to keep them here.'
-                  : 'Add a knife to start building your collection.'
+                  : isWishlistView
+                    ? 'Knives you add to the wishlist show here.'
+                    : 'Add a knife to start building your collection.'
             }
             action={
               hasActiveFilters ? (
                 <Button variant="outline" size="sm" onClick={clearAllFilters}>
                   Clear all
                 </Button>
+              ) : isWishlistView ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  render={<Link href="/wishlist">Open the wishlist</Link>}
+                  nativeButton={false}
+                />
               ) : isPinnedView ? (
                 <Button
                   variant="outline"

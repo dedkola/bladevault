@@ -6,6 +6,7 @@ import { useKnives } from '@/components/providers/knives-provider'
 import { useCare } from '@/components/providers/care-provider'
 import { useMarketFilter } from '@/components/providers/market-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
+import { useWishlistKnives } from '@/components/providers/wishlist-provider'
 import type { Knife } from '@/lib/data'
 import type { CollectionDisplay } from '@/lib/settings-shared'
 import { filterLumenKnives, sortLumenKnives } from '@/lib/lumen-collection'
@@ -15,10 +16,14 @@ import { useDebouncedValue } from '@/lib/use-debounced-value'
  * Shared state for the Lumen-palette collection layouts: URL-backed filters
  * (the same keys the Modern collection uses), the saved sort order, and the
  * pin, sold and compare actions with their feedback.
+ *
+ * `?view=wishlist` scopes the list to what the Wishlist page shows, whether
+ * or not Settings lists planned purchases in the collection: `knives` is that
+ * scope and `listedKnives` the regular collection.
  */
 export function useLumenCollection() {
   const {
-    collectionKnives: knives,
+    collectionKnives: listedKnives,
     isLoading,
     pinnedItemsFirst,
     collectionDisplay,
@@ -32,6 +37,13 @@ export function useLumenCollection() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const paramsKey = searchParams.toString()
+  const {
+    available: hasWishlist,
+    knives: wishlistKnives,
+    loading: wishlistLoading,
+  } = useWishlistKnives()
+  const isWishlistView = hasWishlist && searchParams.get('view') === 'wishlist'
+  const knives = isWishlistView ? wishlistKnives : listedKnives
   const urlQuery = searchParams.get('q') ?? ''
   // Typing updates the field immediately; the URL follows after a pause.
   const [draft, setDraft] = useState<{ base: string; value: string } | null>(
@@ -129,7 +141,11 @@ export function useLumenCollection() {
 
   return {
     knives,
-    isLoading,
+    listedKnives,
+    hasWishlist,
+    wishlistKnives,
+    isWishlistView,
+    isLoading: isLoading || (isWishlistView && wishlistLoading),
     filtered,
     query,
     setQuery,

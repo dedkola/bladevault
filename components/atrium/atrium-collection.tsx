@@ -46,7 +46,8 @@ export function AtriumCollection() {
   const { dimensionUnit } = useKnives()
   const collection = useLumenCollection()
   const actions = useLumenKnifeActions()
-  const { knives, filtered, isLoading, getValues, toggleSingle } = collection
+  const { knives, listedKnives, filtered, isLoading, getValues, toggleSingle } =
+    collection
   const [tileSize, setTileSize] = useLocalPreference(
     'bladevault-atrium-tiles',
     TILE_SIZES,
@@ -59,8 +60,8 @@ export function AtriumCollection() {
 
   // Stats count knives you own, not planned purchases on the list.
   const owned = useMemo(
-    () => knives.filter((knife) => !knife.wishlistOnly),
-    [knives],
+    () => listedKnives.filter((knife) => !knife.wishlistOnly),
+    [listedKnives],
   )
   const brandCount = useMemo(
     () => countFacet(owned, (knife) => knife.brand).length,
@@ -199,6 +200,16 @@ export function AtriumCollection() {
         >
           Pinned
         </button>
+        {collection.hasWishlist && (
+          <button
+            type="button"
+            data-atrium-chip
+            aria-pressed={collection.isWishlistView}
+            onClick={() => toggleSingle('view', 'wishlist')}
+          >
+            Wishlist<span>{collection.wishlistKnives.length}</span>
+          </button>
+        )}
         {collection.hasFilters && (
           <button
             type="button"
@@ -249,6 +260,13 @@ export function AtriumCollection() {
           {Array.from({ length: 8 }, (_, index) => (
             <div key={index} data-atrium-tile-skeleton />
           ))}
+        </div>
+      ) : knives.length === 0 && collection.isWishlistView ? (
+        <div data-atrium-empty>
+          <p>Your wishlist is empty.</p>
+          <Link href="/wishlist" data-atrium-button>
+            Open the wishlist
+          </Link>
         </div>
       ) : knives.length === 0 ? (
         <div data-atrium-empty>

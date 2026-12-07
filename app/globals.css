@@ -1371,6 +1371,19 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy']).dark
   outline: 2px solid var(--ring);
 }
 
+/* Phones: keep each scope on one line and scroll the row sideways. */
+@media (max-width: 640px) {
+  [data-modern-collection-scopes] {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  [data-modern-collection-scopes] button {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
 [data-modern-collection-tools] {
   display: flex;
   align-items: center;
