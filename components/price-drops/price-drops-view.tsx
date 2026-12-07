@@ -7,12 +7,12 @@ import {
   AppWindow,
   ArrowUpRight,
   Bot,
-  ChartLine,
   ChevronRight,
   Loader2,
   RefreshCw,
   Search,
   SlidersHorizontal,
+  SquareArrowOutUpRight,
 } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -705,11 +705,11 @@ function RowActions({
         <Link
           href={`/collection/${encodeURIComponent(source.knife.id)}?tab=market`}
           className={iconButton}
-          aria-label={`Open the Market tab for ${name}`}
-          title="Market tab"
+          aria-label={`Open ${name}`}
+          title="Open knife"
           onClick={stop}
         >
-          <ChartLine className="size-3.5" />
+          <SquareArrowOutUpRight className="size-3.5" />
         </Link>
       ) : null}
     </div>
