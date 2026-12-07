@@ -1,3 +1,5 @@
+<p align="center">🌐 <a href="https://bladevault.pro"><b>bladevault.pro</b></a> — the official BladeVault website with features, docs, and downloads</p>
+
 <div align="center">
 
   <img src="./public/logo.svg" alt="BladeVault logo" width="120" />
@@ -29,6 +31,8 @@ Catalog your knives, watch their prices across stores, ask AI about your collect
   </p>
 
   <p>
+    <a href="https://bladevault.pro">Website</a>
+    ·
     <a href="https://github.com/dedkola/bladevault/releases/latest">Download latest release</a>
     ·
     <a href="https://bladevault.pro/docs">Documentation</a>
@@ -51,17 +55,17 @@ Catalog your knives, watch their prices across stores, ask AI about your collect
 - **Organize:** Search, filter, pin, and bulk-edit records. Add custom text, number, and date fields, and choose which details appear on collection cards and pinned items. Switch between card and table views; in Modern-layout styles, choose, reorder, and resize table columns.
 - **Browse:** Save filters as Smart Collections that update with your records, or browse variants together in Model families. Global search supports model names and `/model A4301` for model numbers.
 - **Watch prices:** **Price Drops** checks each knife's product link and other stores, such as brand sites, Blade HQ, SMKW, DLT Trading, KnifeJoy, Northwest Knives, White Mountain Knives, and Amazon, and records every price and stock change with one chart line per store. See [Price Drops and Wishlist](#price-drops-and-wishlist).
-- **Plan purchases:** The **Wishlist** is a deal board for knives you want next, with the three best deals on top, price against regular price, cheapest stores, and a price chart in every row.
+- **Plan purchases:** The **Wishlist** is a deal board for knives you want next, with the three best deals on top, price against regular price, cheapest stores, and a price chart in every row. Knives on the Wishlist are planned purchases: they stay out of collection totals, Insights, and achievements until you mark them as bought, and Collection lists them in its own **Wishlist** tab.
 - **Get alerts:** The **Inbox** collects price drops, restocks, care reminders, achievements, and system messages such as finished Google Drive backups. New messages pop up at the top right, and each kind can be turned off in **Settings → Notifications**.
 - **Ask AI:** Open **Chat** to ask about your vault in plain language and get answers with knife cards and price tables, using your own OpenAI-compatible model. See [Chat](#chat).
 - **Showcase:** Open **Studio** for a photo-first wall of your collection, filtered by folding, fixed, pinned, or any Smart Collection, with search, focus mode, a Knife of the day, and a self-playing split-flap showcase. Select any knife for a quick look with its full photo gallery.
 - **Compare:** Create named shortlists, add a knife to several lists, show only differences, and print or export comparisons as PDF.
 - **Maintain:** Log cleaning, lubrication, sharpening, stropping, and disassembly with dated notes and sharpening details. Care reminders tell you when a knife is due, with a **Coming up** list of the next deadlines and per-knife intervals. Each knife's History tab links maintenance, notes, and record changes to their log entries.
-- **Understand:** Explore makers, materials, dimensions, completeness, and activity through collection insights, including a calendar activity map and a History timeline with a year in review. Modern-layout styles add monthly additions for the last 12 months and blade, overall-length, weight, and thickness distributions. Open chart details to inspect matching knives or print the Overview as a report.
+- **Understand:** Explore the collection's total value in USD, makers, materials, dimensions, completeness, and activity through collection insights, including a calendar activity map and a History timeline with a year in review. Modern-layout styles add monthly additions for the last 12 months and blade, overall-length, weight, and thickness distributions. Open chart details to inspect matching knives or print the Overview as a report.
 - **Earn achievements:** Unlock 100 badges in four tiers as the collection grows, see them in the **Trophy case** on Insights, and climb collector ranks from **Rookie** to **Jedi Collector**.
 - **Personalize:** Pick one of [twelve styles](#styles), light or dark color mode, metric, imperial, or both measurement units, time format, pinned ordering, and the page BladeVault opens on: **Insights**, **Studio**, **Collection**, **Wishlist**, or **Price Drops**.
 - **Connect:** Use [MCP](#model-context-protocol-mcp) from Claude Code, Claude Desktop, Codex, Cursor, or LM Studio to search your collection and read price history, and, with write access on, add knives and photos, update records, and log maintenance.
-- **Keep control:** Store your vault locally in SQLite, create portable ZIP backups, and optionally back up to your own Google Drive. Crash and error reporting is opt-in.
+- **Keep control:** Store your vault locally in SQLite, create portable ZIP backups, and optionally back up to your own Google Drive or Dropbox.
 
 ## Styles
 
@@ -630,7 +634,7 @@ Manual and automatic backups run quietly on the local server. You can switch pag
 
 Restore also runs on the local server and continues when you switch pages or reload. You can browse the existing collection while the backup downloads and is validated; editing and automatic backups pause until it finishes. BladeVault waits for active saves, keeps a safety copy, briefly pauses access to install the restored vault, and refreshes open views and images afterward. Local MCP processes participate in the same access protection. Restoring a password-protected vault requires unlocking again with the backed-up password. Safety copies and interrupted-restore recovery files are kept in private `._bladevault-*` folders inside the data directory and are excluded from app backup archives.
 
-The earlier BladeVault cloud account backup has been retired. Deployments can point Google sign-in at their own service with `NEXT_PUBLIC_BLADEVAULT_AUTH_URL`. You can use the local vault and ZIP backups without connecting Google Drive. See the [cloud backup reference](docs/reference/cloud-backup.md) for details.
+The earlier BladeVault cloud account backup has been retired. Deployments can point Google sign-in at their own service with `NEXT_PUBLIC_BLADEVAULT_AUTH_URL`. You can use the local vault and ZIP backups without connecting Google Drive or Dropbox. See the [cloud backup reference](docs/reference/cloud-backup.md) for details.
 
 ## License
 
