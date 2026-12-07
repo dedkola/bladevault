@@ -19,10 +19,14 @@
   min-width: 0;
   padding: 19px 22px;
 }
-.metric:nth-child(even) {
+/* Total value leads on its own row; the four counts sit in a 2×2 grid. */
+.metric:first-child {
+  grid-column: 1 / -1;
+}
+.metric:nth-child(odd):not(:first-child) {
   border-left: 1px solid var(--insight-line);
 }
-.metric:nth-child(n + 3) {
+.metric:nth-child(n + 2) {
   border-top: 1px solid var(--insight-line);
 }
 .metricLabel {
@@ -41,6 +45,7 @@
 }
 .metricValue {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 5px;
   margin: 10px 0 6px;
@@ -776,15 +781,33 @@
   .metric {
     padding-inline: 20px;
   }
-  .metric + .metric {
+  .metric + .metric:not(:nth-child(2)) {
     border-left: 1px solid var(--insight-line);
-  }
-  .metric:nth-child(n + 3) {
-    border-top: 0;
   }
   .coverage,
   .makers {
     grid-column: span 6;
+  }
+}
+@container (min-width: 1100px) {
+  .metrics {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .metric:first-child {
+    grid-column: auto;
+  }
+  .metric:nth-child(n + 2) {
+    border-top: 0;
+  }
+  .metric:nth-child(2) {
+    border-left: 1px solid var(--insight-line);
+  }
+  /* A six- or seven-figure total must fit a fifth of the row. */
+  .metric:first-child .metricValue {
+    font-size: clamp(24px, 2.4cqi, 32px);
+  }
+  :global(html[data-theme-style='alloy']) .metric:first-child .metricValue {
+    font-size: clamp(30px, 3.3cqi, 48px);
   }
 }
 @container (min-width: 940px) {
@@ -850,11 +873,8 @@
   .metrics {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .metric + .metric {
+  .metric + .metric:not(:nth-child(2)) {
     border-left: 1px solid var(--insight-line);
-  }
-  .metric:nth-child(n + 3) {
-    border-top: 0;
   }
   .panel {
     break-inside: avoid;

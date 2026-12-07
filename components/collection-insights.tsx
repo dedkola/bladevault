@@ -1,5 +1,10 @@
 'use client'
 
+import {
+  describeCollectionValue,
+  summarizeCollectionValueUsd,
+} from '@/lib/collection-value'
+import { formatMoney } from '@/lib/lumen-collection'
 import { formatKnifeCount } from '@/lib/knife-count'
 
 import Image from '@/components/vault-image'
@@ -839,6 +844,10 @@ export function CollectionInsights() {
     [activity, knives, now, dimensionUnit],
   )
   const stats = allTimeStats
+  const collectionValue = useMemo(
+    () => summarizeCollectionValueUsd(knives),
+    [knives],
+  )
   const knivesById = useMemo(
     () => new Map(knives.map((knife) => [knife.id, knife])),
     [knives],
@@ -1037,6 +1046,34 @@ export function CollectionInsights() {
             aria-label="Collection overview"
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
+            <Card
+              role="group"
+              aria-label="Total value"
+              className="gap-0 py-0 sm:col-span-2 lg:col-span-4 print:break-inside-avoid"
+            >
+              <CardContent className="flex flex-wrap items-baseline gap-x-4 gap-y-1 p-4">
+                <span
+                  data-insight-label
+                  className="text-[10px] xl:text-xs font-semibold uppercase leading-4 tracking-[0.14em] text-[var(--bladevault-title)]"
+                >
+                  Total value
+                </span>
+                <Link
+                  href="/collection"
+                  className="flex w-fit items-baseline gap-2 rounded-sm hover:text-[var(--bladevault-title)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <strong className="text-4xl font-semibold tracking-tight tabular-nums">
+                    {formatMoney(collectionValue.total, 'USD')}
+                  </strong>
+                  <span className="text-xs xl:text-sm text-muted-foreground">
+                    USD
+                  </span>
+                </Link>
+                <span className="text-xs xl:text-sm text-muted-foreground">
+                  {describeCollectionValue(collectionValue)}
+                </span>
+              </CardContent>
+            </Card>
             <Card className="min-h-44 gap-0 py-0 print:break-inside-avoid">
               <CardContent className="flex h-full flex-col p-4">
                 <Link
