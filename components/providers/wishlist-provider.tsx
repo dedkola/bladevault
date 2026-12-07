@@ -12,6 +12,7 @@ import {
 import { useKnives } from '@/components/providers/knives-provider'
 import { Button } from '@/components/ui/button'
 import { readJsonResponse } from '@/lib/api-response'
+import type { Knife } from '@/lib/data'
 import type { KnifeStoreEntry } from '@/lib/price-monitor/shared'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import { VAULT_EXTERNAL_CHANGE_EVENT } from '@/lib/vault-client-state'
@@ -252,4 +253,24 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
 /** Wishlist state; a disabled stand-in outside the provider (static app). */
 export function useWishlist(): WishlistContextValue {
   return useContext(Context) ?? UNAVAILABLE
+}
+
+/**
+ * The knives the Wishlist page lists (planned purchases always live there),
+ * for the Collection's Wishlist tab. It ignores Settings' "show wishlist
+ * items in Collection". `available` is false where there is no wishlist (the
+ * static app).
+ */
+export function useWishlistKnives(): {
+  available: boolean
+  knives: Knife[]
+  loading: boolean
+} {
+  const { knives } = useKnives()
+  const { available, has, loading } = useWishlist()
+  const listed = useMemo(
+    () => (available ? knives.filter((knife) => has(knife.id)) : []),
+    [available, knives, has],
+  )
+  return { available, knives: listed, loading }
 }

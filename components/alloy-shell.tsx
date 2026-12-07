@@ -10,7 +10,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { Menu } from '@base-ui/react/menu'
-import { Bookmark, ChevronDown, Pin, Plus } from 'lucide-react'
+import { Bookmark, ChevronDown, Heart, Pin, Plus } from 'lucide-react'
 import Image from '@/components/vault-image'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { useKnives } from '@/components/providers/knives-provider'
@@ -142,6 +142,19 @@ export function AlloyShell({ children }: { children: React.ReactNode }) {
           <Pin />
           Pinned <span>{pinnedCount}</span>
         </Link>
+        {hasServerRuntime() && (
+          <Link
+            href="/collection?view=wishlist"
+            aria-current={
+              pathname === '/collection' && params.get('view') === 'wishlist'
+                ? 'page'
+                : undefined
+            }
+          >
+            <Heart />
+            Wishlist <span>{wishlist.total}</span>
+          </Link>
+        )}
         <Menu.Root>
           <Menu.Trigger>
             <Bookmark />

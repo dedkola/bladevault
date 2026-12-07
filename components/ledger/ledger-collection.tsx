@@ -296,6 +296,16 @@ export function LedgerCollection() {
       on: getValues('view')[0] === 'pinned',
       toggle: () => toggleSingle('view', 'pinned'),
     },
+    // Everything on the Wishlist page, whatever Settings shows in Collection.
+    ...(collection.hasWishlist
+      ? [
+          {
+            label: 'Wishlist',
+            on: collection.isWishlistView,
+            toggle: () => toggleSingle('view', 'wishlist'),
+          },
+        ]
+      : []),
     {
       label: 'Owned',
       on: status === 'owned',
@@ -306,8 +316,9 @@ export function LedgerCollection() {
       on: status === 'sold',
       toggle: () => toggleSingle('status', 'sold'),
     },
-    // Planned purchases show here only when Settings lists them too.
-    ...(knives.some((knife) => knife.wishlistOnly)
+    // Planned purchases show here only when Settings lists them too; the
+    // Wishlist token above already covers them where there is a wishlist.
+    ...(!collection.hasWishlist && knives.some((knife) => knife.wishlistOnly)
       ? [
           {
             label: 'Wishlist',
@@ -541,6 +552,13 @@ export function LedgerCollection() {
         <div data-ledger-rows ref={listRef}>
           {isLoading ? (
             <p data-ledger-empty>Loading collection…</p>
+          ) : knives.length === 0 && collection.isWishlistView ? (
+            <div data-ledger-empty>
+              <p>Your wishlist is empty.</p>
+              <Link href="/wishlist" data-ledger-button>
+                Open the wishlist
+              </Link>
+            </div>
           ) : knives.length === 0 ? (
             <div data-ledger-empty>
               <p>Your vault is empty.</p>
@@ -610,7 +628,7 @@ export function LedgerCollection() {
         {current ? (
           <LedgerDocument
             summary={current}
-            knives={knives}
+            knives={collection.listedKnives}
             auditLog={auditLog}
             actions={actions}
             onBack={() => {

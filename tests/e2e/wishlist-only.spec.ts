@@ -66,3 +66,35 @@ test('keeps a planned purchase out of the collection until it is bought', async 
   expect(bought?.wishlistOnly).toBe(false)
   expect(bought?.specs.price).toBe('$495')
 })
+
+test('lists the wishlist on its own Collection tab, ready for bulk actions', async ({
+  page,
+  request,
+}) => {
+  await seedKnife(request)
+  const planned = await seedKnife(request, {
+    name: 'Sebenza 31',
+    brand: 'Chris Reeve',
+  })
+  const added = await request.post('/api/wishlist', {
+    data: { action: 'add', knifeIds: [planned.knife.id], lane: 'someday' },
+  })
+  expect(added.ok()).toBe(true)
+
+  // Hidden from All knives by default, but the Wishlist tab lists it.
+  await page.goto('/collection')
+  const tabs = page.getByRole('navigation', { name: 'Collection grouping' })
+  await expect(tabs.getByRole('button', { name: /Wishlist\s*1/ })).toBeVisible()
+  await expect(page.getByText('Sebenza 31', { exact: true })).toHaveCount(0)
+  await tabs.getByRole('button', { name: /Wishlist/ }).click()
+  await expect(page).toHaveURL(/view=wishlist/)
+  await expect(page.getByText('Sebenza 31', { exact: true })).toBeVisible()
+  await expect(page.getByText('Bugout', { exact: true })).toHaveCount(0)
+
+  // Selecting stays on the tab, so bulk actions cover only wishlist knives.
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Select all 1', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('Sebenza 31', { exact: true })).toBeVisible()
+})

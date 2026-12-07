@@ -82,7 +82,8 @@ export function ShelfCollection() {
         <ShelfAllKnives collection={collection} focusHref={focusHref} />
       ) : (
         <ShelfHome
-          knives={collection.knives}
+          knives={collection.listedKnives}
+          wishlistKnives={collection.wishlistKnives}
           isLoading={collection.isLoading}
           focusHref={focusHref}
         />
@@ -105,10 +106,12 @@ type FocusHref = (id: string) => string
 
 function ShelfHome({
   knives,
+  wishlistKnives,
   isLoading,
   focusHref,
 }: {
   knives: Knife[]
+  wishlistKnives: Knife[]
   isLoading: boolean
   focusHref: FocusHref
 }) {
@@ -160,6 +163,13 @@ function ShelfHome({
         knives: pinned,
         href: allHref('view', 'pinned'),
       })
+    // Everything on the Wishlist page, whatever Settings shows in Collection.
+    if (wishlistKnives.length)
+      result.push({
+        title: 'Wishlist',
+        knives: sortLumenKnives(wishlistKnives, 'newest', false),
+        href: allHref('view', 'wishlist'),
+      })
     const groups: [string, string, (knife: Knife) => string | undefined][] = [
       ['lockingMechanism', 'lock', (knife) => knife.specs.lockingMechanism],
       ['brand', 'brand', (knife) => knife.brand],
@@ -182,7 +192,7 @@ function ShelfHome({
       })
     }
     return result
-  }, [knives, newest])
+  }, [knives, newest, wishlistKnives])
 
   if (isLoading) {
     return (
@@ -524,7 +534,7 @@ function ShelfAllKnives({
   collection: ReturnType<typeof useLumenCollection>
   focusHref: FocusHref
 }) {
-  const { knives, filtered, getValues } = collection
+  const { knives, filtered, getValues, isWishlistView } = collection
   const { customFieldDefinitions, dimensionUnit } = useKnives()
   const { reminders: careReminders, statusById: careStatusById } = useCare()
   const marketFilter = useMarketFilter()
@@ -562,7 +572,9 @@ function ShelfAllKnives({
   const extraChips = [
     ...(getValues('view')[0] === 'pinned'
       ? [{ key: 'view', label: 'Pinned' }]
-      : []),
+      : isWishlistView
+        ? [{ key: 'view', label: 'Wishlist' }]
+        : []),
     ...(status === 'sold' || status === 'owned' || status === 'wishlist'
       ? [
           {
@@ -641,7 +653,8 @@ function ShelfAllKnives({
         <div>
           <p data-shelf-eyebrow>Collection</p>
           <h1>
-            All knives <small>{filtered.length}</small>
+            {isWishlistView ? 'Wishlist' : 'All knives'}{' '}
+            <small>{filtered.length}</small>
           </h1>
         </div>
       </section>
