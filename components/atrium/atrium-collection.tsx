@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Heart,
   X,
 } from 'lucide-react'
 import { useKnives } from '@/components/providers/knives-provider'
@@ -22,6 +23,7 @@ import {
 import { useKnifeDetail } from '@/components/lumen/use-knife-detail'
 import { useLocalPreference } from '@/components/lumen/use-local-preference'
 import { InspectorTabs } from '@/components/inspector-tabs'
+import { useCardWishlistHeart } from '@/components/wishlist/wishlist-toggle-button'
 import type { Knife } from '@/lib/data'
 import { getSafeExternalUrl } from '@/lib/external-url'
 import { isEditableKeyTarget, usesArrowKeys } from '@/lib/keyboard-targets'
@@ -391,6 +393,7 @@ function AtriumTile({
     knife.specs.lockingMechanism,
   ].filter(Boolean)
   const subtitle = [knife.brand, knife.bladeStyle].filter(Boolean).join(' · ')
+  const wishlist = useCardWishlistHeart(knife)
   return (
     <li data-atrium-tile data-selected={selected || undefined}>
       <button
@@ -422,13 +425,25 @@ function AtriumTile({
           {knife.specs.price && <em>{knife.specs.price}</em>}
         </span>
       </button>
-      {(knife.pinned || knife.sold || knife.wishlistOnly) && (
+      {(knife.pinned || knife.sold) && (
         <span data-atrium-tile-flags>
           {knife.pinned && <span data-flag="pin">Pinned</span>}
           {knife.sold && <span data-flag="sold">Sold</span>}
-          {knife.wishlistOnly && <span data-flag="wishlist">Wishlist</span>}
         </span>
       )}
+      {knife.wishlistOnly && wishlist.available && (
+        <button
+          type="button"
+          data-atrium-tile-wish
+          aria-haspopup={wishlist.hasPopup}
+          aria-label={wishlist.label}
+          title={wishlist.title}
+          onClick={wishlist.onClick}
+        >
+          <Heart aria-hidden="true" />
+        </button>
+      )}
+      {wishlist.dialog}
       <button
         type="button"
         data-atrium-tile-check

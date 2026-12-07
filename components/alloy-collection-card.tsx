@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useState } from 'react'
-import { Check, ImageIcon, Pin } from 'lucide-react'
+import { Check, Heart, ImageIcon, Pin } from 'lucide-react'
 import { CompareIcon } from '@/components/icons/compare-icon'
 import Image from '@/components/vault-image'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -12,6 +12,7 @@ import { KnifeCareBadge } from '@/components/care-badge'
 import { KnifeMarketBadge } from '@/components/market-badge'
 import { getImageUrl, type Knife } from '@/lib/data'
 import { useCollectionItemNavigation } from '@/hooks/use-collection-item-navigation'
+import { useCardWishlistHeart } from '@/components/wishlist/wishlist-toggle-button'
 import './alloy-collection.css'
 
 export const AlloyCollectionCard = memo(function AlloyCollectionCard({
@@ -45,6 +46,7 @@ export const AlloyCollectionCard = memo(function AlloyCollectionCard({
   const [pinBusy, setPinBusy] = useState(false)
   const [compareBusy, setCompareBusy] = useState(false)
   const inCompare = membershipCount(knife.id) > 0
+  const wishlist = useCardWishlistHeart(knife)
   const fields = getVisibleCardFields(
     knife,
     cardFields,
@@ -122,24 +124,55 @@ export const AlloyCollectionCard = memo(function AlloyCollectionCard({
           )}
         </button>
         {selectionMode ? (
-          <div data-alloy-card-selection>
-            <Checkbox
-              checked={selected}
-              onCheckedChange={() => onSelect(knife.id)}
-              aria-label={`Select ${knife.name}`}
-            />
-          </div>
+          <>
+            <div data-alloy-card-selection>
+              <Checkbox
+                checked={selected}
+                onCheckedChange={() => onSelect(knife.id)}
+                aria-label={`Select ${knife.name}`}
+              />
+            </div>
+            {knife.wishlistOnly && (
+              <span
+                data-alloy-card-wish
+                data-on
+                role="img"
+                aria-label="On your wishlist"
+                title="On your wishlist, not bought yet"
+              >
+                <Heart aria-hidden="true" />
+              </span>
+            )}
+          </>
         ) : (
-          <button
-            type="button"
-            data-alloy-card-pin
-            aria-label={`${knife.pinned ? 'Unpin' : 'Pin'} ${knife.name}`}
-            aria-pressed={knife.pinned}
-            disabled={pinBusy}
-            onClick={() => void togglePin()}
-          >
-            <Pin aria-hidden="true" />
-          </button>
+          <>
+            <button
+              type="button"
+              data-alloy-card-pin
+              aria-label={`${knife.pinned ? 'Unpin' : 'Pin'} ${knife.name}`}
+              aria-pressed={knife.pinned}
+              disabled={pinBusy}
+              onClick={() => void togglePin()}
+            >
+              <Pin aria-hidden="true" />
+            </button>
+            {wishlist.available && (
+              <button
+                type="button"
+                data-alloy-card-wish
+                data-on={wishlist.filled || undefined}
+                aria-label={wishlist.label}
+                aria-pressed={wishlist.pressed}
+                aria-haspopup={wishlist.hasPopup}
+                title={wishlist.title}
+                disabled={wishlist.disabled}
+                onClick={wishlist.onClick}
+              >
+                <Heart aria-hidden="true" />
+              </button>
+            )}
+            {wishlist.dialog}
+          </>
         )}
         {active && !selectionMode && (
           <span data-alloy-card-focus>
@@ -147,9 +180,6 @@ export const AlloyCollectionCard = memo(function AlloyCollectionCard({
           </span>
         )}
         {knife.sold && <span data-alloy-card-sold>Sold</span>}
-        {knife.wishlistOnly && (
-          <span data-alloy-card-sold="wishlist">Wishlist</span>
-        )}
       </div>
       <div data-alloy-card-caption>
         <div>

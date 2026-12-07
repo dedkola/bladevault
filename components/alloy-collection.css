@@ -142,6 +142,55 @@ html[data-theme-style='alloy'] [data-alloy-card-pin][aria-pressed='true'] svg {
   fill: rgb(177 138 60 / 30%);
 }
 
+/* Wishlist heart, bottom right of the photo: filled for knives on the
+   Wishlist, and otherwise shown only while the card is hovered or focused. */
+html[data-theme-style='alloy'] [data-alloy-card-wish] {
+  position: absolute;
+  right: 7px;
+  bottom: 4px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: #78705e;
+  opacity: 0;
+  transition: opacity 160ms;
+}
+
+html[data-theme-style='alloy'] [data-alloy-card-wish] svg {
+  width: 14px;
+  height: 14px;
+}
+
+html[data-theme-style='alloy'] [data-alloy-card-wish]:hover {
+  background: rgb(255 255 255 / 50%);
+}
+
+html[data-theme-style='alloy']
+  [data-alloy-card]:is(:hover, :focus-within)
+  [data-alloy-card-wish],
+html[data-theme-style='alloy'] [data-alloy-card-wish][data-on],
+html[data-theme-style='alloy'] [data-alloy-card-wish]:focus-visible {
+  opacity: 1;
+}
+
+/* Touch screens have no hover, so keep the heart in view there. */
+@media (hover: none) {
+  html[data-theme-style='alloy'] [data-alloy-card-wish] {
+    opacity: 1;
+  }
+}
+
+html[data-theme-style='alloy'] [data-alloy-card-wish][data-on] {
+  color: #795715;
+}
+
+html[data-theme-style='alloy'] [data-alloy-card-wish][data-on] svg {
+  fill: currentColor;
+}
+
 html[data-theme-style='alloy'] [data-alloy-card-focus],
 html[data-theme-style='alloy'] [data-alloy-card-sold] {
   position: absolute;
@@ -169,12 +218,9 @@ html[data-theme-style='alloy'] [data-alloy-card-sold] {
   color: #3e382e;
 }
 
-/* Planned purchase: dashed outline so it does not read as Sold. */
-html[data-theme-style='alloy'] [data-alloy-card-sold='wishlist'] {
-  border: 1px dashed rgb(104 75 16 / 45%);
-  background: rgb(255 255 255 / 60%);
-  color: #684b10;
-  letter-spacing: 0.04em;
+/* Sold sits bottom right too; keep it clear of the heart. */
+html[data-theme-style='alloy'] [data-alloy-card-wish] ~ [data-alloy-card-sold] {
+  right: 42px;
 }
 
 html[data-theme-style='alloy'] [data-alloy-card-caption] {

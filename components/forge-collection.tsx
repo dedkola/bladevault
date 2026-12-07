@@ -4,10 +4,10 @@ import { memo, useCallback, useState } from 'react'
 import { Heart, ImageIcon, Pin } from 'lucide-react'
 import { CompareIcon } from '@/components/icons/compare-icon'
 import Image from '@/components/vault-image'
-import { SoldBadge, WishlistBadge } from '@/components/sold-badge'
+import { SoldBadge } from '@/components/sold-badge'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
-import { useWishlistToggle } from '@/components/wishlist/wishlist-toggle-button'
+import { useCardWishlistHeart } from '@/components/wishlist/wishlist-toggle-button'
 import { useCollectionItemNavigation } from '@/hooks/use-collection-item-navigation'
 import { getImageUrl, getKnifeImageCount, type Knife } from '@/lib/data'
 import { getVisibleCardFields } from '@/lib/card-fields'
@@ -70,7 +70,7 @@ const ForgeCollectionCard = memo(function ForgeCollectionCard({
     dimensionUnit,
   )
   const added = formatAddedDate(knife.addedAt)
-  const wishlist = useWishlistToggle(knife.id, label, knife.wishlistOnly)
+  const wishlist = useCardWishlistHeart(knife)
 
   const handlePin = useCallback(
     async (event: React.MouseEvent) => {
@@ -152,29 +152,26 @@ const ForgeCollectionCard = memo(function ForgeCollectionCard({
             </span>
           )}
           {knife.sold && <SoldBadge />}
-          {knife.wishlistOnly && <WishlistBadge />}
         </span>
         {wishlist.available && (
           <button
             type="button"
             data-forge-wish
-            data-on={wishlist.listed || undefined}
-            onClick={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              void wishlist.toggle()
-            }}
+            data-on={wishlist.filled || undefined}
+            onClick={wishlist.onClick}
             disabled={wishlist.disabled}
-            aria-pressed={wishlist.listed}
-            aria-label={`${wishlist.listed ? 'Remove' : 'Add'} ${label} ${wishlist.listed ? 'from' : 'to'} the wishlist`}
-            title={wishlist.listed ? 'Remove from wishlist' : 'Add to wishlist'}
+            aria-pressed={wishlist.pressed}
+            aria-haspopup={wishlist.hasPopup}
+            aria-label={wishlist.label}
+            title={wishlist.title}
           >
             <Heart
               aria-hidden="true"
-              fill={wishlist.listed ? 'currentColor' : 'none'}
+              fill={wishlist.filled ? 'currentColor' : 'none'}
             />
           </button>
         )}
+        {wishlist.dialog}
       </div>
 
       <div data-forge-card-body>

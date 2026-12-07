@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Heart,
 } from 'lucide-react'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useCare } from '@/components/providers/care-provider'
@@ -445,7 +446,14 @@ function ShelfCard({
         {knife.sold ? (
           <span data-shelf-badge="sold">Sold</span>
         ) : knife.wishlistOnly ? (
-          <span data-shelf-badge="wishlist">Wishlist</span>
+          <span
+            data-shelf-badge="wishlist"
+            role="img"
+            aria-label="On your wishlist"
+            title="On your wishlist, not bought yet"
+          >
+            <Heart aria-hidden="true" />
+          </span>
         ) : (
           knife.pinned && <span data-shelf-badge>Pinned</span>
         )}

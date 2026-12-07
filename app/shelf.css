@@ -994,11 +994,20 @@ html[data-theme-variant='shelf']
   color: #fbf6f1;
 }
 
-/* Planned purchase: dashed and muted so it does not read as Pinned. */
+/* Planned purchase: a filled heart in the Shelf red. The whole card is a
+   link, so the heart is a marker, not a button. */
 [data-shelf-badge='wishlist'] {
-  border: 1px dashed rgb(63 55 51 / 55%);
-  background: rgb(255 255 255 / 70%);
-  color: #6b625c;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  /* Fixed red like Sold: the chip stays white in dark mode too. */
+  color: #8c1d2e;
+}
+
+[data-shelf-badge='wishlist'] svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
 }
 
 [data-shelf-card-title] {
