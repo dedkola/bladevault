@@ -1,5 +1,10 @@
 'use client'
 
+import {
+  describeCollectionValue,
+  summarizeCollectionValueUsd,
+} from '@/lib/collection-value'
+import { formatMoney } from '@/lib/lumen-collection'
 import { formatKnifeCount } from '@/lib/knife-count'
 
 import Image from 'next/image'
@@ -337,6 +342,7 @@ export function ModernInsights() {
   )
   const [medianValue, ...medianUnits] = medianText.split(' ')
   const soldCount = knives.filter((knife) => knife.sold).length
+  const value = useMemo(() => summarizeCollectionValueUsd(knives), [knives])
   const currentMonth = catalogue.points.at(-1)!
   const selectedMonth =
     catalogue.points.find((point) => point.monthKey === selectedMonthKey) ??
@@ -397,6 +403,13 @@ export function ModernInsights() {
       ) : (
         <>
           <div className={styles.metrics}>
+            <Metric
+              label="Total value"
+              value={formatMoney(value.total, 'USD')}
+              unit="USD"
+              detail={describeCollectionValue(value)}
+              href="/collection"
+            />
             <Metric
               label="Catalogued knives"
               value={number.format(stats.total)}
