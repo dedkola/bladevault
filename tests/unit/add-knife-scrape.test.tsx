@@ -650,10 +650,16 @@ describe('Add knife scrape controls', () => {
     await user.click(screen.getByRole('button', { name: 'Hide preview' }))
     expect(screen.queryByRole('separator')).not.toBeInTheDocument()
     expect(screen.queryByTitle('Scraped page preview')).not.toBeInTheDocument()
-    expect(name).toHaveValue('My edited knife')
+    // Without the preview, edit mode switches to the summary layout; the
+    // fields remount there but keep the edits.
+    expect(screen.getByRole('textbox', { name: 'Model Name' })).toHaveValue(
+      'My edited knife',
+    )
     await user.click(screen.getByRole('button', { name: 'Show preview' }))
     expect(screen.getByRole('separator')).toHaveAttribute('aria-valuenow', '35')
-    expect(screen.getByRole('textbox', { name: 'Model Name' })).toBe(name)
+    expect(screen.getByRole('textbox', { name: 'Model Name' })).toHaveValue(
+      'My edited knife',
+    )
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Hide preview' }),
@@ -663,6 +669,35 @@ describe('Add knife scrape controls', () => {
     await user.click(screen.getByRole('button', { name: 'Save Changes' }))
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'My edited knife' }),
+      new Set(),
+    )
+  })
+
+  it('counts unsaved edits next to Save in the header and saves with Cmd/Ctrl+S', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <KnifeScrapeEditor
+        initialData={{ ...EMPTY_KNIFE_FORM, name: 'My knife' }}
+        mode="edit"
+        title="Edit knife"
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    )
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1)
+    expect(screen.getByRole('status')).toHaveTextContent('')
+
+    await user.type(screen.getByRole('textbox', { name: 'Country' }), 'USA')
+    await user.type(screen.getByRole('textbox', { name: 'Price' }), '$99')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '2 unsaved changes: Country, Price',
+    )
+
+    await user.keyboard('{Control>}s{/Control}')
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ country: 'USA', price: '$99' }),
       new Set(),
     )
   })

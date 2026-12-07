@@ -95,19 +95,25 @@ test('edits with multiple manual photos above the combined limit and preserves t
   ])
   await page.goto(`/collection/${knife.id}`)
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await page.locator('input[type="file"][accept="image/*"]').setInputFiles(
-    photos.map((buffer, index) => ({
-      name: `manual-${index}.png`,
-      mimeType: 'image/png',
-      buffer,
-    })),
-  )
+  // Edit mode keeps the photo tools in a dialog.
+  await page.getByRole('button', { name: 'Manage', exact: true }).click()
+  const photosDialog = page.getByRole('dialog', { name: 'Photos' })
+  await photosDialog
+    .locator('input[type="file"][accept="image/*"]')
+    .setInputFiles(
+      photos.map((buffer, index) => ({
+        name: `manual-${index}.png`,
+        mimeType: 'image/png',
+        buffer,
+      })),
+    )
   await expect(
     page.getByRole('checkbox', { name: 'Include image 3' }),
   ).toBeChecked()
   await expect(
     page.getByRole('img', { name: 'Scraped image 2', exact: true }),
   ).toHaveJSProperty('naturalWidth', 20_000)
+  await photosDialog.getByRole('button', { name: 'Done' }).click()
 
   const saving = page.waitForResponse(
     (response) =>
@@ -132,6 +138,7 @@ test('edits with multiple manual photos above the combined limit and preserves t
   expect(paths[0]).toBe(originalPath)
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Manage', exact: true }).click()
   await expect(
     page.getByRole('checkbox', { name: /^Include image / }),
   ).toHaveCount(3)

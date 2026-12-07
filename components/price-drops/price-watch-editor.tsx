@@ -43,10 +43,14 @@ import {
 } from './price-format'
 import './price-drops.css'
 
-const MODE_OPTIONS: Array<{ value: PriceWatchMode; label: string }> = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'on', label: 'Always monitor' },
-  { value: 'off', label: 'Never monitor' },
+const MODE_OPTIONS: Array<{
+  value: PriceWatchMode
+  label: string
+  shortLabel: string
+}> = [
+  { value: 'auto', label: 'Auto', shortLabel: 'Auto' },
+  { value: 'on', label: 'Always monitor', shortLabel: 'Always' },
+  { value: 'off', label: 'Never monitor', shortLabel: 'Never' },
 ]
 
 const ELIGIBILITY_TEXT: Record<EligibilityReason, string> = {
@@ -281,11 +285,18 @@ export function PriceWatchEditor({
   knifeId,
   onUnavailable,
   onChanged,
+  compact = false,
 }: {
   knifeId: string
   onUnavailable?: () => void
   /** After a saved change or a started check (the Market tab reloads). */
   onChanged?: () => void
+  /**
+   * A summary for narrow columns: the mode switch, the status line and one
+   * row per store. The same instance switches to the full editor when this
+   * turns false, so nothing is fetched again.
+   */
+  compact?: boolean
 }) {
   const inputId = useId()
   const [watch, setWatch] = useState<PriceWatchView | null>(null)
@@ -415,6 +426,105 @@ export function PriceWatchEditor({
       onCheck={() => void check('source', source.id)}
     />
   )
+
+  if (compact) {
+    return (
+      <div data-price-watch-editor data-compact className="space-y-2.5">
+        <div
+          role="group"
+          aria-label="Price monitoring mode"
+          className="grid grid-cols-3 gap-1 rounded-lg border border-[var(--bladevault-line)] p-0.5"
+        >
+          {MODE_OPTIONS.map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              size="sm"
+              variant={watch.mode === option.value ? 'secondary' : 'ghost'}
+              title={option.label}
+              aria-pressed={watch.mode === option.value}
+              onClick={() => {
+                if (watch.mode !== option.value)
+                  void update({ mode: option.value })
+              }}
+              disabled={busy}
+              className="w-full"
+            >
+              {option.shortLabel}
+            </Button>
+          ))}
+        </div>
+        <p
+          className={cn(
+            'text-xs',
+            watch.eligibility.monitored
+              ? 'text-foreground'
+              : 'text-muted-foreground',
+          )}
+        >
+          {ELIGIBILITY_TEXT[watch.eligibility.reason]}
+        </p>
+        {own.length ? (
+          <ul className="divide-y divide-[var(--bladevault-line)] rounded-lg border border-[var(--bladevault-line)] text-sm">
+            {own.map((source) => {
+              const status: PriceSourceStatus =
+                queued.has(source.id) && source.status !== 'checking'
+                  ? 'checking'
+                  : source.status
+              const price =
+                source.lastPriceMinor !== null && source.lastCurrency
+                  ? money(source.lastPriceMinor, source.lastCurrency)
+                  : null
+              const problem =
+                STATUS_TONE[status] === 'bad' || STATUS_TONE[status] === 'warn'
+              return (
+                <li
+                  key={source.id}
+                  data-price-source
+                  className={cn(
+                    'flex min-w-0 items-center gap-2 px-2.5 py-2',
+                    !source.enabled && 'opacity-70',
+                  )}
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    {storeLabel(source.storeName)}
+                  </span>
+                  {price ? (
+                    <span className="font-medium tabular-nums">{price}</span>
+                  ) : null}
+                  <span
+                    className={cn(
+                      'shrink-0 text-xs',
+                      problem ? 'text-destructive' : 'text-muted-foreground',
+                    )}
+                  >
+                    {status === 'checking' ? (
+                      <Loader2
+                        className="h-3 w-3 animate-spin"
+                        aria-label="Checking"
+                      />
+                    ) : problem || !source.lastCheckedAt ? (
+                      STATUS_LABEL[status]
+                    ) : (
+                      relativeTime(source.lastCheckedAt, undefined, 'short')
+                    )}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="text-xs text-muted-foreground">No product URLs yet.</p>
+        )}
+        {error ? (
+          <p className="flex items-start gap-1.5 text-xs text-destructive">
+            <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
+            {error}
+          </p>
+        ) : null}
+      </div>
+    )
+  }
 
   return (
     <div data-price-watch-editor className="space-y-4">

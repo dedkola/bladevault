@@ -388,6 +388,28 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   margin-bottom: 1rem;
 }
 
+/* Edit and Add keep Save and Cancel in view where a long form scrolls the
+ * page (Classic, Alloy, Add without a preview). Phones keep the header in
+ * flow so the form keeps the small screen. */
+@media (min-width: 48rem) {
+  [data-page-header][data-sticky-header] {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin-top: -1rem;
+    padding-top: 1rem;
+    padding-bottom: 0.75rem;
+    background: var(--background);
+  }
+  /* Matches the top of the Modern family's main gradient. */
+  html:is([data-theme-style='modern'], [data-theme-style='alloy'])
+    [data-workspace-body]
+    > main
+    [data-page-header][data-sticky-header] {
+    background: color-mix(in srgb, var(--background) 58%, var(--card));
+  }
+}
+
 html:is([data-theme-style='modern'], [data-theme-style='alloy']) .page-title {
   font-size: 1.5625rem;
   line-height: 1;
