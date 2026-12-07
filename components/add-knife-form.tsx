@@ -1097,6 +1097,9 @@ export function AddKnifeForm() {
     >
       <PageHeader
         title="Add knife"
+        description={
+          showForm ? 'Nothing is saved until you press Save Item.' : undefined
+        }
         breadcrumbs={[{ label: 'Add' }]}
         actions={
           <>
@@ -1114,6 +1117,25 @@ export function AddKnifeForm() {
             <Button variant="outline" size="sm" onClick={handleCancel}>
               Cancel
             </Button>
+            {showForm && (
+              <Button
+                size="sm"
+                onClick={handleSave}
+                disabled={
+                  !canSave ||
+                  isSaving ||
+                  isScraping ||
+                  interactiveStatus !== null
+                }
+              >
+                {isSaving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+                {isSaving ? 'Saving' : 'Save Item'}
+              </Button>
+            )}
           </>
         }
       />
@@ -1240,31 +1262,6 @@ export function AddKnifeForm() {
         <div className="mt-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs xl:text-sm text-destructive">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{saveError}</span>
-        </div>
-      )}
-
-      {showForm && (
-        <div className="mt-6 flex items-center justify-end gap-2 xl:sticky xl:bottom-0 xl:z-10 xl:border-t xl:border-[var(--bladevault-line)] xl:bg-background/95 xl:py-3 xl:backdrop-blur-sm">
-          <p className="mr-auto hidden text-xs text-muted-foreground sm:block">
-            Nothing is saved until you press Save Item.
-          </p>
-          <Button variant="outline" size="sm" onClick={handleCancel}>
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleSave}
-            disabled={
-              !canSave || isSaving || isScraping || interactiveStatus !== null
-            }
-          >
-            {isSaving ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Check className="h-3.5 w-3.5" />
-            )}
-            {isSaving ? 'Saving' : 'Save Item'}
-          </Button>
         </div>
       )}
 

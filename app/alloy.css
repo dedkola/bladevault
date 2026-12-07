@@ -1000,6 +1000,13 @@ html[data-theme-style='alloy'] [data-compare-image] {
 html[data-theme-style='alloy'] [data-compare-image] img {
   mix-blend-mode: multiply;
 }
+/* Photo wells on the edit page (cover and thumbnails). */
+html[data-theme-style='alloy'] [data-knife-edit-layout] [data-photo-stage] {
+  background: var(--alloy-stage);
+}
+html[data-theme-style='alloy'] [data-knife-edit-layout] [data-photo-stage] img {
+  mix-blend-mode: multiply;
+}
 
 @media (max-width: 1280px) {
   [data-alloy-header] {

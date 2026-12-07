@@ -30,6 +30,7 @@ export function DimensionInput({
   dimensionUnit = 'in',
   kind = 'length',
   list,
+  compact = false,
 }: {
   label: string
   value: string
@@ -37,6 +38,11 @@ export function DimensionInput({
   dimensionUnit?: DimensionUnit
   kind?: 'length' | 'weight'
   list?: string
+  /**
+   * One row per unit with the unit inside the field instead of a label above
+   * it; with a single unit, the converted value is shown underneath.
+   */
+  compact?: boolean
 }) {
   const id = useId()
   // Keep an unfinished decimal/fraction editable without rounding the source.
@@ -61,6 +67,62 @@ export function DimensionInput({
       : [dimensionUnit === 'mm' ? metricUnit : imperialUnit]
   const unreadable =
     Boolean(value.trim()) && !values[metricUnit] && !values[imperialUnit]
+  const otherUnit = units[0] === metricUnit ? imperialUnit : metricUnit
+  const convertedHint =
+    compact && units.length === 1 && !unreadable && values[otherUnit]
+      ? `${values[otherUnit]} ${otherUnit}`
+      : ''
+  const inputValueFor = (unit: InputUnit, index: number) =>
+    editing?.unit === unit && editing.source === value
+      ? editing.input
+      : unreadable && index === 0 && editing?.source !== value
+        ? value
+        : values[unit]
+  const handleChange = (unit: InputUnit, input: string) => {
+    const source = dimensionInputValue(input, unit)
+    setEditing({ unit, input, source })
+    onChange(source)
+  }
+
+  if (compact) {
+    return (
+      <fieldset className="min-w-0 space-y-1.5">
+        <legend
+          title={label}
+          className="mb-1.5 max-w-full truncate text-[10px] xl:text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground"
+        >
+          {label}
+        </legend>
+        {units.map((unit, index) => (
+          <div key={unit} className="relative">
+            <Input
+              list={list}
+              aria-label={`${label} (${unit})`}
+              value={inputValueFor(unit, index)}
+              onChange={(event) => handleChange(unit, event.target.value)}
+              onBlur={() => setEditing(undefined)}
+              placeholder={UNIT_EXAMPLES[unit]}
+              className="bg-background/80 pr-9"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground"
+            >
+              {unit}
+            </span>
+          </div>
+        ))}
+        {convertedHint ? (
+          <p className="text-xs text-muted-foreground">{convertedHint}</p>
+        ) : null}
+        {unreadable && (
+          <p className="text-xs text-muted-foreground">
+            Could not convert. Enter a number.
+          </p>
+        )}
+      </fieldset>
+    )
+  }
 
   return (
     <fieldset className="min-w-0 space-y-2">
@@ -70,12 +132,7 @@ export function DimensionInput({
       <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
         {units.map((unit, index) => {
           const inputId = `${id}-${unit}`
-          const inputValue =
-            editing?.unit === unit && editing.source === value
-              ? editing.input
-              : unreadable && index === 0 && editing?.source !== value
-                ? value
-                : values[unit]
+          const inputValue = inputValueFor(unit, index)
           return (
             <div key={unit} className="min-w-0 space-y-1">
               <label
@@ -89,12 +146,7 @@ export function DimensionInput({
                 list={list}
                 aria-label={`${label} (${unit})`}
                 value={inputValue}
-                onChange={(event) => {
-                  const input = event.target.value
-                  const source = dimensionInputValue(input, unit)
-                  setEditing({ unit, input, source })
-                  onChange(source)
-                }}
+                onChange={(event) => handleChange(unit, event.target.value)}
                 onBlur={() => setEditing(undefined)}
                 placeholder={UNIT_EXAMPLES[unit]}
                 className="bg-background/80"
