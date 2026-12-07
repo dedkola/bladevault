@@ -427,18 +427,19 @@ html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   border-top-color: var(--border);
 }
 
-/* Show the pin button on hover or focus; pinned knives keep it visible. */
+/* Show the pin and wishlist buttons on hover or focus; pinned and wishlisted
+   knives keep theirs visible. */
 @media (hover: hover) {
   html:not([data-theme-style='modern'], [data-theme-style='alloy'])
     [data-knife-card]
-    > button[aria-label^='Pin '] {
+    > :is(button[aria-label^='Pin '], [data-card-wish][aria-pressed='false']) {
     opacity: 0;
     transition: opacity 150ms;
   }
 
   html:not([data-theme-style='modern'], [data-theme-style='alloy'])
     [data-knife-card]:is(:hover, :focus-within)
-    > button[aria-label^='Pin '] {
+    > :is(button[aria-label^='Pin '], [data-card-wish][aria-pressed='false']) {
     opacity: 1;
   }
 }

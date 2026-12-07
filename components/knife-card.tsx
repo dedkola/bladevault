@@ -19,6 +19,7 @@ import {
 import { getVisibleCardFields } from '@/lib/card-fields'
 import { formatDimension } from '@/lib/measurements'
 import { useCollectionItemNavigation } from '@/hooks/use-collection-item-navigation'
+import { useWishlistToggle } from '@/components/wishlist/wishlist-toggle-button'
 
 export type CollectionCardDensity = 'gallery' | 'compact'
 
@@ -78,6 +79,8 @@ export const KnifeCard = memo(function KnifeCard({
   const modelNumber = knife.specs.modelNumber?.trim()
   const imageCount = getKnifeImageCount(knife)
   const isCompact = density === 'compact'
+  const knifeLabel = `${knife.brand} ${knife.name}`
+  const wishlist = useWishlistToggle(knife.id, knifeLabel, knife.wishlistOnly)
 
   const handlePinClick = useCallback(
     async (event: React.MouseEvent) => {
@@ -262,6 +265,31 @@ export const KnifeCard = memo(function KnifeCard({
           >
             <Pin />
           </Button>
+          {wishlist.available && (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              data-card-wish
+              onClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                void wishlist.toggle()
+              }}
+              disabled={wishlist.disabled}
+              className={cn(
+                "absolute right-10 top-2 z-20 rounded-md border bg-white/90 text-[var(--bladevault-olive)] shadow-sm transition-colors after:absolute after:-inset-y-2 after:-left-2 after:right-0 after:content-[''] hover:bg-white hover:text-[var(--bladevault-olive)] dark:border-input dark:bg-[var(--bladevault-olive)] dark:text-[var(--bladevault-gold)] dark:hover:bg-[var(--bladevault-olive)] sm:after:inset-0",
+                wishlist.listed && activeKnifeFloatingClassName,
+              )}
+              style={wishlist.listed ? activeKnifeActionStyle : undefined}
+              aria-pressed={wishlist.listed}
+              aria-label={`${wishlist.listed ? 'Remove' : 'Add'} ${knifeLabel} ${wishlist.listed ? 'from' : 'to'} the wishlist`}
+              title={
+                wishlist.listed ? 'Remove from wishlist' : 'Add to wishlist'
+              }
+            >
+              <Heart fill={wishlist.listed ? 'currentColor' : 'none'} />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="xs"
