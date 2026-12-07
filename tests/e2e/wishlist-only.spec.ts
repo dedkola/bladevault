@@ -30,7 +30,7 @@ test('keeps a planned purchase out of the collection until it is bought', async 
   await expect(page.getByText('Sebenza 31', { exact: true })).toHaveCount(0)
   await expect(page.getByText('1 knife, each with a story.')).toBeVisible()
 
-  // Listed with a Wishlist badge once Settings shows planned purchases.
+  // Listed with a filled wishlist heart once Settings shows planned purchases.
   await page.goto('/settings?tab=appearance')
   await page
     .getByRole('switch', { name: 'Show wishlist items in Collection' })
@@ -38,9 +38,14 @@ test('keeps a planned purchase out of the collection until it is bought', async 
   await page.goto('/collection')
   await expect(page.getByText('Sebenza 31', { exact: true })).toBeVisible()
   await expect(page.getByText('1 knife, each with a story.')).toBeVisible()
-  await expect(
-    page.getByText('Wishlist', { exact: true }).first(),
-  ).toBeVisible()
+  const heart = page.getByRole('button', {
+    name: 'Chris Reeve Sebenza 31 is on the wishlist: mark it bought or take it off',
+  })
+  await expect(heart).toHaveAttribute('aria-haspopup', 'dialog')
+  // The heart opens Bought it rather than just leaving the Wishlist.
+  await heart.click()
+  await expect(page.getByLabel('Price paid')).toBeVisible()
+  await page.keyboard.press('Escape')
 
   // Bought it: moves into the collection and leaves the Wishlist.
   await page.goto('/wishlist')

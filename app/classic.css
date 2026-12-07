@@ -422,6 +422,30 @@ html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   border-radius: 10px;
 }
 
+/* The photo overlay matches the inset photo, and the wishlist heart sits 2px
+   inside its bottom right corner, as the pin does at the top right. */
+html:not([data-theme-style='modern'], [data-theme-style='alloy'])
+  [data-knife-card]
+  [data-card-photo-overlay] {
+  margin: 6px 6px 0;
+}
+
+html:not([data-theme-style='modern'], [data-theme-style='alloy'])
+  [data-knife-card]
+  :is([data-card-wish], [data-card-wish-marker]) {
+  right: 2px;
+  bottom: 2px;
+}
+
+/* Photo count: beside the heart, centered on it. */
+html:not([data-theme-style='modern'], [data-theme-style='alloy'])
+  [data-knife-card]
+  [data-card-image][data-wish-corner]
+  [data-image-count-badge] {
+  right: 32px;
+  bottom: 4px;
+}
+
 html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   [data-card-footer] {
   border-top-color: var(--border);
@@ -432,14 +456,20 @@ html:not([data-theme-style='modern'], [data-theme-style='alloy'])
 @media (hover: hover) {
   html:not([data-theme-style='modern'], [data-theme-style='alloy'])
     [data-knife-card]
-    > :is(button[aria-label^='Pin '], [data-card-wish][aria-pressed='false']) {
+    > button[aria-label^='Pin '],
+  html:not([data-theme-style='modern'], [data-theme-style='alloy'])
+    [data-knife-card]
+    [data-card-wish][aria-pressed='false'] {
     opacity: 0;
     transition: opacity 150ms;
   }
 
   html:not([data-theme-style='modern'], [data-theme-style='alloy'])
     [data-knife-card]:is(:hover, :focus-within)
-    > :is(button[aria-label^='Pin '], [data-card-wish][aria-pressed='false']) {
+    > button[aria-label^='Pin '],
+  html:not([data-theme-style='modern'], [data-theme-style='alloy'])
+    [data-knife-card]:is(:hover, :focus-within)
+    [data-card-wish][aria-pressed='false'] {
     opacity: 1;
   }
 }

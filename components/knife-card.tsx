@@ -19,7 +19,7 @@ import {
 import { getVisibleCardFields } from '@/lib/card-fields'
 import { formatDimension } from '@/lib/measurements'
 import { useCollectionItemNavigation } from '@/hooks/use-collection-item-navigation'
-import { useWishlistToggle } from '@/components/wishlist/wishlist-toggle-button'
+import { useCardWishlistHeart } from '@/components/wishlist/wishlist-toggle-button'
 
 export type CollectionCardDensity = 'gallery' | 'compact'
 
@@ -79,8 +79,7 @@ export const KnifeCard = memo(function KnifeCard({
   const modelNumber = knife.specs.modelNumber?.trim()
   const imageCount = getKnifeImageCount(knife)
   const isCompact = density === 'compact'
-  const knifeLabel = `${knife.brand} ${knife.name}`
-  const wishlist = useWishlistToggle(knife.id, knifeLabel, knife.wishlistOnly)
+  const wishlist = useCardWishlistHeart(knife)
 
   const handlePinClick = useCallback(
     async (event: React.MouseEvent) => {
@@ -145,6 +144,9 @@ export const KnifeCard = memo(function KnifeCard({
         <div
           data-card-image
           data-photo-stage
+          data-wish-corner={
+            wishlist.available || knife.wishlistOnly || undefined
+          }
           className={cn(
             'relative w-full bg-white',
             isCompact ? 'aspect-[1.7]' : 'aspect-video',
@@ -182,17 +184,6 @@ export const KnifeCard = memo(function KnifeCard({
               Sold
             </span>
           )}
-          {knife.wishlistOnly && (
-            <span
-              className={cn(
-                'pointer-events-none absolute top-2 z-20 inline-flex items-center gap-1 rounded-md border border-dashed border-border bg-background/95 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground',
-                selectionMode ? 'left-10' : 'left-2',
-              )}
-            >
-              <Heart aria-hidden="true" className="size-3" />
-              Wishlist
-            </span>
-          )}
           {selectionMode && (
             <span
               className={cn(
@@ -209,7 +200,12 @@ export const KnifeCard = memo(function KnifeCard({
             <ImageCountBadge
               count={imageCount}
               size="sm"
-              className="absolute bottom-2 right-2 z-20"
+              className={cn(
+                'absolute bottom-2 z-20',
+                wishlist.available || knife.wishlistOnly
+                  ? 'right-10'
+                  : 'right-2',
+              )}
             />
           )}
         </div>
@@ -248,6 +244,54 @@ export const KnifeCard = memo(function KnifeCard({
         className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bladevault-gold)] focus-visible:ring-offset-2"
       />
 
+      {/* Sits over the photo (styles match its size) so the wishlist heart
+          lands in its bottom right corner, mirroring the pin. */}
+      <div
+        data-card-photo-overlay
+        className={cn(
+          'pointer-events-none absolute inset-x-0 top-0 z-20',
+          isCompact ? 'aspect-[1.7]' : 'aspect-video',
+        )}
+      >
+        {selectionMode
+          ? knife.wishlistOnly && (
+              <span
+                data-card-wish-marker
+                role="img"
+                aria-label="On your wishlist"
+                title="On your wishlist, not bought yet"
+                className={cn(
+                  'absolute bottom-2 right-2 flex size-6 items-center justify-center rounded-md border shadow-sm [&_svg]:size-3.5',
+                  activeKnifeFloatingClassName,
+                )}
+                style={activeKnifeActionStyle}
+              >
+                <Heart aria-hidden="true" fill="currentColor" />
+              </span>
+            )
+          : wishlist.available && (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                data-card-wish
+                onClick={wishlist.onClick}
+                disabled={wishlist.disabled}
+                className={cn(
+                  "pointer-events-auto absolute bottom-2 right-2 rounded-md border bg-white/90 text-[var(--bladevault-olive)] shadow-sm transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-white hover:text-[var(--bladevault-olive)] dark:border-input dark:bg-[var(--bladevault-olive)] dark:text-[var(--bladevault-gold)] dark:hover:bg-[var(--bladevault-olive)] sm:after:inset-0",
+                  wishlist.filled && activeKnifeFloatingClassName,
+                )}
+                style={wishlist.filled ? activeKnifeActionStyle : undefined}
+                aria-pressed={wishlist.pressed}
+                aria-haspopup={wishlist.hasPopup}
+                aria-label={wishlist.label}
+                title={wishlist.title}
+              >
+                <Heart fill={wishlist.filled ? 'currentColor' : 'none'} />
+              </Button>
+            )}
+        {wishlist.dialog}
+      </div>
+
       {!selectionMode && (
         <>
           <Button
@@ -265,31 +309,6 @@ export const KnifeCard = memo(function KnifeCard({
           >
             <Pin />
           </Button>
-          {wishlist.available && (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              data-card-wish
-              onClick={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                void wishlist.toggle()
-              }}
-              disabled={wishlist.disabled}
-              className={cn(
-                "absolute right-10 top-2 z-20 rounded-md border bg-white/90 text-[var(--bladevault-olive)] shadow-sm transition-colors after:absolute after:-inset-y-2 after:-left-2 after:right-0 after:content-[''] hover:bg-white hover:text-[var(--bladevault-olive)] dark:border-input dark:bg-[var(--bladevault-olive)] dark:text-[var(--bladevault-gold)] dark:hover:bg-[var(--bladevault-olive)] sm:after:inset-0",
-                wishlist.listed && activeKnifeFloatingClassName,
-              )}
-              style={wishlist.listed ? activeKnifeActionStyle : undefined}
-              aria-pressed={wishlist.listed}
-              aria-label={`${wishlist.listed ? 'Remove' : 'Add'} ${knifeLabel} ${wishlist.listed ? 'from' : 'to'} the wishlist`}
-              title={
-                wishlist.listed ? 'Remove from wishlist' : 'Add to wishlist'
-              }
-            >
-              <Heart fill={wishlist.listed ? 'currentColor' : 'none'} />
-            </Button>
-          )}
           <Button
             variant="ghost"
             size="xs"

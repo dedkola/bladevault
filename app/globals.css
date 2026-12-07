@@ -595,6 +595,14 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   background: radial-gradient(120% 90% at 50% 0%, #fff, #f5f5f7 58%, #ececf0);
 }
 
+/* The card's photo overlay (wishlist heart) follows the photo's shape. */
+html:is([data-theme-style='modern'], [data-theme-style='alloy'])
+  [data-collection-grid]
+  [data-card-photo-overlay] {
+  margin: 7px 7px 0; /* the card's padding */
+  aspect-ratio: 1.25;
+}
+
 html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   [data-collection-grid]
   [data-card-image]

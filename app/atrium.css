@@ -707,6 +707,44 @@ html[data-theme-variant='atrium']
   color: #ffffff;
 }
 
+/* Planned purchase: a filled heart at the bottom right of the photo, above
+   the name row; it opens Bought it. */
+[data-atrium-tile] {
+  container-type: inline-size;
+}
+
+[data-atrium-tile-wish] {
+  position: absolute;
+  right: 12px;
+  bottom: 72px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #fbd3b0;
+  border-radius: 99px;
+  background: #ffffff;
+  color: var(--atrium-accent);
+  cursor: pointer;
+}
+
+[data-atrium-tile-wish]:hover {
+  border-color: var(--atrium-accent);
+  color: var(--atrium-accent-hover);
+}
+
+/* Hover facts share that corner; leave room for the heart. */
+[data-atrium-tile]:has([data-atrium-tile-wish]) [data-atrium-tile-facts] {
+  right: 48px;
+}
+
+[data-atrium-tile-wish] svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
 [data-atrium-tile-check] {
   position: absolute;
   top: 10px;
@@ -1133,6 +1171,13 @@ html[data-theme-variant='atrium']
 
   [data-atrium-tile-facts] {
     display: none;
+  }
+
+  /* The name row moves below the photo here, so pin the heart to the
+     photo's 4:3 box instead. */
+  [data-atrium-tile-wish] {
+    top: calc(75cqw - 38px);
+    bottom: auto;
   }
 
   [data-atrium-dock] {
