@@ -505,6 +505,25 @@ html[data-theme-variant='ledger'].dark
   white-space: nowrap;
 }
 
+/* A squeezed field keeps its icon and shortcut and shortens the label. */
+[data-ledger-search]
+  [data-global-knife-search][data-embedded]
+  > div:first-child
+  > button
+  > :is(svg, kbd) {
+  flex: none;
+}
+
+[data-ledger-search]
+  [data-global-knife-search][data-embedded]
+  > div:first-child
+  > button
+  > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 [data-ledger-vault] {
   display: flex;
   align-items: center;
@@ -1840,10 +1859,14 @@ html[data-theme-variant='ledger'] [role='dialog'] {
     width: calc(100% + 24px);
     height: 40px;
     margin: 6px -12px 0;
-    padding: 0 4px;
+    padding: 0 28px 0 4px;
     overflow-x: auto;
     border-top: 1px solid var(--ledger-line);
     scrollbar-width: none;
+    scroll-padding-inline: 4px 28px;
+    /* Fade the cut-off tab so the row reads as scrollable; the end padding
+       lets the last tab scroll clear of the fade. */
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
 
   [data-ledger-wide-only] {
