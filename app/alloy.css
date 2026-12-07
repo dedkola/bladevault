@@ -1139,10 +1139,17 @@ html[data-theme-style='alloy'] [data-compare-image] img {
     padding-top: 25px;
   }
   html[data-theme-style='alloy'] [data-modern-collection-scopes] {
+    flex-wrap: nowrap;
     gap: 21px;
+    /* Scroll the scopes instead of wrapping them past the screen edge. */
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   html[data-theme-style='alloy'] [data-modern-collection-scopes] button {
+    flex-shrink: 0;
     font-size: 11px;
+    white-space: nowrap;
+    outline-offset: -2px;
   }
   html[data-theme-style='alloy'] [data-modern-collection-tools] > select {
     max-width: 135px;

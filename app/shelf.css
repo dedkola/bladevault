@@ -376,7 +376,15 @@ html[data-theme-variant='shelf']
 
 [data-shelf-nav] {
   display: flex;
+  flex: 0 1 auto;
   gap: 20px;
+  min-width: 0;
+  /* The links scroll sideways rather than push Search and Add off the page;
+     the padding keeps the underline and focus ring inside the scroll box. */
+  padding: 4px;
+  margin: -4px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 [data-shelf-nav] a {
@@ -422,22 +430,36 @@ html[data-theme-variant='shelf']
   text-align: center;
 }
 
+/* The actions take the space the links leave, never less than Add plus the
+   search icon, and Search shows its label only when there is room for it. */
 [data-shelf-mast-actions] {
   display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
+  min-width: 168px;
   margin-left: auto;
+  container-type: inline-size;
 }
 
 [data-shelf-mast-actions] #studio-header-actions {
   display: contents;
 }
 
+/* Studio's two icon buttons need their room too. */
+@media (min-width: 861px) {
+  [data-shelf-mast-actions]:has(#studio-header-actions) {
+    min-width: 236px;
+  }
+}
+
 [data-shelf-cmd] {
   display: flex;
   align-items: center;
+  flex: 0 1 260px;
   gap: 10px;
-  min-width: 260px;
+  min-width: 0;
   height: 38px;
   padding: 0 8px 0 14px;
   overflow: hidden;
@@ -464,6 +486,19 @@ html[data-theme-variant='shelf']
 [data-shelf-cmd] span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+@container (max-width: 320px) {
+  [data-shelf-cmd] {
+    flex: none;
+    justify-content: center;
+    width: 38px;
+    padding: 0;
+  }
+
+  [data-shelf-cmd] :is(span, kbd) {
+    display: none;
+  }
 }
 
 :is([data-shelf-cmd], [data-shelf-pal-foot]) kbd {
@@ -519,6 +554,7 @@ html[data-theme-variant='shelf']
 
 [data-shelf-add] {
   display: inline-flex;
+  flex: none;
   align-items: center;
   height: 38px;
   padding: 0 16px;
@@ -1791,6 +1827,12 @@ html[data-theme-variant='shelf'] [data-lumen-photo] > [data-lumen-photo-empty] {
 
 /* Narrow screens ---------------------------------------------------- */
 
+@media (max-width: 1440px) {
+  [data-shelf-nav] {
+    gap: 16px;
+  }
+}
+
 @media (max-width: 1100px) {
   [data-shelf-cmd] {
     min-width: 0;
@@ -1821,6 +1863,8 @@ html[data-theme-variant='shelf'] [data-lumen-photo] > [data-lumen-photo-empty] {
   [data-shelf-nav] {
     order: 3;
     width: 100%;
+    padding-inline: 0;
+    margin-inline: 0;
     gap: 18px;
     overflow-x: auto;
     scrollbar-width: none;

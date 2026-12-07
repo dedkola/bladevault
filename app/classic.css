@@ -605,6 +605,16 @@ html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   font-size: 12.5px;
 }
 
+/* The open pinned knife's maker: the active row's light text, a step quieter
+ * (the line color it used is dark in dark mode). */
+html:not([data-theme-style='modern'], [data-theme-style='alloy'])
+  [data-sidebar-pinned-item][aria-current='page']
+  > span
+  > span
+  > span:not(:last-child) {
+  color: color-mix(in srgb, var(--bladevault-nav-active-fg) 72%, transparent);
+}
+
 /* Insights: "View data" as a styled disclosure. */
 html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   [data-view-data]
@@ -782,4 +792,18 @@ html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   width: 15px;
   height: 15px;
   stroke-width: 1.6;
+}
+
+/* The floating knife inspector stops above the sticky footer so the footer's
+ * status and shortcut buttons stay visible and clickable. */
+html:not([data-theme-style='modern'], [data-theme-style='alloy'])
+  [data-collection-inspector]:not([data-modern-inspector]) {
+  bottom: calc(34px + 0.5rem);
+}
+
+@media (min-width: 1280px) {
+  html:not([data-theme-style='modern'], [data-theme-style='alloy'])
+    [data-collection-inspector]:not([data-modern-inspector]) {
+    bottom: calc(34px + 1rem);
+  }
 }
