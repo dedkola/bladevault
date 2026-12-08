@@ -36,6 +36,7 @@ export function ModernCollectionInspector({
   knife,
   variant = 'modern',
   dimensionUnit = 'in',
+  currency,
   siblings,
   image,
   hasMoreImages,
@@ -54,6 +55,7 @@ export function ModernCollectionInspector({
   knife: Knife
   variant?: 'modern' | 'alloy'
   dimensionUnit?: DimensionUnit
+  currency?: string
   siblings: Knife[]
   image?: string
   hasMoreImages: boolean
@@ -217,6 +219,7 @@ export function ModernCollectionInspector({
           knife={knife}
           variant={variant}
           dimensionUnit={dimensionUnit}
+          currency={currency}
         />
         <div data-inspector-family>
           <span>In the family</span>

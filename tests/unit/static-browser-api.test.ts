@@ -63,6 +63,24 @@ describe('empty static browser app', () => {
     )
   })
 
+  it('persists and validates the collection currency in the browser session', async () => {
+    const read = async () =>
+      (await request('/api/settings')).data.settings.collectionCurrency
+    expect(await read()).toBe('USD')
+    await request('/api/settings', 'POST', { collectionCurrency: 'JPY' })
+    await request('/api/settings', 'POST', { collectionCurrency: 'XYZ' })
+    expect(await read()).toBe('JPY')
+    const key = sessionStorage.key(0) as string
+    const saved = JSON.parse(sessionStorage.getItem(key) as string)
+    resetSession()
+    sessionStorage.setItem(key, JSON.stringify(saved))
+    expect(await read()).toBe('JPY')
+    delete saved.settings.collectionCurrency
+    resetSession()
+    sessionStorage.setItem(key, JSON.stringify(saved))
+    expect(await read()).toBe('USD')
+  })
+
   it('defaults missing dimension units in older browser sessions to inches', async () => {
     await request('/api/settings', 'POST', { theme: 'dark' })
     const key = sessionStorage.key(0) as string

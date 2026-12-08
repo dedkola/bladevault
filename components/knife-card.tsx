@@ -55,6 +55,7 @@ export const KnifeCard = memo(function KnifeCard({
     cardFields,
     customFieldDefinitions,
     dimensionUnit,
+    collectionCurrency,
     showFeedback,
   } = useKnives()
   const pinned = knife.pinned
@@ -74,6 +75,7 @@ export const KnifeCard = memo(function KnifeCard({
     cardFields,
     customFieldDefinitions,
     dimensionUnit,
+    { currency: collectionCurrency },
   )
   const bladeLength = formatDimension(knife.specs.bladeLength, dimensionUnit)
   const modelNumber = knife.specs.modelNumber?.trim()

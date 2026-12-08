@@ -93,6 +93,7 @@ export function Sidebar() {
     pinnedCardFields,
     customFieldDefinitions,
     dimensionUnit,
+    collectionCurrency,
     themeStyle,
   } = useKnives()
   const { reminders: careReminders, statusById: careStatusById } = useCare()
@@ -444,6 +445,7 @@ export function Sidebar() {
                       customFieldDefinitions,
                       siblings,
                       dimensionUnit,
+                      collectionCurrency,
                     )
 
                     return (

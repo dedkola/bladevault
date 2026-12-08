@@ -535,7 +535,7 @@ export function ModernCollectionGallery({
   onOpenDetail: (knife: Knife) => void
 }) {
   const navigation = useCollectionItemNavigation(onOpen, onOpenDetail)
-  const { cardFields, customFieldDefinitions } = useKnives()
+  const { cardFields, customFieldDefinitions, collectionCurrency } = useKnives()
   return (
     <div
       data-collection-grid
@@ -548,6 +548,7 @@ export function ModernCollectionGallery({
           cardFields,
           customFieldDefinitions,
           dimensionUnit,
+          { currency: collectionCurrency },
         )
         const modelNumber = knife.specs.modelNumber?.trim()
         const hasBladeLength = fields.some(

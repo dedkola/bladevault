@@ -5,7 +5,9 @@ import {
   countAddedThisMonth,
   countFacet,
   filterLumenKnives,
+  formatCollectionPrice,
   formatMoney,
+  formatMoneyTotal,
   matchesLumenSearch,
   parsePrice,
   sortLumenKnives,
@@ -48,6 +50,35 @@ describe('parsePrice', () => {
     expect(parsePrice('240')).toEqual({ amount: 240, currency: '' })
   })
 
+  it('reads prefixed dollar and yuan marks in any collection currency', () => {
+    expect(parsePrice('A$250')).toEqual({ amount: 250, currency: 'AUD' })
+    expect(parsePrice('AU$250')).toEqual({ amount: 250, currency: 'AUD' })
+    expect(parsePrice('CA$90')).toEqual({ amount: 90, currency: 'CAD' })
+    expect(parsePrice('NZ$1,200', 'JPY')).toEqual({
+      amount: 1200,
+      currency: 'NZD',
+    })
+    expect(parsePrice('US$40', 'AUD')).toEqual({ amount: 40, currency: 'USD' })
+    expect(parsePrice('R$500')).toEqual({ amount: 500, currency: 'BRL' })
+    expect(parsePrice('CN¥800')).toEqual({ amount: 800, currency: 'CNY' })
+    expect(parsePrice('₩250,000')).toEqual({ amount: 250000, currency: 'KRW' })
+  })
+
+  it('reads "$" and unmarked prices in a non-USD collection currency', () => {
+    expect(parsePrice('$250', 'USD')).toEqual({ amount: 250, currency: 'USD' })
+    expect(parsePrice('250', 'USD')).toEqual({ amount: 250, currency: '' })
+    expect(parsePrice('$250', 'AUD')).toEqual({ amount: 250, currency: 'AUD' })
+    expect(parsePrice('250', 'AUD')).toEqual({ amount: 250, currency: 'AUD' })
+    expect(parsePrice('129.00 USD', 'AUD')).toEqual({
+      amount: 129,
+      currency: 'USD',
+    })
+    expect(parsePrice('$250', 'EUR')).toEqual({ amount: 250, currency: 'USD' })
+    expect(parsePrice('250', 'EUR')).toEqual({ amount: 250, currency: 'EUR' })
+    expect(parsePrice('¥800', 'CNY')).toEqual({ amount: 800, currency: 'CNY' })
+    expect(parsePrice('¥800', 'AUD')).toEqual({ amount: 800, currency: 'JPY' })
+  })
+
   it('returns null without an amount', () => {
     expect(parsePrice('')).toBeNull()
     expect(parsePrice(undefined)).toBeNull()
@@ -72,6 +103,72 @@ describe('summarizeCollectionValue', () => {
 
   it('returns null when nothing is priced', () => {
     expect(summarizeCollectionValue([knife({ id: 'a' })])).toBeNull()
+  })
+
+  it('sums the collection currency instead of the most common one', () => {
+    const priced = (id: string, price: string) =>
+      knife({ id, specs: { ...knife({ id }).specs, price } })
+    const knives = [
+      priced('a', '129.00 USD'),
+      priced('b', '89.00 USD'),
+      priced('c', '$250'),
+      priced('d', '100'),
+    ]
+    expect(summarizeCollectionValue(knives, 'AUD')).toEqual({
+      total: 350,
+      currency: 'AUD',
+      pricedCount: 2,
+    })
+    expect(summarizeCollectionValue(knives, 'JPY')).toEqual({
+      total: 100,
+      currency: 'JPY',
+      pricedCount: 1,
+    })
+    expect(summarizeCollectionValue(knives, 'USD')).toEqual(
+      summarizeCollectionValue(knives),
+    )
+  })
+})
+
+describe('formatMoneyTotal', () => {
+  it('keeps a sign with the amount', () => {
+    expect(formatMoneyTotal(27055, 'USD')).toEqual({ value: '$27,055' })
+    expect(formatMoneyTotal(2281, 'AUD')).toEqual({ value: 'A$2,281' })
+    expect(formatMoneyTotal(25000, 'JPY')).toEqual({ value: '¥25,000' })
+  })
+
+  it('moves a currency written as its code out of the amount', () => {
+    expect(formatMoneyTotal(12500, 'CHF')).toEqual({
+      value: '12,500',
+      code: 'CHF',
+    })
+    expect(formatMoneyTotal(15_000_000, 'HUF')).toEqual({
+      value: '15,000,000',
+      code: 'HUF',
+    })
+  })
+})
+
+describe('formatCollectionPrice', () => {
+  it('leaves the typed text alone in USD', () => {
+    for (const text of ['$250', '250', '129.00 USD', 'A$90', 'gift']) {
+      expect(formatCollectionPrice(text)).toBe(text)
+      expect(formatCollectionPrice(text, 'USD')).toBe(text)
+    }
+  })
+
+  it('shows prices in the collection currency with its sign', () => {
+    expect(formatCollectionPrice('250', 'AUD')).toBe('A$250')
+    expect(formatCollectionPrice('$249.95', 'AUD')).toBe('A$249.95')
+    expect(formatCollectionPrice('25000', 'JPY')).toBe('¥25,000')
+    expect(formatCollectionPrice('1.299,00 €', 'EUR')).toBe('€1,299')
+    expect(formatCollectionPrice('1200', 'CHF')).toMatch(/^CHF\s1,200$/)
+  })
+
+  it('keeps prices in another currency as typed', () => {
+    expect(formatCollectionPrice('129.00 USD', 'AUD')).toBe('129.00 USD')
+    expect(formatCollectionPrice('$200', 'JPY')).toBe('$200')
+    expect(formatCollectionPrice('gift', 'AUD')).toBe('gift')
   })
 })
 

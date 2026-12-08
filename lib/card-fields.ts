@@ -1,5 +1,6 @@
 import type { Knife } from '@/lib/data'
 import { formatDimension, formatWeight } from '@/lib/measurements'
+import { formatCollectionPrice } from '@/lib/lumen-collection'
 import type {
   BuiltInCardField,
   CardField,
@@ -122,9 +123,12 @@ export function getCardFieldDisplayValue(
   field: CardField,
   customFields: CustomField[],
   dimensionUnit?: DimensionUnit,
+  currency?: string,
 ): string {
   const value = getCardFieldValue(knife, field)
   if (!value) return ''
+  if (currency && field === 'specs.price')
+    return formatCollectionPrice(value, currency)
   if (
     dimensionUnit &&
     [
@@ -179,15 +183,17 @@ export function getPinnedDetailLine(
   customFields: CustomField[],
   siblings: readonly Knife[],
   dimensionUnit?: DimensionUnit,
+  currency?: string,
 ): string {
   const getDetails = (item: Knife) =>
     getVisibleCardFields(item, fields, customFields, dimensionUnit, {
       includeModelNumber: true,
+      currency,
     })
       .map((field) => field.value)
       .join(' · ')
   const getValue = (item: Knife, field: CardField) =>
-    getCardFieldDisplayValue(item, field, customFields, dimensionUnit)
+    getCardFieldDisplayValue(item, field, customFields, dimensionUnit, currency)
 
   const details = getDetails(knife)
   const colliding = siblings.filter(
@@ -217,7 +223,7 @@ export function getVisibleCardFields(
   fields: readonly CardField[],
   customFields: CustomField[],
   dimensionUnit?: DimensionUnit,
-  options: { includeModelNumber?: boolean } = {},
+  options: { includeModelNumber?: boolean; currency?: string } = {},
 ): { key: CardField; label: string; value: string }[] {
   return fields
     .filter(
@@ -231,6 +237,7 @@ export function getVisibleCardFields(
         field,
         customFields,
         dimensionUnit,
+        options.currency,
       ),
     }))
     .filter((field) => field.value)

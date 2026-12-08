@@ -824,6 +824,13 @@ html[data-theme-variant='shelf']
   font-size: 12.5px;
 }
 
+/* Currency code after a total such as "12,500 CHF". */
+[data-shelf-band] b small {
+  color: var(--shelf-muted);
+  font-size: 0.42em;
+  letter-spacing: 0;
+}
+
 [data-shelf-spark] {
   display: flex;
   align-items: flex-end;

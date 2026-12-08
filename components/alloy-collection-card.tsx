@@ -39,6 +39,7 @@ export const AlloyCollectionCard = memo(function AlloyCollectionCard({
     updateKnife,
     showFeedback,
     dimensionUnit,
+    collectionCurrency,
     cardFields,
     customFieldDefinitions,
   } = useKnives()
@@ -52,6 +53,7 @@ export const AlloyCollectionCard = memo(function AlloyCollectionCard({
     cardFields,
     customFieldDefinitions,
     dimensionUnit,
+    { currency: collectionCurrency },
   )
   const metadata = fields.map((field) => field.value)
 

@@ -67,6 +67,40 @@ export type StartPage = (typeof START_PAGES)[number]
 export const TIME_FORMATS = ['12h', '24h'] as const
 export const DIMENSION_UNITS = ['in', 'mm', 'both'] as const
 export type DimensionUnit = (typeof DIMENSION_UNITS)[number]
+/**
+ * Currencies a collector can show their collection in. Display only: prices
+ * are never converted, and price monitoring always works in US dollars.
+ */
+export const COLLECTION_CURRENCIES = [
+  'USD',
+  'EUR',
+  'GBP',
+  'CHF',
+  'CAD',
+  'AUD',
+  'NZD',
+  'JPY',
+  'CNY',
+  'HKD',
+  'TWD',
+  'KRW',
+  'SGD',
+  'INR',
+  'SEK',
+  'NOK',
+  'DKK',
+  'PLN',
+  'CZK',
+  'HUF',
+  'TRY',
+  'ILS',
+  'ZAR',
+  'MXN',
+  'BRL',
+  'UAH',
+  'RUB',
+] as const
+export type CollectionCurrency = (typeof COLLECTION_CURRENCIES)[number]
 
 export type AppTheme = (typeof APP_THEMES)[number]
 export type ThemeStyle = (typeof THEME_STYLES)[number]
@@ -1355,6 +1389,8 @@ export type AppSettings = {
   themeStyle: ThemeStyle
   timeFormat: TimeFormat
   dimensionUnit: DimensionUnit
+  /** Currency the collection's own prices are shown in (display only). */
+  collectionCurrency: CollectionCurrency
   startPage: StartPage
   pinnedItemsFirst: boolean
   cardFields: CardField[]
@@ -1383,6 +1419,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   themeStyle: 'classic',
   timeFormat: '12h',
   dimensionUnit: 'in',
+  collectionCurrency: 'USD',
   startPage: 'insights',
   pinnedItemsFirst: true,
   cardFields: [...DEFAULT_CARD_FIELDS],
@@ -1610,6 +1647,16 @@ export function normalizeDimensionUnit(
   return typeof value === 'string' &&
     DIMENSION_UNITS.includes(value as DimensionUnit)
     ? (value as DimensionUnit)
+    : fallback
+}
+
+export function normalizeCollectionCurrency(
+  value: unknown,
+  fallback: CollectionCurrency = DEFAULT_SETTINGS.collectionCurrency,
+): CollectionCurrency {
+  return typeof value === 'string' &&
+    COLLECTION_CURRENCIES.includes(value as CollectionCurrency)
+    ? (value as CollectionCurrency)
     : fallback
 }
 

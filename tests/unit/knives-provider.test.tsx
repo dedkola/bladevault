@@ -45,6 +45,7 @@ function ProviderConsumer({ page = 'Settings' }: { page?: string }) {
   const {
     addToCompare,
     cloudBackupJob,
+    collectionCurrency,
     dimensionUnit,
     isLoading,
     scheduleVaultBackup,
@@ -57,6 +58,7 @@ function ProviderConsumer({ page = 'Settings' }: { page?: string }) {
       <h1>{page}</h1>
       <span>{isLoading ? 'loading' : 'ready'}</span>
       <span data-testid="dimension-unit">{dimensionUnit}</span>
+      <span data-testid="collection-currency">{collectionCurrency}</span>
       <span data-testid="backup-status">{cloudBackupJob.status}</span>
       <button onClick={() => void updateKnife('knife', { brand: 'Changed' })}>
         Edit
@@ -137,6 +139,7 @@ describe('KnivesProvider background backup', () => {
               pinnedItemsFirst: true,
               timeFormat: '12h',
               dimensionUnit: 'mm',
+              collectionCurrency: 'AUD',
               cardFields: ['bladeStyle', 'handleMaterial'],
               customFields: [],
             },
@@ -212,6 +215,36 @@ describe('KnivesProvider background backup', () => {
       )
     })
     expect(screen.getByTestId('dimension-unit')).toHaveTextContent('in')
+  })
+
+  it('loads the collection currency and follows settings changes', async () => {
+    await renderProvider()
+    const currency = () => screen.getByTestId('collection-currency')
+    expect(currency()).toHaveTextContent('AUD')
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(SETTINGS_UPDATED_EVENT, {
+          detail: { collectionCurrency: 'JPY' },
+        }),
+      )
+    })
+    expect(currency()).toHaveTextContent('JPY')
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(SETTINGS_UPDATED_EVENT, {
+          detail: { dimensionUnit: 'mm' },
+        }),
+      )
+    })
+    expect(currency()).toHaveTextContent('JPY')
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(SETTINGS_UPDATED_EVENT, {
+          detail: { collectionCurrency: 'XYZ' },
+        }),
+      )
+    })
+    expect(currency()).toHaveTextContent('USD')
   })
 
   it('coalesces content edits into one backup after 30 quiet seconds', async () => {

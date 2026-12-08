@@ -41,12 +41,14 @@ import {
   applyThemeStyleToElement,
   normalizeTimeFormat,
   normalizeDimensionUnit,
+  normalizeCollectionCurrency,
   SETTINGS_UPDATED_EVENT,
   applyThemeModeToElement,
   type AppTheme,
   type ThemeStyle,
   type TimeFormat,
   type DimensionUnit,
+  type CollectionCurrency,
 } from '@/lib/settings-shared'
 import {
   getCloudBackupJob,
@@ -114,6 +116,8 @@ type KnivesContextValue = {
   themeStyle: ThemeStyle
   timeFormat: TimeFormat
   dimensionUnit: DimensionUnit
+  /** Currency the collection's own prices are shown in; never converted. */
+  collectionCurrency: CollectionCurrency
   cardFields: CardField[]
   pinnedCardFields: CardField[]
   customFieldDefinitions: CustomField[]
@@ -182,6 +186,8 @@ export function KnivesProvider({
   const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>(
     DEFAULT_SETTINGS.dimensionUnit,
   )
+  const [collectionCurrency, setCollectionCurrency] =
+    useState<CollectionCurrency>(DEFAULT_SETTINGS.collectionCurrency)
   const [cardFields, setCardFields] = useState<CardField[]>(
     DEFAULT_SETTINGS.cardFields,
   )
@@ -216,6 +222,7 @@ export function KnivesProvider({
             pinnedItemsFirst?: boolean
             timeFormat?: TimeFormat
             dimensionUnit?: DimensionUnit
+            collectionCurrency?: CollectionCurrency
             cardFields?: CardField[]
             pinnedCardFields?: CardField[]
             customFields?: CustomField[]
@@ -244,6 +251,9 @@ export function KnivesProvider({
           setPinnedItemsFirst(Boolean(data.settings?.pinnedItemsFirst))
           setTimeFormat(normalizeTimeFormat(data.settings?.timeFormat))
           setDimensionUnit(normalizeDimensionUnit(data.settings?.dimensionUnit))
+          setCollectionCurrency(
+            normalizeCollectionCurrency(data.settings?.collectionCurrency),
+          )
           setCardFields(normalizeCardFields(data.settings?.cardFields))
           setPinnedCardFields(
             normalizeCardFields(
@@ -263,6 +273,7 @@ export function KnivesProvider({
           setPinnedItemsFirst(DEFAULT_SETTINGS.pinnedItemsFirst)
           setTimeFormat(DEFAULT_SETTINGS.timeFormat)
           setDimensionUnit(DEFAULT_SETTINGS.dimensionUnit)
+          setCollectionCurrency(DEFAULT_SETTINGS.collectionCurrency)
           setCardFields(DEFAULT_SETTINGS.cardFields)
           setPinnedCardFields(DEFAULT_SETTINGS.pinnedCardFields)
           setCustomFieldDefinitions(DEFAULT_SETTINGS.customFields)
@@ -279,6 +290,7 @@ export function KnivesProvider({
           pinnedItemsFirst?: boolean
           timeFormat?: TimeFormat
           dimensionUnit?: DimensionUnit
+          collectionCurrency?: CollectionCurrency
           cardFields?: CardField[]
           pinnedCardFields?: CardField[]
           customFields?: CustomField[]
@@ -315,6 +327,13 @@ export function KnivesProvider({
 
       if (detail?.dimensionUnit !== undefined) {
         setDimensionUnit(normalizeDimensionUnit(detail.dimensionUnit))
+        didUpdate = true
+      }
+
+      if (detail?.collectionCurrency !== undefined) {
+        setCollectionCurrency(
+          normalizeCollectionCurrency(detail.collectionCurrency),
+        )
         didUpdate = true
       }
 
@@ -1060,6 +1079,7 @@ export function KnivesProvider({
       themeStyle,
       timeFormat,
       dimensionUnit,
+      collectionCurrency,
       cardFields,
       pinnedCardFields,
       customFieldDefinitions,
@@ -1095,6 +1115,7 @@ export function KnivesProvider({
       themeStyle,
       timeFormat,
       dimensionUnit,
+      collectionCurrency,
       cardFields,
       pinnedCardFields,
       customFieldDefinitions,

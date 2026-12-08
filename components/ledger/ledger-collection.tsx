@@ -44,6 +44,7 @@ import {
 } from '@/lib/maintenance-due'
 import {
   countFacet,
+  formatCollectionPrice,
   formatMoney,
   formatShortDate,
   parsePrice,
@@ -152,6 +153,7 @@ function formatCell(
   field: CardField,
   customFields: CustomField[],
   dimensionUnit: DimensionUnit,
+  currency: string,
 ) {
   const full = getCardFieldDisplayValue(
     knife,
@@ -161,7 +163,7 @@ function formatCell(
   ).trim()
   if (!full) return { text: '—', title: undefined }
   if (field === 'specs.price') {
-    const text = formatPrice(full)
+    const text = formatPrice(full, currency)
     return { text, title: text === full ? undefined : full }
   }
   // "76 mm / 3 in" doesn't fit a column, so show millimetres there.
@@ -172,9 +174,12 @@ function formatCell(
   return { text: full, title: full }
 }
 
-/** A price that fits a narrow column: "$69.99" for "69.99 USD". */
-function formatPrice(text: string) {
-  const price = parsePrice(text)
+/**
+ * A price that fits a narrow column: "$69.99" for "69.99 USD", or "A$250"
+ * for "250" when the collection currency is AUD.
+ */
+function formatPrice(text: string, currency: string) {
+  const price = parsePrice(text, currency)
   if (!price?.currency) return text
   try {
     return new Intl.NumberFormat('en-US', {
@@ -213,7 +218,12 @@ export function LedgerCollection() {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const { dimensionUnit, cardFields, customFieldDefinitions } = useKnives()
+  const {
+    dimensionUnit,
+    collectionCurrency = 'USD',
+    cardFields,
+    customFieldDefinitions,
+  } = useKnives()
   const { reminders, statusById: careStatusById } = useCare()
   const marketFilter = useMarketFilter()
   const [paneWidth, setPaneWidth] = useState<number | null>(null)
@@ -391,6 +401,7 @@ export function LedgerCollection() {
   }
   const filteredValue = summarizeCollectionValue(
     filtered.filter((knife) => !knife.sold && !knife.wishlistOnly),
+    collectionCurrency,
   )
 
   const focusRow = (id: string, focus: boolean) =>
@@ -594,6 +605,7 @@ export function LedgerCollection() {
                         customFields={customFieldDefinitions}
                         selected={knife.id === chosenId}
                         dimensionUnit={dimensionUnit}
+                        currency={collectionCurrency}
                         onSelect={() => select(knife.id)}
                       />
                     </li>
@@ -673,6 +685,7 @@ function LedgerRow({
   customFields,
   selected,
   dimensionUnit,
+  currency,
   onSelect,
 }: {
   knife: Knife
@@ -681,6 +694,7 @@ function LedgerRow({
   customFields: CustomField[]
   selected: boolean
   dimensionUnit: DimensionUnit
+  currency: string
   onSelect: () => void
 }) {
   const { statusById: careStatusById } = useCare()
@@ -764,7 +778,13 @@ function LedgerRow({
             </span>
           )
         }
-        const cell = formatCell(knife, column.key, customFields, dimensionUnit)
+        const cell = formatCell(
+          knife,
+          column.key,
+          customFields,
+          dimensionUnit,
+          currency,
+        )
         return (
           <span
             key={column.key}
@@ -811,7 +831,7 @@ function LedgerDocument({
   actions: ReturnType<typeof useLumenKnifeActions>
   onBack: () => void
 }) {
-  const { dimensionUnit } = useKnives()
+  const { dimensionUnit, collectionCurrency = 'USD' } = useKnives()
   const knife = useKnifeDetail(summary) ?? summary
   const [photo, setPhoto] = useState<{ id: string; index: number } | null>(null)
   const photoIndex = photo?.id === knife.id ? photo.index : 0
@@ -838,9 +858,9 @@ function LedgerDocument({
         ? parseLengthToInches(item.specs.bladeLength)
         : undefined,
     )
-    const price = parsePrice(knife.specs.price)
+    const price = parsePrice(knife.specs.price, collectionCurrency)
     const prices = measure((item) => {
-      const parsed = parsePrice(item.specs.price)
+      const parsed = parsePrice(item.specs.price, collectionCurrency)
       return parsed && price && parsed.currency === price.currency
         ? parsed.amount
         : undefined
@@ -868,7 +888,7 @@ function LedgerDocument({
           ? formatMoney(average, price.currency)
           : null,
     }
-  }, [knives, knife.specs])
+  }, [knives, knife.specs, collectionCurrency])
 
   const specs: [string, string | undefined][] = [
     ['Blade steel', knife.specs.bladeMaterial],
@@ -880,7 +900,11 @@ function LedgerDocument({
     ['Weight', formatWeight(knife.specs.weight, dimensionUnit)],
     ['Handle', knife.handleMaterial],
     ['Lock', knife.specs.lockingMechanism],
-    ['Price', knife.specs.price],
+    [
+      'Price',
+      knife.specs.price &&
+        formatCollectionPrice(knife.specs.price, collectionCurrency),
+    ],
     ['Country', knife.specs.country],
     ['Model number', knife.specs.modelNumber],
     ['Designer', knife.specs.designer],
@@ -1048,7 +1072,10 @@ function LedgerDocument({
                 label="Price"
                 value={bars.price.value}
                 max={bars.price.max}
-                text={knife.specs.price ?? ''}
+                text={formatCollectionPrice(
+                  knife.specs.price ?? '',
+                  collectionCurrency,
+                )}
               />
               {bars.average && (
                 <p data-ledger-caption>Vault average price {bars.average}</p>

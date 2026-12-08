@@ -52,6 +52,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
+import { formatCollectionPrice } from '@/lib/lumen-collection'
 import { ColumnResizeHandle } from '@/components/column-resize-handle'
 import { useKnifeDetailPanelWidth } from '@/components/use-knife-detail-panel-width'
 import { SoldBadge, WishlistBadge } from '@/components/sold-badge'
@@ -247,6 +248,7 @@ export default function KnifeDetail({
     refreshVault,
     scheduleVaultBackup,
     dimensionUnit,
+    collectionCurrency,
     syncKnife,
   } = useKnives()
   const { reminders, statusById } = useCare()
@@ -524,7 +526,12 @@ export default function KnifeDetail({
     { label: 'Model Number', value: knife.specs.modelNumber || 'N/A' },
     { label: 'Designer', value: knife.specs.designer || 'N/A' },
     { label: 'Origin', value: knife.specs.country || 'N/A' },
-    { label: 'Price', value: knife.specs.price || 'N/A' },
+    {
+      label: 'Price',
+      value: knife.specs.price
+        ? formatCollectionPrice(knife.specs.price, collectionCurrency)
+        : 'N/A',
+    },
   ]
 
   const constructionRows = [

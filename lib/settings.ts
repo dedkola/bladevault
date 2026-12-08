@@ -13,6 +13,7 @@ import {
   normalizeThemeStyle,
   normalizeTimeFormat,
   normalizeDimensionUnit,
+  normalizeCollectionCurrency,
   normalizeMaintenanceReminders,
   normalizeCareDeferrals,
   normalizeCareIntervalOverrides,
@@ -39,6 +40,7 @@ export type {
   ThemeStyle,
   TimeFormat,
   DimensionUnit,
+  CollectionCurrency,
 } from './settings-shared'
 
 const SETTINGS_KEYS: Record<keyof AppSettings, string> = {
@@ -47,6 +49,7 @@ const SETTINGS_KEYS: Record<keyof AppSettings, string> = {
   themeStyle: 'theme_style',
   timeFormat: 'time_format',
   dimensionUnit: 'dimension_unit',
+  collectionCurrency: 'collection_currency',
   startPage: 'start_page',
   pinnedItemsFirst: 'pinned_items_first',
   cardFields: 'card_fields',
@@ -237,6 +240,9 @@ export function getSettings(): AppSettings {
     themeStyle: parseThemeStyle(map.get(SETTINGS_KEYS.themeStyle)),
     timeFormat: normalizeTimeFormat(map.get(SETTINGS_KEYS.timeFormat)),
     dimensionUnit: normalizeDimensionUnit(map.get(SETTINGS_KEYS.dimensionUnit)),
+    collectionCurrency: normalizeCollectionCurrency(
+      map.get(SETTINGS_KEYS.collectionCurrency),
+    ),
     startPage: normalizeStartPage(map.get(SETTINGS_KEYS.startPage)),
     pinnedItemsFirst: parseBool(
       map.get(SETTINGS_KEYS.pinnedItemsFirst),
@@ -316,6 +322,10 @@ export function saveSettings(settings: Partial<AppSettings>): AppSettings {
         settings.dimensionUnit,
         current.dimensionUnit,
       ),
+      collectionCurrency: normalizeCollectionCurrency(
+        settings.collectionCurrency,
+        current.collectionCurrency,
+      ),
       startPage: normalizeStartPage(settings.startPage, current.startPage),
       mcpImageHostAllowlist:
         settings.mcpImageHostAllowlist === undefined
@@ -383,6 +393,7 @@ export function saveSettings(settings: Partial<AppSettings>): AppSettings {
       ['themeStyle', next.themeStyle],
       ['timeFormat', next.timeFormat],
       ['dimensionUnit', next.dimensionUnit],
+      ['collectionCurrency', next.collectionCurrency],
       ['startPage', next.startPage],
       ['pinnedItemsFirst', next.pinnedItemsFirst ? '1' : '0'],
       ['cardFields', JSON.stringify(next.cardFields)],

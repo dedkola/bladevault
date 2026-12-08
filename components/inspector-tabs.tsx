@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { KnifePricePanel } from '@/components/price-drops/knife-price-panel'
 import { formatDimension, formatWeight } from '@/lib/measurements'
+import { formatCollectionPrice } from '@/lib/lumen-collection'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import { markdownToPlainText } from '@/lib/note-markdown'
 import { useVaultExternalChangeKey } from '@/lib/use-vault-external-change'
@@ -261,6 +262,7 @@ export function InspectorTabs({
   knife,
   variant = 'modern',
   dimensionUnit = 'in',
+  currency = 'USD',
   maintenanceTab = false,
 }: {
   knife: Knife
@@ -270,6 +272,8 @@ export function InspectorTabs({
    */
   variant?: 'modern' | 'alloy' | 'atrium'
   dimensionUnit?: DimensionUnit
+  /** Collection currency from Settings, for the price row. */
+  currency?: string
   maintenanceTab?: boolean
 }) {
   const baseTabs: InspectorTab[] = maintenanceTab
@@ -344,7 +348,11 @@ export function InspectorTabs({
               'Not recorded',
           ],
           ['Country', knife.specs.country],
-          ['Price', knife.specs.price],
+          [
+            'Price',
+            knife.specs.price &&
+              formatCollectionPrice(knife.specs.price, currency),
+          ],
         ]
 
   return (

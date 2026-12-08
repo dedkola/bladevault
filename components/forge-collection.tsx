@@ -48,6 +48,7 @@ const ForgeCollectionCard = memo(function ForgeCollectionCard({
     showFeedback,
     cardFields,
     customFieldDefinitions,
+    collectionCurrency,
   } = useKnives()
   const {
     choose,
@@ -68,6 +69,7 @@ const ForgeCollectionCard = memo(function ForgeCollectionCard({
     cardFields,
     customFieldDefinitions,
     dimensionUnit,
+    { currency: collectionCurrency },
   )
   const added = formatAddedDate(knife.addedAt)
   const wishlist = useCardWishlistHeart(knife)
