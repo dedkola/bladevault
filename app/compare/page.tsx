@@ -31,6 +31,7 @@ import { useKnives } from '@/components/providers/knives-provider'
 import { SearchField } from '@/components/search-field'
 import { getHourCycle } from '@/lib/time-format'
 import { formatDimension, formatWeight } from '@/lib/measurements'
+import { formatCollectionPrice } from '@/lib/lumen-collection'
 import type { DimensionUnit } from '@/lib/settings-shared'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { cn } from '@/lib/utils'
@@ -144,6 +145,7 @@ function getRowValue(
   knife: Knife,
   rowKey: CompareRowKey,
   dimensionUnit: DimensionUnit,
+  currency: string,
 ): string {
   let value: string | undefined
 
@@ -169,6 +171,8 @@ function getRowValue(
     return formatDimension(value, dimensionUnit) || '—'
   if (rowKey === 'specs.weight')
     return formatWeight(value, dimensionUnit) || '—'
+  if (rowKey === 'specs.price' && value?.trim())
+    return formatCollectionPrice(value.trim(), currency)
   return value?.trim() || '—'
 }
 
@@ -199,6 +203,7 @@ function buildPrintableHtml(
   compareRows: { label: string; key: CompareRowKey }[],
   comparisonName: string,
   dimensionUnit: DimensionUnit,
+  currency: string,
 ) {
   const headerCells = comparedKnives
     .map((knife) => `<th>${escapeHtml(`${knife.brand} ${knife.name}`)}</th>`)
@@ -209,7 +214,7 @@ function buildPrintableHtml(
       const cells = comparedKnives
         .map(
           (knife) =>
-            `<td>${escapeHtml(getRowValue(knife, row.key, dimensionUnit))}</td>`,
+            `<td>${escapeHtml(getRowValue(knife, row.key, dimensionUnit, currency))}</td>`,
         )
         .join('')
       return `<tr><th>${escapeHtml(row.label)}</th>${cells}</tr>`
@@ -301,6 +306,7 @@ export default function ComparePage() {
     showFeedback,
     themeStyle,
     dimensionUnit,
+    collectionCurrency = 'USD',
   } = useKnives()
   const isModern = isModernThemeFamily(themeStyle) || themeStyle === 'alloy'
   const [hoveredCell, setHoveredCell] = useState<{
@@ -481,12 +487,18 @@ export default function ComparePage() {
     return compareRows.filter((row) => {
       const values = new Set(
         comparedKnives.map((knife) =>
-          getRowValue(knife, row.key, dimensionUnit),
+          getRowValue(knife, row.key, dimensionUnit, collectionCurrency),
         ),
       )
       return values.size > 1
     })
-  }, [compareRows, comparedKnives, showDifferencesOnly, dimensionUnit])
+  }, [
+    compareRows,
+    comparedKnives,
+    showDifferencesOnly,
+    dimensionUnit,
+    collectionCurrency,
+  ])
 
   const handleExportPdf = async () => {
     if (!hasComparedKnives) return
@@ -512,7 +524,7 @@ export default function ComparePage() {
     const body = visibleCompareRows.map((row) => [
       row.label,
       ...comparedKnives.map((knife) =>
-        getRowValue(knife, row.key, dimensionUnit),
+        getRowValue(knife, row.key, dimensionUnit, collectionCurrency),
       ),
     ])
 
@@ -563,6 +575,7 @@ export default function ComparePage() {
       visibleCompareRows,
       active?.name ?? 'Comparison',
       dimensionUnit,
+      collectionCurrency,
     )
 
     printFrameRef.current?.remove()
@@ -1245,6 +1258,7 @@ export default function ComparePage() {
                               knife,
                               row.key,
                               dimensionUnit,
+                              collectionCurrency,
                             )
                             return (
                               <TableCell

@@ -86,12 +86,67 @@ export function summarizeCollectionValueUsd(
   return summary
 }
 
+export type CollectionTotal = CollectionValueUsd & {
+  /** Currency of `total`: the collection currency from Settings. */
+  currency: string
+  /** Knives priced in another currency, left out because nothing is converted. */
+  otherCurrencyCount: number
+}
+
+/**
+ * Totals the collection in the collection currency from Settings. USD keeps
+ * the converted total of `summarizeCollectionValueUsd`. Any other currency is
+ * display only: prices read as that currency (see `parsePrice`) are summed
+ * and knives priced in a different currency are counted, never converted.
+ */
+export function summarizeCollectionTotal(
+  knives: Pick<Knife, 'sold' | 'specs'>[],
+  currency: string = 'USD',
+): CollectionTotal {
+  if (currency === 'USD') {
+    return {
+      ...summarizeCollectionValueUsd(knives),
+      currency,
+      otherCurrencyCount: 0,
+    }
+  }
+  const summary: CollectionTotal = {
+    currency,
+    total: 0,
+    pricedCount: 0,
+    convertedCount: 0,
+    otherCurrencyCount: 0,
+    skippedCount: 0,
+    knifeCount: 0,
+  }
+  for (const knife of knives) {
+    if (knife.sold) continue
+    summary.knifeCount += 1
+    const price = parsePrice(knife.specs.price, currency)
+    if (!price) continue
+    if (price.currency !== currency) {
+      summary.otherCurrencyCount += 1
+      continue
+    }
+    summary.total += price.amount
+    summary.pricedCount += 1
+  }
+  return summary
+}
+
 /** One line under the total: coverage, then conversions and skips. */
-export function describeCollectionValue(value: CollectionValueUsd): string {
+export function describeCollectionValue(
+  value: CollectionValueUsd & { otherCurrencyCount?: number },
+): string {
   if (!value.knifeCount) return 'No knives in the collection'
   const parts = [`${value.pricedCount} of ${value.knifeCount} knives priced`]
   if (value.convertedCount) {
     parts.push(`${value.convertedCount} converted`)
+  }
+  if (value.otherCurrencyCount) {
+    parts.push(
+      `${value.otherCurrencyCount} in ${value.otherCurrencyCount === 1 ? 'another currency' : 'other currencies'}`,
+    )
   }
   if (value.skippedCount) {
     parts.push(`${value.skippedCount} in an unknown currency`)

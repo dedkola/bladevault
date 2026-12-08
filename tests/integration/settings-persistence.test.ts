@@ -293,6 +293,25 @@ describe('settings persistence', () => {
     },
   )
 
+  it('persists the collection currency across reopens and unrelated updates', async () => {
+    vault = await createTempVault('bladevault-settings-')
+    expect(getSettings().collectionCurrency).toBe('USD')
+    saveSettings({ collectionCurrency: 'AUD' })
+    saveSettings({ theme: 'dark' })
+    saveSettings({ collectionCurrency: 'XYZ' as never })
+    closeLocalDb()
+    expect(getSettings().collectionCurrency).toBe('AUD')
+    const stored = getLocalDb()
+      .prepare('SELECT value FROM settings WHERE key = ?')
+      .get('collection_currency') as { value: string }
+    expect(stored.value).toBe('AUD')
+
+    getLocalDb()
+      .prepare('UPDATE settings SET value = ? WHERE key = ?')
+      .run('aud', 'collection_currency')
+    expect(getSettings().collectionCurrency).toBe('USD')
+  })
+
   it('uses inches when a stored dimension preference is malformed', async () => {
     vault = await createTempVault('bladevault-settings-')
     saveSettings({ dimensionUnit: 'mm' })

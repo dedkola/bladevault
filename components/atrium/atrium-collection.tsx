@@ -32,6 +32,7 @@ import type { CollectionDisplay } from '@/lib/settings-shared'
 import {
   countAddedThisMonth,
   countFacet,
+  formatCollectionPrice,
   formatShortDate,
 } from '@/lib/lumen-collection'
 
@@ -393,6 +394,7 @@ function AtriumTile({
     knife.specs.lockingMechanism,
   ].filter(Boolean)
   const subtitle = [knife.brand, knife.bladeStyle].filter(Boolean).join(' · ')
+  const { collectionCurrency } = useKnives()
   const wishlist = useCardWishlistHeart(knife)
   return (
     <li data-atrium-tile data-selected={selected || undefined}>
@@ -422,7 +424,11 @@ function AtriumTile({
             <b>{knife.name}</b>
             {subtitle && <small>{subtitle}</small>}
           </span>
-          {knife.specs.price && <em>{knife.specs.price}</em>}
+          {knife.specs.price && (
+            <em>
+              {formatCollectionPrice(knife.specs.price, collectionCurrency)}
+            </em>
+          )}
         </span>
       </button>
       {(knife.pinned || knife.sold) && (
@@ -475,7 +481,7 @@ function AtriumSheet({
   returnFocus: React.RefObject<HTMLElement | null>
   actions: ReturnType<typeof useLumenKnifeActions>
 }) {
-  const { dimensionUnit } = useKnives()
+  const { dimensionUnit, collectionCurrency } = useKnives()
   const knife = useKnifeDetail(summary)
   const [photo, setPhoto] = useState<{ id: string; index: number } | null>(null)
   const photoIndex = photo && photo.id === knife?.id ? photo.index : 0
@@ -705,7 +711,16 @@ function AtriumSheet({
                     label="Weight"
                     value={formatWeight(knife.specs.weight, dimensionUnit)}
                   />
-                  <Spec label="Price" value={knife.specs.price} />
+                  <Spec
+                    label="Price"
+                    value={
+                      knife.specs.price &&
+                      formatCollectionPrice(
+                        knife.specs.price,
+                        collectionCurrency,
+                      )
+                    }
+                  />
                   <Spec label="Handle" value={knife.handleMaterial} />
                   <Spec
                     label="Added"
@@ -717,6 +732,7 @@ function AtriumSheet({
                     knife={knife}
                     variant="atrium"
                     dimensionUnit={dimensionUnit}
+                    currency={collectionCurrency}
                   />
                 </div>
               </div>

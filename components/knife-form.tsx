@@ -60,6 +60,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes'
 import { useKnives } from '@/components/providers/knives-provider'
+import { formatMoney } from '@/lib/lumen-collection'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import { DimensionInput } from '@/components/dimension-input'
 import { PriceWatchEditor } from '@/components/price-drops/price-watch-editor'
@@ -366,7 +367,8 @@ export function KnifeFormFields({
   sourceSlot,
   summaryColumnWide = false,
 }: KnifeFormFieldsProps) {
-  const { dimensionUnit } = useKnives()
+  const { dimensionUnit, collectionCurrency = 'USD' } = useKnives()
+  const pricePlaceholder = `e.g. ${formatMoney(525, collectionCurrency)}`
   // Planned purchases live on the Wishlist, which needs the app's server.
   const canPlanPurchase = hasServerRuntime()
   const formId = useId()
@@ -673,7 +675,7 @@ export function KnifeFormFields({
               {inputField('Model Number', 'modelNumber', 'e.g. 1122A4')}
               {inputField('Designer', 'designer', 'e.g. Chris Reeve')}
               {inputField('Country', 'country', 'e.g. USA')}
-              {inputField('Price', 'price', 'e.g. $525')}
+              {inputField('Price', 'price', pricePlaceholder)}
             </div>
           </div>
 
@@ -773,7 +775,7 @@ export function KnifeFormFields({
           {inputField('Model Number', 'modelNumber', 'e.g. 1122A4')}
           {inputField('Designer', 'designer', 'e.g. Chris Reeve')}
           {inputField('Country', 'country', 'e.g. USA')}
-          {inputField('Price', 'price', 'e.g. $525')}
+          {inputField('Price', 'price', pricePlaceholder)}
         </div>
       </FormSection>
 

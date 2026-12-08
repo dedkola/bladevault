@@ -10,6 +10,7 @@ import {
   normalizeCardFields,
   normalizeStartPage,
   normalizeDimensionUnit,
+  normalizeCollectionCurrency,
   type AppSettings,
 } from '@/lib/settings-shared'
 import {
@@ -158,6 +159,9 @@ function getState(): State {
             inbox: false,
           },
           dimensionUnit: normalizeDimensionUnit(parsed.settings.dimensionUnit),
+          collectionCurrency: normalizeCollectionCurrency(
+            parsed.settings.collectionCurrency,
+          ),
           pinnedCardFields: normalizeCardFields(
             parsed.settings.pinnedCardFields,
             DEFAULT_SETTINGS.pinnedCardFields,
@@ -524,6 +528,10 @@ function handle(request: Request, body: Record<string, unknown>) {
         dimensionUnit: normalizeDimensionUnit(
           body.dimensionUnit,
           db.settings.dimensionUnit,
+        ),
+        collectionCurrency: normalizeCollectionCurrency(
+          body.collectionCurrency,
+          db.settings.collectionCurrency,
         ),
         driveAutoBackupEnabled: false,
         mcpEnabled: false,

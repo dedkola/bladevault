@@ -2,9 +2,9 @@
 
 import {
   describeCollectionValue,
-  summarizeCollectionValueUsd,
+  summarizeCollectionTotal,
 } from '@/lib/collection-value'
-import { formatMoney } from '@/lib/lumen-collection'
+import { formatMoneyTotal } from '@/lib/lumen-collection'
 import { formatKnifeCount } from '@/lib/knife-count'
 
 import Image from '@/components/vault-image'
@@ -726,7 +726,12 @@ export function DrilldownKnife({ knife }: { knife: Knife }) {
 }
 
 export function CollectionInsights() {
-  const { ownedKnives: knives, isLoading, dimensionUnit = 'in' } = useKnives()
+  const {
+    ownedKnives: knives,
+    isLoading,
+    dimensionUnit = 'in',
+    collectionCurrency = 'USD',
+  } = useKnives()
   const { reminders: careReminders } = useCare()
   const showTrophyCase = useTrophyCaseVisible()
   const [activity, setActivity] = useState<KnifeActivityEvent[]>()
@@ -845,9 +850,13 @@ export function CollectionInsights() {
   )
   const stats = allTimeStats
   const collectionValue = useMemo(
-    () => summarizeCollectionValueUsd(knives),
-    [knives],
+    () => summarizeCollectionTotal(knives, collectionCurrency),
+    [knives, collectionCurrency],
   )
+  const collectionValueText = formatMoneyTotal(
+    collectionValue.total,
+    collectionValue.currency,
+  ).value
   const knivesById = useMemo(
     () => new Map(knives.map((knife) => [knife.id, knife])),
     [knives],
@@ -1060,13 +1069,13 @@ export function CollectionInsights() {
                 </span>
                 <Link
                   href="/collection"
-                  className="flex w-fit items-baseline gap-2 rounded-sm hover:text-[var(--bladevault-title)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-fit flex-wrap items-baseline gap-x-2 rounded-sm hover:text-[var(--bladevault-title)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <strong className="text-4xl font-semibold tracking-tight tabular-nums">
-                    {formatMoney(collectionValue.total, 'USD')}
+                    {collectionValueText}
                   </strong>
                   <span className="text-xs xl:text-sm text-muted-foreground">
-                    USD
+                    {collectionValue.currency}
                   </span>
                 </Link>
                 <span className="text-xs xl:text-sm text-muted-foreground">

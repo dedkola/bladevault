@@ -20,6 +20,8 @@ import {
   isModernThemeFamily,
   readThemeStyleFromElement,
   normalizeDimensionUnit,
+  normalizeCollectionCurrency,
+  COLLECTION_CURRENCIES,
   normalizeKnifeDetailPanelWidth,
   KNIFE_DETAIL_PANEL_MAX,
   KNIFE_DETAIL_PANEL_MIN,
@@ -314,6 +316,30 @@ describe('normalizeDimensionUnit', () => {
   it('preserves the saved preference for an invalid or unrelated update', () => {
     expect(normalizeDimensionUnit(undefined, 'both')).toBe('both')
     expect(normalizeDimensionUnit('cm', 'mm')).toBe('mm')
+  })
+})
+
+describe('normalizeCollectionCurrency', () => {
+  it('keeps supported currencies and defaults anything else to USD', () => {
+    for (const currency of COLLECTION_CURRENCIES) {
+      expect(normalizeCollectionCurrency(currency)).toBe(currency)
+    }
+    expect(normalizeCollectionCurrency(undefined)).toBe('USD')
+    expect(normalizeCollectionCurrency('aud')).toBe('USD')
+    expect(normalizeCollectionCurrency('XYZ')).toBe('USD')
+    expect(normalizeCollectionCurrency(42)).toBe('USD')
+  })
+
+  it('preserves the saved currency for an invalid or unrelated update', () => {
+    expect(normalizeCollectionCurrency(undefined, 'AUD')).toBe('AUD')
+    expect(normalizeCollectionCurrency('XYZ', 'JPY')).toBe('JPY')
+  })
+
+  it('lists only currencies with a built-in USD rate', async () => {
+    const { USD_RATES } = await import('@/lib/collection-value')
+    for (const currency of COLLECTION_CURRENCIES) {
+      expect(USD_RATES[currency]).toBeGreaterThan(0)
+    }
   })
 })
 

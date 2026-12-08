@@ -119,17 +119,59 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   '₽': 'RUB',
   '₴': 'UAH',
   '₹': 'INR',
+  '₩': 'KRW',
+  '₪': 'ILS',
 }
+
+/**
+ * Prefixed dollar and yuan marks, as people write them and as Intl formats
+ * them ("A$250", "CA$90", "CN¥800"). Checked before the bare "$" and "¥".
+ */
+const PREFIXED_CURRENCY_MARKS: Record<string, string> = {
+  US$: 'USD',
+  AU$: 'AUD',
+  A$: 'AUD',
+  CA$: 'CAD',
+  C$: 'CAD',
+  NZ$: 'NZD',
+  HK$: 'HKD',
+  S$: 'SGD',
+  NT$: 'TWD',
+  MX$: 'MXN',
+  R$: 'BRL',
+  'CN¥': 'CNY',
+}
+const PREFIXED_CURRENCY_PATTERN =
+  /(?<![A-Za-z])(US\$|AU\$|CA\$|NZ\$|HK\$|NT\$|MX\$|A\$|C\$|S\$|R\$|CN¥)/
+
+/** Currencies whose own sign is a bare "$" at home. */
+const DOLLAR_CURRENCIES = new Set([
+  'USD',
+  'AUD',
+  'CAD',
+  'NZD',
+  'SGD',
+  'HKD',
+  'TWD',
+  'MXN',
+])
 
 export type ParsedPrice = { amount: number; currency: string }
 
 /**
  * Reads an amount and currency from a free-text price such as "$189",
  * "189.95 USD" or "1.299,00 €". Returns null when no amount is present.
- * Prices without a currency mark are reported as `''` so they are never
- * added to amounts in a known currency.
+ *
+ * `preferred` is the collection currency from Settings. With USD (or none),
+ * "$" means US dollars and prices without a currency mark are reported as
+ * `''`, so they are never added to amounts in a known currency. With another
+ * currency, a price without a mark is in that currency, and so is "$" when it
+ * is a dollar currency (or "¥" for CNY). An explicit code always wins.
  */
-export function parsePrice(value: string | undefined): ParsedPrice | null {
+export function parsePrice(
+  value: string | undefined,
+  preferred?: string,
+): ParsedPrice | null {
   const text = value?.trim()
   if (!text) return null
   const number = text.match(/\d[\d\s.,']*/)
@@ -151,14 +193,22 @@ export function parsePrice(value: string | undefined): ParsedPrice | null {
   }
   const amount = Number(digits)
   if (!Number.isFinite(amount)) return null
+  return { amount, currency: readCurrency(text, preferred) }
+}
+
+function readCurrency(text: string, preferred?: string): string {
   const code = text.match(/\b([A-Z]{3})\b/)?.[1]
+  if (code) return code
+  const prefixed = text.match(PREFIXED_CURRENCY_PATTERN)?.[1]
+  if (prefixed) return PREFIXED_CURRENCY_MARKS[prefixed]
+  const local = preferred && preferred !== 'USD' ? preferred : undefined
   const symbol = Object.keys(CURRENCY_SYMBOLS).find((mark) =>
     text.includes(mark),
   )
-  return {
-    amount,
-    currency: code ?? (symbol ? CURRENCY_SYMBOLS[symbol] : ''),
-  }
+  if (symbol === '$' && local && DOLLAR_CURRENCIES.has(local)) return local
+  if (symbol === '¥' && local === 'CNY') return local
+  if (symbol) return CURRENCY_SYMBOLS[symbol]
+  return local ?? ''
 }
 
 export type CollectionValue = {
@@ -168,20 +218,28 @@ export type CollectionValue = {
 }
 
 /**
- * Sums recorded prices in the most common currency. Knives priced in another
- * currency, or without one, are left out rather than mixed in.
+ * Sums recorded prices in the most common currency, or in `preferred` when
+ * the collection currency is not USD. Knives priced in another currency, or
+ * without one, are left out rather than mixed in.
  */
 export function summarizeCollectionValue(
   knives: Knife[],
+  preferred?: string,
 ): CollectionValue | null {
   const byCurrency = new Map<string, { total: number; count: number }>()
   for (const knife of knives) {
-    const price = parsePrice(knife.specs.price)
+    const price = parsePrice(knife.specs.price, preferred)
     if (!price || !price.currency) continue
     const entry = byCurrency.get(price.currency) ?? { total: 0, count: 0 }
     entry.total += price.amount
     entry.count += 1
     byCurrency.set(price.currency, entry)
+  }
+  if (preferred && preferred !== 'USD') {
+    const entry = byCurrency.get(preferred)
+    return entry
+      ? { total: entry.total, currency: preferred, pricedCount: entry.count }
+      : null
   }
   const top = [...byCurrency].sort((a, b) => b[1].count - a[1].count)[0]
   return top
@@ -198,6 +256,66 @@ export function formatMoney(amount: number, currency: string): string {
     }).format(amount)
   } catch {
     return `${Math.round(amount).toLocaleString('en-US')} ${currency}`.trim()
+  }
+}
+
+/**
+ * A total for a large number slot. A sign stays with the amount ("$27,055",
+ * "A$2,281"); a currency Intl writes as its code ("CHF 12,500") loses it to
+ * `code`, so the number is no longer than a dollar total and the code can go
+ * in a smaller unit label instead.
+ */
+export function formatMoneyTotal(
+  amount: number,
+  currency: string,
+): { value: string; code?: string } {
+  try {
+    const parts = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).formatToParts(amount)
+    const sign = parts.find((part) => part.type === 'currency')?.value
+    if (sign !== currency) {
+      return { value: parts.map((part) => part.value).join('') }
+    }
+    return {
+      value: parts
+        .filter((part) => part.type !== 'currency' && part.type !== 'literal')
+        .map((part) => part.value)
+        .join(''),
+      code: currency,
+    }
+  } catch {
+    return {
+      value: Math.round(amount).toLocaleString('en-US'),
+      code: currency,
+    }
+  }
+}
+
+/**
+ * One knife's price for display, in the collection currency from Settings.
+ * With USD the text stays exactly as typed. With another currency, a price
+ * that reads as that currency ("250", "$250" for AUD) is shown with its sign,
+ * keeping cents ("A$249.95"); a price in any other currency stays as typed,
+ * because nothing is converted.
+ */
+export function formatCollectionPrice(
+  text: string,
+  currency: string = 'USD',
+): string {
+  if (currency === 'USD') return text
+  const price = parsePrice(text, currency)
+  if (!price || price.currency !== currency) return text
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: Number.isInteger(price.amount) ? 0 : 2,
+    }).format(price.amount)
+  } catch {
+    return text
   }
 }
 

@@ -52,6 +52,7 @@ import {
   THEME_STYLES,
   TIME_FORMATS,
   DIMENSION_UNITS,
+  COLLECTION_CURRENCIES,
   normalizeMaintenanceReminders,
   normalizePriceMonitoring,
   normalizeAchievementSettings,
@@ -67,6 +68,7 @@ import {
   type ThemeStyle,
   type TimeFormat,
   type DimensionUnit,
+  type CollectionCurrency,
   type StartPage,
   type MaintenanceReminderSettings,
   type PriceMonitoringSettings,
@@ -113,6 +115,7 @@ import {
   useAiModelList,
 } from '@/components/price-drops/price-ai-settings'
 import { formatDimension, formatWeight } from '@/lib/measurements'
+import { formatMoney } from '@/lib/lumen-collection'
 import {
   SettingsSection,
   SettingsRow,
@@ -259,6 +262,29 @@ const timeFormatOptions = TIME_FORMATS.map((timeFormat) => ({
   value: timeFormat,
   label: timeFormat === '12h' ? '12-hour' : '24-hour',
 }))
+/** "AUD — Australian Dollar (A$)"; the sign is left out when it is the code. */
+function getCurrencyLabel(currency: CollectionCurrency): string {
+  try {
+    const name = new Intl.DisplayNames('en', { type: 'currency' }).of(currency)
+    const sign = new Intl.NumberFormat('en-US', { style: 'currency', currency })
+      .formatToParts(1)
+      .find((part) => part.type === 'currency')?.value
+    return [
+      `${currency} — ${name ?? currency}`,
+      sign && sign !== currency ? `(${sign})` : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  } catch {
+    return currency
+  }
+}
+const collectionCurrencyLabels = Object.fromEntries(
+  COLLECTION_CURRENCIES.map((currency) => [
+    currency,
+    getCurrencyLabel(currency),
+  ]),
+) as Record<CollectionCurrency, string>
 
 const subscribeToBrowserOrigin = () => () => {}
 const getBrowserOrigin = () => window.location.origin
@@ -458,6 +484,7 @@ function applyThemePreference(
 
 function getCardFieldExampleValues(
   dimensionUnit: DimensionUnit,
+  currency: CollectionCurrency,
 ): Record<string, string> {
   return {
     bladeStyle: 'Drop point',
@@ -465,7 +492,7 @@ function getCardFieldExampleValues(
     'specs.modelNumber': 'BV-01',
     'specs.designer': 'In-house design',
     'specs.country': 'USA',
-    'specs.price': '$145',
+    'specs.price': formatMoney(145, currency),
     'specs.bladeMaterial': '154CM',
     'specs.bladeCoating': 'Satin',
     'specs.lockingMechanism': 'Crossbar lock',
@@ -482,12 +509,14 @@ function CardFieldsPreview({
   fields,
   customFields,
   dimensionUnit,
+  currency,
 }: {
   fields: CardField[]
   customFields: CustomField[]
   dimensionUnit: DimensionUnit
+  currency: CollectionCurrency
 }) {
-  const exampleValues = getCardFieldExampleValues(dimensionUnit)
+  const exampleValues = getCardFieldExampleValues(dimensionUnit, currency)
   const previewFields = fields
     .filter(
       (field) =>
@@ -553,11 +582,13 @@ function CardFieldsPreview({
 function PinnedItemFieldsPreview({
   fields,
   dimensionUnit,
+  currency,
 }: {
   fields: CardField[]
   dimensionUnit: DimensionUnit
+  currency: CollectionCurrency
 }) {
-  const exampleValues = getCardFieldExampleValues(dimensionUnit)
+  const exampleValues = getCardFieldExampleValues(dimensionUnit, currency)
   const detailLine = fields
     .map((field) => exampleValues[field] ?? 'Example value')
     .filter(Boolean)
@@ -732,6 +763,8 @@ export default function SettingsView() {
     startRestore,
   } = useVaultRestore()
   const [settings, setSettings] = useState<AppSettings | null>(null)
+  const collectionCurrency =
+    settings?.collectionCurrency ?? DEFAULT_SETTINGS.collectionCurrency
   // Discover models fills both the Endpoint and Chat model lists.
   const aiModels = useAiModelList()
   const [localDataPath, setLocalDataPath] = useState('')
@@ -1548,6 +1581,18 @@ export default function SettingsView() {
 
     try {
       await saveSettings({ dimensionUnit: value as DimensionUnit })
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : 'Failed to save settings',
+      )
+    }
+  }
+
+  const handleCollectionCurrencyChange = async (value: string | null) => {
+    if (!COLLECTION_CURRENCIES.includes(value as CollectionCurrency)) return
+
+    try {
+      await saveSettings({ collectionCurrency: value as CollectionCurrency })
     } catch (error) {
       setLoadError(
         error instanceof Error ? error.message : 'Failed to save settings',
@@ -2536,6 +2581,37 @@ export default function SettingsView() {
                         onValueChange={handleDimensionUnitChange}
                       />
                     </SettingsRow>
+                    <SettingsRow
+                      label="Collection currency"
+                      description="For prices and totals in Collection, Insights and knife pages. Price monitoring, Wishlist and Price Drops stay in USD; nothing is converted."
+                    >
+                      <Select
+                        value={collectionCurrency}
+                        onValueChange={(value) =>
+                          void handleCollectionCurrencyChange(value)
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label="Collection currency"
+                          className="w-72 max-w-full rounded-lg border-border bg-[var(--bladevault-surface-soft)]"
+                        >
+                          <SelectValue>
+                            {collectionCurrencyLabels[collectionCurrency]}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent className="w-auto min-w-(--anchor-width)">
+                          {COLLECTION_CURRENCIES.map((currency) => (
+                            <SelectItem
+                              key={currency}
+                              value={currency}
+                              className="text-sm"
+                            >
+                              {collectionCurrencyLabels[currency]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </SettingsRow>
                     <SettingsRow label="Time format">
                       <SegmentedControl
                         aria-label="Time format"
@@ -2593,6 +2669,7 @@ export default function SettingsView() {
                         fields={settings.cardFields}
                         customFields={settings.customFields}
                         dimensionUnit={settings.dimensionUnit}
+                        currency={collectionCurrency}
                       />
                       <CardFieldOptions
                         fields={settings.cardFields}
@@ -2625,6 +2702,7 @@ export default function SettingsView() {
                       <PinnedItemFieldsPreview
                         fields={settings.pinnedCardFields}
                         dimensionUnit={settings.dimensionUnit}
+                        currency={collectionCurrency}
                       />
                       <CardFieldOptions
                         fields={settings.pinnedCardFields}

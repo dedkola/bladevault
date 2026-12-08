@@ -50,6 +50,7 @@ export function CollectionKnifeInspector({
     showFeedback,
     themeStyle,
     dimensionUnit,
+    collectionCurrency,
   } = useKnives()
   const [fullKnife, setFullKnife] = useState<Knife | null>(null)
   const [imageIndex, setImageIndex] = useState(0)
@@ -132,6 +133,7 @@ export function CollectionKnifeInspector({
     return (
       <ModernCollectionInspector
         dimensionUnit={dimensionUnit}
+        currency={collectionCurrency}
         variant={themeStyle === 'alloy' ? 'alloy' : 'modern'}
         knife={{
           ...knife,
@@ -321,6 +323,7 @@ export function CollectionKnifeInspector({
                 description: fullKnife?.description ?? knife.description,
               }}
               dimensionUnit={dimensionUnit}
+              currency={collectionCurrency}
               maintenanceTab
             />
           </div>

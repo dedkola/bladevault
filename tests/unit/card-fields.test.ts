@@ -23,6 +23,19 @@ describe('visible card fields', () => {
     expect(fields.map((field) => field.key)).toEqual(['specs.bladeMaterial'])
   })
 
+  it('shows the price in the collection currency only when one is given', () => {
+    const priced = createKnife({
+      specs: { ...createKnife().specs, price: '$250' },
+    })
+    const value = (currency?: string) =>
+      getVisibleCardFields(priced, ['specs.price'], [], 'in', { currency })[0]
+        ?.value
+
+    expect(value()).toBe('$250')
+    expect(value('USD')).toBe('$250')
+    expect(value('AUD')).toBe('A$250')
+  })
+
   it('includes the model number for pinned details when selected', () => {
     const fields = getVisibleCardFields(
       knife,

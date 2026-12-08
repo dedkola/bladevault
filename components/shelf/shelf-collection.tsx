@@ -29,7 +29,9 @@ import { CARE_KIND_PARAM, careKindChip } from '@/lib/maintenance-due'
 import {
   countAddedByMonth,
   countFacet,
+  formatCollectionPrice,
   formatMoney,
+  formatMoneyTotal,
   formatShortDate,
   LUMEN_STATUS_PARAM,
   sortLumenKnives,
@@ -116,6 +118,7 @@ function ShelfHome({
   isLoading: boolean
   focusHref: FocusHref
 }) {
+  const { collectionCurrency } = useKnives()
   const newest = useMemo(
     () => sortLumenKnives(knives, 'newest', false),
     [knives],
@@ -138,9 +141,14 @@ function ShelfHome({
     () =>
       summarizeCollectionValue(
         knives.filter((knife) => !knife.sold && !knife.wishlistOnly),
+        collectionCurrency,
       ),
-    [knives],
+    [knives, collectionCurrency],
   )
+  const valueTotal = value && formatMoneyTotal(value.total, value.currency)
+  const valueTitle = value
+    ? formatMoney(value.total, value.currency)
+    : undefined
   const topBrand = useMemo(
     () => countFacet(owned, (knife) => knife.brand)[0]?.value,
     [owned],
@@ -232,7 +240,17 @@ function ShelfHome({
           <span>Knives in vault</span>
         </div>
         <div>
-          <b>{value ? formatMoney(value.total, value.currency) : '—'}</b>
+          <b title={valueTitle}>
+            {valueTotal ? (
+              <>
+                {valueTotal.value}
+                {/* "CHF 12,500" would not fit the band; show "12,500 CHF". */}
+                {valueTotal.code && <small> {valueTotal.code}</small>}
+              </>
+            ) : (
+              '—'
+            )}
+          </b>
           <span>Estimated value</span>
         </div>
         <div>
@@ -385,7 +403,7 @@ function ShelfHero({
 }
 
 function HeroStrip({ knife }: { knife: Knife }) {
-  const { dimensionUnit } = useKnives()
+  const { dimensionUnit, collectionCurrency } = useKnives()
   return (
     <dl data-shelf-strip>
       <div>
@@ -404,7 +422,11 @@ function HeroStrip({ knife }: { knife: Knife }) {
       </div>
       <div>
         <dt>Value</dt>
-        <dd>{knife.specs.price || '—'}</dd>
+        <dd>
+          {knife.specs.price
+            ? formatCollectionPrice(knife.specs.price, collectionCurrency)
+            : '—'}
+        </dd>
       </div>
     </dl>
   )
@@ -435,6 +457,7 @@ function ShelfCard({
   eager?: boolean
   focusHref: FocusHref
 }) {
+  const { collectionCurrency } = useKnives()
   return (
     <Link
       href={focusHref(knife.id)}
@@ -466,7 +489,9 @@ function ShelfCard({
       <span data-shelf-card-title>{knife.name}</span>
       <span data-shelf-card-sub>
         <span>{knife.brand}</span>
-        {knife.specs.price && <b>{knife.specs.price}</b>}
+        {knife.specs.price && (
+          <b>{formatCollectionPrice(knife.specs.price, collectionCurrency)}</b>
+        )}
       </span>
     </Link>
   )
@@ -746,7 +771,7 @@ function ShelfFocus({
   onStep: (delta: number) => void
   onClose: () => void
 }) {
-  const { dimensionUnit } = useKnives()
+  const { dimensionUnit, collectionCurrency } = useKnives()
   const actions = useLumenKnifeActions()
   const knife = useKnifeDetail(summary)
   const [photo, setPhoto] = useState<{ id: string; index: number } | null>(null)
@@ -848,7 +873,16 @@ function ShelfFocus({
                     label="Weight"
                     value={formatWeight(knife.specs.weight, dimensionUnit)}
                   />
-                  <FocusSpec label="Price" value={knife.specs.price} />
+                  <FocusSpec
+                    label="Price"
+                    value={
+                      knife.specs.price &&
+                      formatCollectionPrice(
+                        knife.specs.price,
+                        collectionCurrency,
+                      )
+                    }
+                  />
                 </dl>
                 <div data-shelf-actions>
                   <Link
@@ -909,6 +943,7 @@ function ShelfFocus({
                     knife={knife}
                     variant="atrium"
                     dimensionUnit={dimensionUnit}
+                    currency={collectionCurrency}
                   />
                 </div>
                 <div data-shelf-focus-nav>
