@@ -47,8 +47,9 @@ const OPTIONS: ReadonlyArray<{
   },
   {
     kind: 'selected',
-    label: 'Selected knives',
-    description: 'Only the knives you choose.',
+    label: 'Wishlist + selected knives',
+    description:
+      'Knives on the Wishlist, plus knives you choose. Chosen knives off the Wishlist are checked as often and notify only about a super sale or their target price.',
   },
 ]
 
@@ -68,15 +69,22 @@ export function MonitorScopeSettings({
   const name = useId()
 
   const existing = new Set(knives.map((knife) => knife.id))
+  const wishlistIds = new Set(
+    wishlistItems.map((item) => item.knifeId).filter((id) => existing.has(id)),
+  )
+  const chosenIds = scope.knifeIds.filter(
+    (id) => existing.has(id) && !wishlistIds.has(id),
+  )
   const counts: Record<PriceMonitorScopeKind, number> = {
-    wishlist: wishlistItems.filter((item) => existing.has(item.knifeId)).length,
+    wishlist: wishlistIds.size,
     everything: knives.length,
-    selected: scope.knifeIds.filter((id) => existing.has(id)).length,
+    selected: wishlistIds.size + chosenIds.length,
   }
 
   const choose = (kind: PriceMonitorScopeKind) => {
-    // An empty selection monitors nothing: choose knives first.
-    if (kind === 'selected' && !counts.selected) setEditing(true)
+    // An empty selection is saved as monitoring off (settings from 2.6.4
+    // and older), so choose knives first.
+    if (kind === 'selected' && !chosenIds.length) setEditing(true)
     else onChange({ kind, knifeIds: scope.knifeIds })
   }
 
@@ -139,6 +147,7 @@ export function MonitorScopeSettings({
         <ScopeDialog
           scope={scope}
           knives={knives}
+          wishlistIds={wishlistIds}
           onClose={() => setEditing(false)}
           onApply={(knifeIds) => {
             onChange({ kind: 'selected', knifeIds })
@@ -153,15 +162,20 @@ export function MonitorScopeSettings({
 function ScopeDialog({
   scope,
   knives,
+  wishlistIds,
   onClose,
   onApply,
 }: {
   scope: PriceMonitorScope
   knives: readonly Knife[]
+  /** Always monitored: shown as included, never stored in the selection. */
+  wishlistIds: ReadonlySet<string>
   onClose: () => void
   onApply: (knifeIds: string[]) => void
 }) {
-  const [draftIds, setDraftIds] = useState(scope.knifeIds)
+  const [draftIds, setDraftIds] = useState(() =>
+    scope.knifeIds.filter((id) => !wishlistIds.has(id)),
+  )
   const [query, setQuery] = useState('')
   const [selectedOnly, setSelectedOnly] = useState(false)
 
@@ -178,12 +192,13 @@ function ScopeDialog({
   const visible = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     return sorted.filter((knife) => {
-      if (selectedOnly && !picked.has(knife.id)) return false
+      if (selectedOnly && !picked.has(knife.id) && !wishlistIds.has(knife.id))
+        return false
       if (!words.length) return true
       const text = `${knife.brand} ${knife.name}`.toLowerCase()
       return words.every((word) => text.includes(word))
     })
-  }, [sorted, query, selectedOnly, picked])
+  }, [sorted, query, selectedOnly, picked, wishlistIds])
   const existing = useMemo(() => new Set(knives.map((k) => k.id)), [knives])
   const pickedCount = draftIds.filter((id) => existing.has(id)).length
 
@@ -203,10 +218,12 @@ function ScopeDialog({
     >
       <DialogContent data-monitor-scope-dialog className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Selected knives</DialogTitle>
+          <DialogTitle>Wishlist + selected knives</DialogTitle>
           <DialogDescription>
-            Only these knives are checked on schedule. Others keep their stores
-            and history but are not checked on schedule.
+            Wishlist knives are always checked. Choose more knives to check as
+            often; they notify only about a super sale or their target price.
+            Others keep their stores and history but are not checked on
+            schedule.
           </DialogDescription>
         </DialogHeader>
 
@@ -234,27 +251,42 @@ function ScopeDialog({
             aria-label="Knives"
             className="max-h-[min(45vh,22rem)] overflow-y-auto"
           >
-            {visible.map((knife) => (
-              <li
-                key={knife.id}
-                className="border-t border-[var(--bladevault-line)]/60 first:border-t-0"
-              >
-                <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm hover:bg-[var(--bladevault-surface-soft)]">
-                  <Checkbox
-                    checked={picked.has(knife.id)}
-                    onCheckedChange={() => toggleKnife(knife.id)}
-                  />
-                  <span className="min-w-0 flex-1 truncate">
-                    {knifeLabel(knife)}
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {knife.sold
-                      ? 'sold'
-                      : knife.specs.price?.trim() || 'no price'}
-                  </span>
-                </label>
-              </li>
-            ))}
+            {visible.map((knife) => {
+              const onWishlist = wishlistIds.has(knife.id)
+              return (
+                <li
+                  key={knife.id}
+                  data-on-wishlist={onWishlist || undefined}
+                  className="border-t border-[var(--bladevault-line)]/60 first:border-t-0"
+                >
+                  <label
+                    className={
+                      onWishlist
+                        ? 'flex items-center gap-2.5 px-3 py-2 text-sm'
+                        : 'flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm hover:bg-[var(--bladevault-surface-soft)]'
+                    }
+                  >
+                    <Checkbox
+                      checked={onWishlist || picked.has(knife.id)}
+                      disabled={onWishlist}
+                      // Base UI renders a span: `disabled:` never matches it.
+                      className="data-disabled:cursor-not-allowed data-disabled:opacity-60"
+                      onCheckedChange={() => toggleKnife(knife.id)}
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {knifeLabel(knife)}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {onWishlist
+                        ? 'on Wishlist'
+                        : knife.sold
+                          ? 'sold'
+                          : knife.specs.price?.trim() || 'no price'}
+                    </span>
+                  </label>
+                </li>
+              )
+            })}
             {!visible.length ? (
               <li className="px-3 py-4 text-sm text-muted-foreground">
                 No knives match.
@@ -263,15 +295,23 @@ function ScopeDialog({
           </ul>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--bladevault-line)] px-3 py-2 text-xs text-muted-foreground">
             <span>
-              {pickedCount} of {knives.length} selected
+              {pickedCount} selected · {wishlistIds.size} on Wishlist
+              {pickedCount ? null : ' · choose at least one more knife'}
             </span>
             <span className="flex gap-3">
               <button
                 type="button"
                 className="underline disabled:no-underline disabled:opacity-50"
-                disabled={!visible.length}
+                disabled={visible.every(
+                  (knife) => wishlistIds.has(knife.id) || picked.has(knife.id),
+                )}
                 onClick={() =>
-                  setKnives([...draftIds, ...visible.map((knife) => knife.id)])
+                  setKnives([
+                    ...draftIds,
+                    ...visible
+                      .map((knife) => knife.id)
+                      .filter((id) => !wishlistIds.has(id)),
+                  ])
                 }
               >
                 Select all shown
@@ -292,7 +332,19 @@ function ScopeDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={!pickedCount} onClick={() => onApply(draftIds)}>
+          <Button
+            disabled={!pickedCount}
+            onClick={() =>
+              // Chosen knives now on the Wishlist stay chosen, so they are
+              // still monitored once bought.
+              onApply([
+                ...new Set([
+                  ...draftIds,
+                  ...scope.knifeIds.filter((id) => wishlistIds.has(id)),
+                ]),
+              ])
+            }
+          >
             Apply
           </Button>
         </DialogFooter>

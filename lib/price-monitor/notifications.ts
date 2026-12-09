@@ -21,8 +21,8 @@
  *   event still resolves an open one.
  * - A snoozed notification stays hidden until its time, even when a repeat
  *   updates it; then it comes back unread with the latest change.
- * - A knife outside What to monitor, checked by the collection pass, only
- *   notifies about a super sale: a drop to at least `superSalePercent`
+ * - A knife off the Wishlist, checked by the collection pass (Everything)
+ *   or chosen in Wishlist + selected, only notifies about a super sale: a drop to at least `superSalePercent`
  *   below its regular price (or to its own target price). Smaller drops,
  *   increases and stock changes stay on the Price Drops page.
  */
@@ -30,7 +30,7 @@ import type { ChangeEvent } from '@/lib/price-monitor/insights'
 import { formatMoney } from '@/lib/price-monitor/money'
 import type { MonitorTier } from '@/lib/price-monitor/shared'
 import {
-  isCollectionPassOn,
+  isSuperSaleRuleOn,
   type PriceMonitoringSettings,
 } from '@/lib/settings-shared'
 
@@ -103,8 +103,8 @@ export type PriceNotification = {
   /** Hidden from the open list until then. */
   snoozedUntil: string | null
   /**
-   * A drop of a knife outside What to monitor that reached the super-sale
-   * line (collection pass).
+   * A drop of a knife off the Wishlist (collection pass or a chosen knife
+   * of Wishlist + selected) that reached the super-sale line.
    */
   superSale: boolean
 }
@@ -160,8 +160,9 @@ export type PriceAlertContext = {
    */
   otherStoresInStock?: number
   /**
-   * collection: the knife is outside What to monitor and the collection
-   * pass is on, so only a super sale notifies. Left out: scope.
+   * collection: the knife is off the Wishlist and monitored by the
+   * collection pass or chosen in Wishlist + selected, so only a super sale
+   * notifies. Left out: scope.
    */
   tier?: MonitorTier
 }
@@ -325,7 +326,7 @@ export function superSaleLineMinor(
 export type NotifyReason = 'alert' | 'super_sale'
 
 /**
- * A knife of the collection pass: only a drop notifies, when it reaches the
+ * A knife off the Wishlist (collection pass or chosen): only a drop notifies, when it reaches the
  * knife's own target price, or when it lands at or below the super-sale
  * line, either crossing it or falling further by the usual minimums.
  */
@@ -381,7 +382,7 @@ export function notifyReason(
   now: Date = new Date(),
 ): NotifyReason | null {
   if (isPriceAlertMuted(context, now)) return null
-  if (context?.tier === 'collection' && isCollectionPassOn(settings))
+  if (context?.tier === 'collection' && isSuperSaleRuleOn(settings))
     return collectionNotifyReason(event, settings, context)
   return usualNotify(event, settings, context) ? 'alert' : null
 }

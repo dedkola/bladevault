@@ -53,13 +53,13 @@ See [Customize cards and collection appearance](../guides/customize-appearance.m
 
 What reaches the Inbox, pop-ups, and system notifications.
 
-| Section                    | Options and defaults                                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **In-app pop-ups**         | **Show pop-up notifications** on; pop-ups for **Prices and stock**, **Care reminders**, and **System messages** on.                                           |
-| **Price drops & stock**    | **Price drops** on, **Price increases** off, **Out of stock** off, **Back in stock** on, **Minimum change** 5%, **Daily summary in the Inbox** on (needs AI). |
-| **Rest of the collection** | **Notify only about a super sale** at 50% below regular price (20–90).                                                                                        |
-| **Maintenance reminders**  | **Show care reminders** on, **“Due soon” window** 14 days.                                                                                                    |
-| **System notifications**   | Achievement celebrations and Inbox messages, Google Drive backup and restore messages, and **Desktop notifications for price drops** (desktop app, off).      |
+| Section                     | Options and defaults                                                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **In-app pop-ups**          | **Show pop-up notifications** on; pop-ups for **Prices and stock**, **Care reminders**, and **System messages** on.                                           |
+| **Price drops & stock**     | **Price drops** on, **Price increases** off, **Out of stock** off, **Back in stock** on, **Minimum change** 5%, **Daily summary in the Inbox** on (needs AI). |
+| **Knives off the Wishlist** | **Notify only about a super sale** at 50% below regular price (20–90).                                                                                        |
+| **Maintenance reminders**   | **Show care reminders** on, **“Due soon” window** 14 days.                                                                                                    |
+| **System notifications**    | Achievement celebrations and Inbox messages, Google Drive backup and restore messages, and **Desktop notifications for price drops** (desktop app, off).      |
 
 See [Inbox and notifications](../guides/inbox-and-notifications.md).
 

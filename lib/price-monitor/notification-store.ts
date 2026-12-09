@@ -16,12 +16,9 @@ import {
   type PriceNotificationContext,
   type PriceNotificationView,
 } from '@/lib/price-monitor/notifications'
-import { readMonitorScopeKnifeIds } from '@/lib/price-monitor/scope'
+import { readUsualAlertKnifeIds } from '@/lib/price-monitor/scope'
 import type { MonitorTier } from '@/lib/price-monitor/shared'
-import {
-  isCollectionPassOn,
-  type PriceMonitoringSettings,
-} from '@/lib/settings-shared'
+import type { PriceMonitoringSettings } from '@/lib/settings-shared'
 import { withVaultWrite } from '@/lib/vault-access'
 
 type PriceNotificationRow = {
@@ -159,17 +156,17 @@ function countActiveStores(
 }
 
 /**
- * Whether a knife notifies as part of the collection pass: the pass is on
- * and the knife is outside What to monitor.
+ * Whether a knife notifies only about a super sale: it is off the Wishlist
+ * and monitored as the rest of the collection (Everything) or as a chosen
+ * knife (Wishlist + selected).
  */
 function readAlertTier(
   database: Database.Database,
   knifeId: string,
   settings: Partial<Pick<PriceMonitoringSettings, 'scope'>>,
 ): MonitorTier {
-  if (!isCollectionPassOn(settings)) return 'scope'
-  const ids = readMonitorScopeKnifeIds(database, settings.scope)
-  return ids && !ids.has(knifeId) ? 'collection' : 'scope'
+  const usual = readUsualAlertKnifeIds(database, settings.scope)
+  return !usual || usual.has(knifeId) ? 'scope' : 'collection'
 }
 
 /**

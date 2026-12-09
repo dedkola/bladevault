@@ -47,9 +47,9 @@ Open **Settings → Notifications**. Every change saves at once.
 
 These settings apply to the knives in **What to monitor** (the Wishlist by default). For one knife, use **Alerts for this knife** on its **Market** tab: **Mute this knife**, **Target price**, or **Only below regular price**. See [Alerts for one knife](price-drops.md#alerts-for-one-knife).
 
-### Rest of the collection
+### Knives off the Wishlist
 
-When **What to monitor** is **Everything, Wishlist first**, knives outside the Wishlist notify only about a super sale: **Notify only about a super sale** sets how far below the regular price that is (50% by default, from 20 to 90), or when a knife reaches its own target price.
+When **What to monitor** is **Everything, Wishlist first**, knives outside the Wishlist notify only about a super sale. With **Wishlist + selected knives**, the same applies to the chosen knives that are not on the Wishlist: **Notify only about a super sale** sets how far below the regular price that is (50% by default, from 20 to 90), or when a knife reaches its own target price.
 
 ### Maintenance reminders
 

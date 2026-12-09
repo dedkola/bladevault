@@ -28,14 +28,14 @@ The same controls are under **Price monitoring** when you edit the knife.
 
 - **Wishlist only** (the default): knives on the Wishlist, including ones added later.
 - **Everything, Wishlist first**: the Wishlist as above, then the rest of the collection.
-- **Selected knives**: only the knives you choose.
+- **Wishlist + selected knives**: the Wishlist as above, plus knives you choose, for example knives you already own whose price you want to follow. Chosen knives are checked as often as the Wishlist; those not on the Wishlist notify only about a super sale or their own target price, like the rest of the collection below.
 
 To stop all scheduled checks, turn off **Check prices automatically**. With **Everything, Wishlist first**:
 
 - At every store, Wishlist links come first, also before links of the rest of the collection that were never checked. The rest is checked at most once a day, when the store has no Wishlist link due (see [How checks are scheduled](#how-checks-are-scheduled)).
 - **Other stores** looks for these knives too, at each store's usual search pace.
 - Their prices, drops, and charts appear on **Price Drops** and the knife's **Market** tab like any other monitored knife. The Wishlist page still shows only Wishlist knives.
-- They notify only about a super sale: a price at least **Notify only about a super sale** percent (in **Settings → Notifications → Rest of the collection**) below the knife's regular price (50% by default, from 20 to 90), or a drop to the knife's own target price. Smaller drops, increases, and stock changes do not notify. The setting needs a stored regular price in the store's currency to compare with.
+- They notify only about a super sale: a price at least **Notify only about a super sale** percent (in **Settings → Notifications → Knives off the Wishlist**) below the knife's regular price (50% by default, from 20 to 90), or a drop to the knife's own target price. Smaller drops, increases, and stock changes do not notify. The setting needs a stored regular price in the store's currency to compare with.
 - A failed check of these knives comes back on its own retry delays, like any other. The AI supervisor and the daily summary stay with What to monitor.
 
 The Price Drops header shows how far the collection got today, such as **Collection: 40 of 312 checked today**.
@@ -166,7 +166,7 @@ To stop out-of-stock alerts from any notification, select **Stop out-of-stock al
 
 **Minimum change** filters small price moves of knives in What to monitor: a price change notifies only when it moves by at least this percentage of the previous price. The default is 5%. The same threshold decides which moves count as a change on the Price Drops page (see [Small moves and fluctuating prices](#small-moves-and-fluctuating-prices)). Set it to 0 to be notified about every price change. Stock changes always notify when their switch is on.
 
-Knives outside What to monitor (see [Wishlist first, the rest of the collection once a day](#wishlist-first-the-rest-of-the-collection-once-a-day)) follow their own rule, set under **Settings → Notifications → Rest of the collection**: they notify only about a super sale, marked **Super sale · 55% below regular** in the Inbox and titled **Super sale** in desktop notifications. The field is available while What to monitor is **Everything, Wishlist first**.
+Knives outside What to monitor (see [Wishlist first, the rest of the collection once a day](#wishlist-first-the-rest-of-the-collection-once-a-day)) follow their own rule, set under **Settings → Notifications → Knives off the Wishlist**: they notify only about a super sale, marked **Super sale · 55% below regular** in the Inbox and titled **Super sale** in desktop notifications. Knives chosen in **Wishlist + selected knives** that are not on the Wishlist follow the same rule. The field is available while What to monitor is **Everything, Wishlist first** or **Wishlist + selected knives**.
 
 ### Alerts for one knife
 

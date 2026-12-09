@@ -504,7 +504,9 @@ export const PRICE_MONITOR_SCOPE_MAX_IDS = 20_000
  *   to it later is monitored too.
  * - everything: the Wishlist first; at each store the rest of the collection
  *   comes after it, at most once a day, and notifies only about a super sale.
- * - selected: only `knifeIds`.
+ * - selected (Wishlist + selected): the Wishlist, read live, plus
+ *   `knifeIds`. Chosen knives are checked like the Wishlist; those off the
+ *   Wishlist notify only about a super sale.
  * Knives outside the scope are not checked on schedule, even with Always
  * monitor; their sources, history and modes stay as they are.
  */
@@ -753,6 +755,18 @@ export function isCollectionPassOn(
   settings: Partial<Pick<PriceMonitoringSettings, 'scope'>>,
 ): boolean {
   return settings.scope?.kind === 'everything'
+}
+
+/**
+ * Some monitored knives are off the Wishlist and notify only about a super
+ * sale: the rest of the collection (Everything) or the chosen knives
+ * (Wishlist + selected).
+ */
+export function isSuperSaleRuleOn(
+  settings: Partial<Pick<PriceMonitoringSettings, 'scope'>>,
+): boolean {
+  const kind = settings.scope?.kind
+  return kind === 'everything' || kind === 'selected'
 }
 
 export type PriceNotifyCategories = {
@@ -1230,7 +1244,7 @@ export function normalizePriceMonitoring(
   let enabled =
     typeof record.enabled === 'boolean' ? record.enabled : fallback.enabled
   // Settings saved up to 2.6.4: the rest of the collection was a switch of
-  // its own, now part of Everything. Next to Selected knives it is dropped.
+  // its own, now part of Everything. Next to Wishlist + selected it is dropped.
   if (scope.kind === 'wishlist' && collectionPass.enabled === true)
     scope = { ...scope, kind: 'everything' }
   // Stop monitoring all (up to 2.6.4) saved an empty selection.

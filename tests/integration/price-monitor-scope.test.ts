@@ -6,9 +6,11 @@ import { getLocalDb } from '@/lib/local-db'
 import { mutateWishlist } from '@/lib/wishlist-storage'
 import type { EligibilitySettings } from '@/lib/price-monitor/eligibility'
 import {
+  countMonitorScopeKnives,
   readMonitorScopeKnifeIds,
   withMonitorScope,
 } from '@/lib/price-monitor/scope'
+import { readPriceAlertContext } from '@/lib/price-monitor/notification-store'
 import { readAgentNotes } from '@/lib/price-monitor/agent'
 import { readAttentionRows } from '@/lib/price-monitor/attention'
 import { readDigestData } from '@/lib/price-monitor/digest'
@@ -40,20 +42,60 @@ describe('monitoring scope', () => {
     expect(readMonitorScopeKnifeIds(db, undefined)).toBeNull()
   })
 
-  it('uses the selected knives, and an empty selection covers nothing', () => {
+  it('uses the Wishlist plus the selected knives', () => {
     const db = getLocalDb()
-    expect(
-      readMonitorScopeKnifeIds(db, {
-        kind: 'selected',
-        knifeIds: ['first'],
-      }),
-    ).toEqual(new Set(['first']))
-    expect(
-      readMonitorScopeKnifeIds(db, {
-        kind: 'selected',
-        knifeIds: [],
-      }),
-    ).toEqual(new Set())
+    const scope = { kind: 'selected' as const, knifeIds: ['first'] }
+    expect(readMonitorScopeKnifeIds(db, scope)).toEqual(new Set(['first']))
+    expect(readMonitorScopeKnifeIds(db, { ...scope, knifeIds: [] })).toEqual(
+      new Set(),
+    )
+    // The Wishlist is read live: a knife added later is covered too.
+    mutateWishlist({ action: 'add', knifeIds: ['second'], lane: 'next' })
+    expect(readMonitorScopeKnifeIds(db, scope)).toEqual(
+      new Set(['first', 'second']),
+    )
+    expect(countMonitorScopeKnives(db, scope)).toBe(2)
+  })
+
+  it('lets only chosen knives off the Wishlist follow the super-sale rule', () => {
+    const db = getLocalDb()
+    const now = new Date().toISOString()
+    const addSource = (knifeId: string, url: string) => {
+      insertSource(db, knifeId, url, 'manual', undefined, now)
+      return (
+        db
+          .prepare('SELECT id FROM price_sources WHERE knife_id = ?')
+          .get(knifeId) as { id: number }
+      ).id
+    }
+    const first = addSource('first', 'https://kizer.example/a')
+    const second = addSource('second', 'https://sog.example/b')
+    mutateWishlist({ action: 'add', knifeIds: ['second'], lane: 'next' })
+    const tier = (
+      knifeId: string,
+      sourceId: number,
+      settings: Parameters<typeof readPriceAlertContext>[1]['settings'],
+    ) =>
+      readPriceAlertContext(db, {
+        knifeId,
+        sourceId,
+        currency: 'USD',
+        settings,
+      }).tier
+    const selected = {
+      scope: { kind: 'selected' as const, knifeIds: ['first'] },
+    }
+    expect(tier('first', first, selected)).toBe('collection')
+    expect(tier('second', second, selected)).toBe('scope')
+    const wishlistOnly = {
+      scope: { kind: 'wishlist' as const, knifeIds: ['first'] },
+    }
+    expect(tier('first', first, wishlistOnly)).toBe('scope')
+    const everything = {
+      scope: { kind: 'everything' as const, knifeIds: [] },
+    }
+    expect(tier('first', first, everything)).toBe('collection')
+    expect(tier('second', second, everything)).toBe('scope')
   })
 
   it('follows the Wishlist live', () => {
@@ -113,9 +155,10 @@ describe('knives outside the scope on Price Drops', () => {
     note.run('second', 'Watching second.', now, later)
     note.run(null, 'A general note.', now, later)
 
+    mutateWishlist({ action: 'add', knifeIds: ['first'], lane: 'next' })
     const settings: EligibilitySettings = {
       skipSoldKnives: true,
-      scope: { kind: 'selected', knifeIds: ['first'] },
+      scope: { kind: 'wishlist', knifeIds: [] },
     }
     const covered = readCoveredKnifeIds(db, settings)
     expect(covered).toEqual(new Set(['first']))
@@ -130,6 +173,17 @@ describe('knives outside the scope on Price Drops', () => {
     expect(digest.needAttention.map((row) => row.knife)).toEqual([
       'Benchmade first',
     ])
+
+    // A chosen knife off the Wishlist notifies only about a super sale, so
+    // it stays out of the daily summary although it is checked.
+    const chosen: EligibilitySettings = {
+      skipSoldKnives: true,
+      scope: { kind: 'selected', knifeIds: ['second'] },
+    }
+    expect(readCoveredKnifeIds(db, chosen)).toEqual(
+      new Set(['first', 'second']),
+    )
+    expect(readDigestData(db, Date.now(), chosen).monitoredSources).toBe(1)
 
     // Nothing is deleted: back in scope, everything shows again.
     expect(readAgentNotes(db, Date.now())).toHaveLength(3)

@@ -44,13 +44,13 @@ type QueueStatus = {
 const SCOPE_LABEL: Record<PriceMonitorScopeKind, string> = {
   wishlist: 'Wishlist only',
   everything: 'Everything, Wishlist first',
-  selected: 'Selected knives',
+  selected: 'Wishlist + selected knives',
 }
 
 const SCOPE_SHORT: Record<PriceMonitorScopeKind, string> = {
   wishlist: 'Wishlist',
   everything: 'Wishlist first',
-  selected: 'Selected knives',
+  selected: 'Wishlist + selected',
 }
 
 function statusText(queue: QueueStatus): string {
@@ -84,7 +84,7 @@ export function PriceMonitoringQuickMenu() {
   const [isOpen, setIsOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [checking, setChecking] = useState(false)
-  // Selected knives is offered only while it is the scope the menu opened on.
+  // Wishlist + selected is offered only while it is the scope the menu opened on.
   const [showSelected, setShowSelected] = useState(false)
   const [position, setPosition] = useState<CSSProperties>({})
   const triggerRef = useRef<HTMLButtonElement>(null)

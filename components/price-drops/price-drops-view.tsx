@@ -155,7 +155,7 @@ type QueueSnapshot = {
 const SCOPE_LABEL = {
   wishlist: 'Wishlist',
   everything: 'Wishlist first',
-  selected: 'Selected knives',
+  selected: 'Wishlist + selected',
 }
 
 const OVERVIEW_REFRESH_MS = 60_000
@@ -1713,7 +1713,7 @@ export function PriceDropsView({
                   ? 'Wishlist is empty'
                   : queue.scope.kind === 'wishlist'
                     ? 'Wishlist is empty: nothing is monitored'
-                    : 'No selected knife left: nothing is monitored'}
+                    : 'Wishlist is empty and no knife is chosen: nothing is monitored'}
               <span className="underline">Change</span>
             </Link>
           ) : null}
