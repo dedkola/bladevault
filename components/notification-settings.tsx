@@ -12,7 +12,7 @@ import { DesktopNotificationSettings } from '@/components/price-drops/desktop-no
 import { DaysInput } from '@/components/maintenance-settings'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import {
-  isCollectionPassOn,
+  isSuperSaleRuleOn,
   PRICE_MONITORING_LIMITS,
   type AchievementSettings,
   type BackupNotificationSettings,
@@ -130,7 +130,7 @@ export function NotificationSettings({
   const updateThresholds = (
     patch: Partial<PriceMonitoringSettings['thresholds']>,
   ) => updatePrice({ thresholds: { ...priceMonitoring.thresholds, ...patch } })
-  const collectionPassOn = isCollectionPassOn(priceMonitoring)
+  const superSaleRuleOn = isSuperSaleRuleOn(priceMonitoring)
   const ai = priceMonitoring.ai
   const aiOff = !ai.enabled
 
@@ -210,7 +210,7 @@ export function NotificationSettings({
         ))}
         <SettingsRow
           label="Minimum change"
-          description="For Wishlist or selected knives. Price changes smaller than this don't notify and show as No change on Price Drops, with the small move as a hint. Set it to 0 to count every price change. Stock changes always notify."
+          description="For Wishlist knives. Price changes smaller than this don't notify and show as No change on Price Drops, with the small move as a hint. Set it to 0 to count every price change. Stock changes always notify."
         >
           <NumberField
             aria-label="Minimum price change in percent"
@@ -254,20 +254,20 @@ export function NotificationSettings({
       </SettingsSection>
 
       <SettingsSection
-        title="Rest of the collection"
-        description="Knives outside the Wishlist, checked about once a day after it. They follow their own rule instead of the settings above."
+        title="Knives off the Wishlist"
+        description="The rest of the collection (Everything) or the knives you chose (Wishlist + selected). They follow their own rule instead of the settings above."
       >
         <SettingsRow
           label="Notify only about a super sale"
           description={
-            collectionPassOn ? (
+            superSaleRuleOn ? (
               "These knives send an Inbox message only when a price falls at least this far below the knife's regular price, or reaches its own target price. Smaller drops, increases and stock changes stay on Price Drops."
             ) : (
               <>
-                Applies while the rest of the collection is checked. Set What to
+                Applies while knives off the Wishlist are checked. Set What to
                 monitor to{' '}
                 <SettingsLink tab="prices">
-                  Everything, Wishlist first
+                  Everything or Wishlist + selected
                 </SettingsLink>{' '}
                 in Price monitoring first.
               </>
@@ -280,7 +280,7 @@ export function NotificationSettings({
             min={PRICE_MONITORING_LIMITS.superSalePercent[0]}
             max={PRICE_MONITORING_LIMITS.superSalePercent[1]}
             unit="% below regular"
-            disabled={priceDisabled || !collectionPassOn}
+            disabled={priceDisabled || !superSaleRuleOn}
             onCommit={(superSalePercent) =>
               updatePrice({
                 collectionPass: {

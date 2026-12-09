@@ -18,7 +18,7 @@ Nothing is sent to an AI service unless you turn on AI. Price monitoring works f
 2. Under **What to monitor**, choose:
    - **Wishlist only** (the default) — only knives on your [Wishlist](wishlist.md).
    - **Everything, Wishlist first** — the Wishlist, then the rest of the collection about once a day.
-   - **Selected knives** — only the knives you pick in the list.
+   - **Wishlist + selected knives** — the Wishlist plus knives you pick in the list; picked knives off the Wishlist notify only about a super sale.
 3. Under **Schedule**, set **Check each link** to every 6, 12, or 24 hours (24 by default).
 
 Sold knives are skipped while **Skip sold knives** is on.

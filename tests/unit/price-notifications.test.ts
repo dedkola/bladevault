@@ -736,6 +736,24 @@ describe('collection pass: super sales only', () => {
       shouldNotify(drop(20_000, 18_000), DEFAULTS, collection(), NOW),
     ).toBe(true)
   })
+
+  it('applies to chosen knives off the Wishlist in Wishlist + selected', () => {
+    const selected: PriceNotificationSettings = {
+      ...COLLECTION,
+      scope: { kind: 'selected', knifeIds: ['owned'] },
+    }
+    expect(
+      shouldNotify(drop(20_000, 18_000), selected, collection(), NOW),
+    ).toBe(false)
+    expect(shouldNotify(drop(12_000, 9_000), selected, collection(), NOW)).toBe(
+      true,
+    )
+    // A Wishlist knife keeps the usual rules.
+    const wishlist = alertContext({ paidMinor: 20_000, tier: 'scope' })
+    expect(shouldNotify(drop(20_000, 18_000), selected, wishlist, NOW)).toBe(
+      true,
+    )
+  })
 })
 
 describe('snooze and bulk actions', () => {

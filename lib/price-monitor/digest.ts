@@ -21,6 +21,7 @@ import type { EligibilitySettings } from '@/lib/price-monitor/eligibility'
 import { readPriceAiKey } from '@/lib/price-monitor/secrets'
 import { readAttentionSources } from '@/lib/price-monitor/attention'
 import { readQueueCandidates } from '@/lib/price-monitor/store'
+import { readUsualAlertKnifeIds } from '@/lib/price-monitor/scope'
 import { reportServerError } from '@/lib/server-error-log'
 import { getSettings } from '@/lib/settings'
 import type { PriceMonitoringSettings } from '@/lib/settings-shared'
@@ -172,13 +173,18 @@ export function readDigestData(
   const since = new Date(now - DAY_MS).toISOString()
   // Listings of other variants stay out of the summary, like their alerts.
   const active = `s.removed_at IS NULL AND s.enabled = 1 AND s.variant_search IS NULL`
-  // The collection pass (knives outside What to monitor) is left out: it
-  // speaks only through its super-sale cards.
+  // Knives that notify only about a super sale (the collection pass, and
+  // chosen knives off the Wishlist) are left out: they speak only through
+  // their super-sale cards.
+  const usual = readUsualAlertKnifeIds(database, settings.scope)
   const covered = new Set(
     readQueueCandidates(database, settings, now)
       .filter(
         (candidate) =>
-          candidate.covered && candidate.tier === 'scope' && !candidate.variant,
+          candidate.covered &&
+          candidate.tier === 'scope' &&
+          !candidate.variant &&
+          (!usual || usual.has(candidate.knifeId)),
       )
       .map((candidate) => candidate.sourceId),
   )
