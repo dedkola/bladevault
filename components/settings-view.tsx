@@ -903,16 +903,22 @@ export default function SettingsView() {
             : update.platform === 'linux' && update.path
               ? 'Installer opened. Finish the installation, then reopen BladeVault.'
               : 'Update downloaded. Restart BladeVault to install.'
-          : update.status === 'not-available'
-            ? 'BladeVault is up to date.'
-            : update.status === 'error'
-              ? update.message || 'Could not check for updates.'
-              : ''
+          : update.status === 'installing'
+            ? update.platform === 'win32'
+              ? 'Installing the update. BladeVault closes, and the installer window shows the progress.'
+              : 'Installing the update. BladeVault will restart.'
+            : update.status === 'not-available'
+              ? 'BladeVault is up to date.'
+              : update.status === 'error'
+                ? update.message || 'Could not check for updates.'
+                : ''
 
   const updateTone =
     update.status === 'error'
       ? 'error'
-      : update.status === 'checking' || update.status === 'downloading'
+      : update.status === 'checking' ||
+          update.status === 'downloading' ||
+          update.status === 'installing'
         ? 'loading'
         : update.status === 'downloaded' || update.status === 'not-available'
           ? 'success'
@@ -3311,11 +3317,13 @@ export default function SettingsView() {
                           onClick={handleUpdateAction}
                           disabled={
                             update.status === 'checking' ||
-                            update.status === 'downloading'
+                            update.status === 'downloading' ||
+                            update.status === 'installing'
                           }
                         >
                           {update.status === 'checking' ||
-                          update.status === 'downloading' ? (
+                          update.status === 'downloading' ||
+                          update.status === 'installing' ? (
                             <Loader2 className="animate-spin" />
                           ) : update.status === 'available' ? (
                             <Download />
@@ -3324,9 +3332,11 @@ export default function SettingsView() {
                           )}
                           {update.status === 'available'
                             ? 'Download update'
-                            : update.status === 'downloaded' && !update.path
-                              ? 'Restart to update'
-                              : 'Check for updates'}
+                            : update.status === 'installing'
+                              ? 'Installing update…'
+                              : update.status === 'downloaded' && !update.path
+                                ? 'Restart to update'
+                                : 'Check for updates'}
                         </Button>
                       )}
                     </SettingsRow>

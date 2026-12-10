@@ -16,6 +16,108 @@
 
   legacy_cache_cleanup_done:
   !undef LEGACY_NEXT_CACHE
+
+  # The in-app updater runs this installer with /S, so the app would vanish
+  # for a minute or more with nothing on screen, and users opened BladeVault
+  # again while its files were half copied. Updates show the progress window
+  # instead: no wizard pages (customInstallMode, skipPageIfUpdated), update
+  # wording (customPageAfterChangeDir), and the window closes by itself
+  # (customFinishPage). Deciding here, in the new version's installer, also
+  # covers updates started by older versions, which always ask for /S.
+  # Per-machine installs stay silent: they elevate through a separate path.
+  ${if} ${isUpdated}
+  ${andIf} $installMode == "CurrentUser"
+  ${andIfNot} ${UAC_IsInnerInstance}
+    SetSilent normal
+  ${endIf}
+!macroend
+
+# While an update replaces the files, this marker in BladeVault's user-data
+# folder (%APPDATA%\bladevault) makes a BladeVault opened meanwhile say so
+# and quit instead of starting on half-copied files (electron/update-guard.cjs).
+# It holds the version being installed.
+!define BLADEVAULT_UPDATE_MARKER "$APPDATA\${APP_PACKAGE_NAME}\update-installing.txt"
+
+!macro writeUpdateMarker
+  # Only where BladeVault already keeps its data: creating the folder would
+  # make a fresh install look like an update to the "What's new" check.
+  ${if} $installMode == "CurrentUser"
+  ${andIf} ${FileExists} "$APPDATA\${APP_PACKAGE_NAME}\*.*"
+    Push $0
+    ClearErrors
+    FileOpen $0 "${BLADEVAULT_UPDATE_MARKER}" w
+    ${ifNot} ${Errors}
+      FileWrite $0 "${VERSION}"
+      FileClose $0
+    ${endIf}
+    Pop $0
+  ${endIf}
+!macroend
+
+# Skips the "who should this be installed for" page on updates and keeps the
+# existing per-user install, as the silent update did.
+!macro customInstallMode
+  !ifndef BUILD_UNINSTALLER
+    ${if} ${isUpdated}
+    ${andIf} $installMode == "CurrentUser"
+      StrCpy $isForceCurrentInstall "1"
+    ${endIf}
+  !endif
+!macroend
+
+# Inserted just before the progress page: on updates, its header says what
+# is happening and asks the user not to open BladeVault until it is done.
+!macro customPageAfterChangeDir
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW bladevaultInstFilesShow
+
+  Function bladevaultInstFilesShow
+    ${if} ${isUpdated}
+      ${if} ${isForceRun}
+        !insertmacro MUI_HEADER_TEXT "Updating ${PRODUCT_NAME} to ${VERSION}" "Please don't open ${PRODUCT_NAME} until this window closes. It will reopen by itself."
+      ${else}
+        !insertmacro MUI_HEADER_TEXT "Installing the ${PRODUCT_NAME} ${VERSION} update" "Please wait until this window closes before opening ${PRODUCT_NAME} again."
+      ${endIf}
+    ${endIf}
+  FunctionEnd
+!macroend
+
+# electron-builder's finish page (assistedInstaller.nsh), plus: updates skip
+# it, so the window closes by itself when the files are in place. The Update
+# button passes --force-run and BladeVault reopens; an update installed when
+# BladeVault was closed does not reopen it.
+!macro customFinishPage
+  Function StartApp
+    ${if} ${isUpdated}
+      StrCpy $1 "--updated"
+    ${else}
+      StrCpy $1 ""
+    ${endif}
+    ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
+  FunctionEnd
+
+  Function bladevaultFinishPagePre
+    ${if} ${isUpdated}
+      ${if} ${isForceRun}
+        # Otherwise the app window opens behind this one.
+        HideWindow
+        Call StartApp
+      ${endIf}
+      Abort
+    ${endIf}
+  FunctionEnd
+
+  !ifndef HIDE_RUN_AFTER_FINISH
+    !define MUI_FINISHPAGE_RUN
+    !define MUI_FINISHPAGE_RUN_FUNCTION "StartApp"
+  !endif
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE bladevaultFinishPagePre
+  !insertmacro MUI_PAGE_FINISH
+!macroend
+
+# Runs after the new files, registry entries and shortcuts are in place, and
+# before the installer reopens BladeVault.
+!macro customInstall
+  Delete "${BLADEVAULT_UPDATE_MARKER}"
 !macroend
 
 # Defining customCheckAppRunning makes electron-builder's
@@ -53,11 +155,25 @@ Var pid
 # Per-machine upgrades run the old uninstaller from the elevated inner
 # instance, which skips this check, so they are not covered.
 !macro customCheckAppRunning
+  !ifndef BUILD_UNINSTALLER
+    ${if} ${isUpdated}
+      # The template hides all step text in a visible install; on updates,
+      # show the current step under the progress bar so it visibly moves on.
+      SetDetailsPrint textonly
+    ${endIf}
+  !endif
+
   # electron-builder's default check: the app's files must not be in use.
   !insertmacro IS_POWERSHELL_AVAILABLE
   !insertmacro _CHECK_APP_RUNNING
 
   !ifndef BUILD_UNINSTALLER
+    # Only once BladeVault is closed: cancelling the check above quits the
+    # installer, and the old version must then still open.
+    ${if} ${isUpdated}
+      !insertmacro writeUpdateMarker
+    ${endIf}
+
     Push $0
     Push $1
     !insertmacro removeOldServerFiles "$INSTDIR"
