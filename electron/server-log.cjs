@@ -103,12 +103,25 @@ function createServerLog(
   }
 }
 
+// Node's error for a file the server needs that is not there. In an
+// installed app this means its files are incomplete, almost always because
+// BladeVault was opened while an update was still copying them.
+const MISSING_FILE_PATTERN = /MODULE_NOT_FOUND|Cannot find module/
+
 /** Error for a server that stopped before it answered. */
 function describeEarlyExit({ code, signal, tail, logPath }) {
   const how =
     code !== null && code !== undefined
       ? `exit code ${code}`
       : `signal ${signal ?? 'unknown'}`
+  if ((tail || []).some((line) => MISSING_FILE_PATTERN.test(line))) {
+    const parts = [
+      `BladeVault's files are incomplete, so its server could not start (${how}).`,
+      'This usually means an update is still installing. Wait until the installer window closes, then open BladeVault again. If this keeps happening, reinstall BladeVault from https://github.com/dedkola/bladevault/releases/latest.',
+    ]
+    if (logPath) parts.push(`Full log: ${logPath}`)
+    return parts.join('\n\n')
+  }
   const lastLines = (tail || []).slice(-8)
   const parts = [`BladeVault's server stopped while starting (${how}).`]
   if (lastLines.length) parts.push(`Last output:\n${lastLines.join('\n')}`)

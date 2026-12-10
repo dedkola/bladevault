@@ -31,6 +31,7 @@ const priceNotifier = require('./price-notifier.cjs')
 const claudeDesktopConfig = require('./claude-desktop-config.cjs')
 const whatsNew = require('./whats-new.cjs')
 const serverLog = require('./server-log.cjs')
+const updateGuard = require('./update-guard.cjs')
 const desktopPackage = require('../package.json')
 
 const DEV_SERVER_URL = process.env.ELECTRON_START_URL || 'http://127.0.0.1:3000'
@@ -67,11 +68,24 @@ let backgroundModeEnabled = SMOKE_TEST_MODE
 let priceNotificationsEnabled = SMOKE_TEST_MODE
   ? false
   : priceNotifier.readPriceNotifications(app.getPath('userData'))
+// Opened while the Windows installer is still copying an update: this launch
+// only says so and quits (see showInstallInProgressNotice).
+const installInProgress =
+  process.platform === 'win32' && app.isPackaged && !SMOKE_TEST_MODE
+    ? updateGuard.getInstallInProgress({
+        userDataDir: app.getPath('userData'),
+        argv: process.argv,
+      })
+    : null
 // With background mode on, BladeVault keeps running in the tray, so opening
 // it again (a Windows shortcut, say) must show that instance instead of
-// starting a second server on the same vault.
+// starting a second server on the same vault. A launch blocked by an update
+// takes no lock: the installer's own relaunch would quit as a second
+// instance while this one shows its notice.
 const isSecondInstance =
-  backgroundModeEnabled && !app.requestSingleInstanceLock()
+  !installInProgress &&
+  backgroundModeEnabled &&
+  !app.requestSingleInstanceLock()
 if (isSecondInstance) {
   app.quit()
 }
@@ -98,6 +112,19 @@ async function showWhatsNew(window) {
   )
   if (response === 1) {
     void shell.openExternal(pendingWhatsNew.url)
+  }
+}
+
+// A running BladeVault.exe locks files the installer must still replace, so
+// this launch starts no server and quits when the notice is answered, or by
+// itself after a short while.
+async function showInstallInProgressNotice(install) {
+  const forceQuit = setTimeout(() => app.exit(0), updateGuard.NOTICE_MAX_MS)
+  try {
+    await dialog.showMessageBox(updateGuard.getDialogOptions(install))
+  } finally {
+    clearTimeout(forceQuit)
+    app.quit()
   }
 }
 
@@ -680,6 +707,9 @@ async function installDownloadedUpdate() {
     appendUpdateDebug('install_windows_destroyed', { count: windows.length })
   }
 
+  // Asks for a silent install, as every earlier version did. On per-user
+  // installs the installer itself switches to its progress window and
+  // reopens BladeVault when done (build/installer.nsh, customInit).
   appendUpdateDebug('calling_electron_updater_quit_and_install')
   autoUpdater.quitAndInstall(true, true)
   return updateStatus
@@ -1916,6 +1946,16 @@ app
     })
 
     if (isSecondInstance) {
+      return
+    }
+
+    if (installInProgress) {
+      appendUpdateDebug('launch_blocked_update_installing', {
+        pid: process.pid,
+        installingVersion: installInProgress.version,
+        installStartedAt: new Date(installInProgress.startedAt).toISOString(),
+      })
+      await showInstallInProgressNotice(installInProgress)
       return
     }
 

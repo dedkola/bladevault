@@ -86,4 +86,25 @@ describe('desktop server log', () => {
       serverLog.describeEarlyExit({ code: null, signal: 'SIGKILL', tail: [] }),
     ).toBe("BladeVault's server stopped while starting (signal SIGKILL).")
   })
+
+  it('explains missing files instead of showing the stack trace', () => {
+    const message = serverLog.describeEarlyExit({
+      code: 1,
+      signal: null,
+      tail: [
+        '    at require (node:internal/modules/helpers:157:16) {',
+        "  code: 'MODULE_NOT_FOUND',",
+        "  requestPath: 'next'",
+        '}',
+      ],
+      logPath: 'C:\\Users\\me\\AppData\\Roaming\\bladevault\\logs\\server.log',
+    })
+    expect(message).toContain(
+      "BladeVault's files are incomplete, so its server could not start (exit code 1).",
+    )
+    expect(message).toContain('an update is still installing')
+    expect(message).toContain('Full log: C:\\Users\\me')
+    expect(message).not.toContain('Last output')
+    expect(message).not.toContain('MODULE_NOT_FOUND')
+  })
 })

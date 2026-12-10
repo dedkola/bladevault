@@ -23,7 +23,9 @@ Download [BladeVault-Setup.exe](https://github.com/dedkola/bladevault/releases/l
 
 Windows SmartScreen may show a warning for an unsigned build. Choose **More info** → **Run anyway** only if you trust the release source.
 
-Check for updates in **Settings → About**. Download an available update, then select **Restart to update** to install it.
+Check for updates in **Settings → About**. Download an available update, then select **Restart to update** to install it. BladeVault closes, the installer window shows the progress, and BladeVault reopens on the new version when it is done. Don't open BladeVault while the installer window is open.
+
+If you close BladeVault after downloading an update instead, the update installs as it closes. Wait until the installer window closes before opening BladeVault again.
 
 ## Linux
 
