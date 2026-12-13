@@ -4,6 +4,7 @@ import { ForgeCollectionGrid } from '@/components/forge-collection'
 import { AtriumCollection } from '@/components/atrium/atrium-collection'
 import { ShelfCollection } from '@/components/shelf/shelf-collection'
 import { LedgerCollection } from '@/components/ledger/ledger-collection'
+import { BenchCollection } from '@/components/bench/bench-collection'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import {
   useWishlist,
@@ -2082,5 +2083,6 @@ function ThemedCollection() {
   if (themeStyle === 'atrium') return <AtriumCollection />
   if (themeStyle === 'shelf') return <ShelfCollection />
   if (themeStyle === 'ledger') return <LedgerCollection />
+  if (themeStyle === 'bench') return <BenchCollection />
   return <CollectionContent />
 }

@@ -12,11 +12,13 @@ export const THEME_STYLES = [
   'atrium',
   'shelf',
   'ledger',
+  'bench',
 ] as const
 /**
- * Forge, Titanium, Field, Lumen, Espresso, Phosphor and Atrium reuse the
- * Modern workspace layout (Atrium with its own shell) and only change its look. The DOM exposes them as `data-theme-style="modern"` plus a
- * `data-theme-variant`, so every Modern layout rule keeps applying.
+ * These styles reuse the Modern workspace layout and only change its look;
+ * Atrium, Shelf, Ledger and Bench also bring their own shell. The DOM exposes
+ * them as `data-theme-style="modern"` plus a `data-theme-variant`, so every
+ * Modern layout rule keeps applying.
  */
 export const MODERN_THEME_VARIANTS = [
   'forge',
@@ -28,6 +30,7 @@ export const MODERN_THEME_VARIANTS = [
   'atrium',
   'shelf',
   'ledger',
+  'bench',
 ] as const
 /** Display names for each style, shown in Settings and under the app logo. */
 export const THEME_STYLE_NAMES: Record<(typeof THEME_STYLES)[number], string> =
@@ -44,15 +47,21 @@ export const THEME_STYLE_NAMES: Record<(typeof THEME_STYLES)[number], string> =
     atrium: 'Atrium',
     shelf: 'Shelf',
     ledger: 'Ledger',
+    bench: 'Bench',
   }
 /** Styles that always render light and ignore the dark color mode. */
-export const LIGHT_ONLY_THEME_STYLES = ['lumen', 'espresso', 'atrium'] as const
+export const LIGHT_ONLY_THEME_STYLES = [
+  'lumen',
+  'espresso',
+  'atrium',
+  'bench',
+] as const
 /**
  * Styles that use Lumen's white, grey and orange palette. Lumen itself keeps
  * the Modern layout; the others bring their own shell. The root carries
  * `data-theme-palette="lumen"` so the Lumen colors apply to all of them.
  */
-export const LUMEN_PALETTE_THEME_STYLES = ['lumen', 'atrium'] as const
+export const LUMEN_PALETTE_THEME_STYLES = ['lumen', 'atrium', 'bench'] as const
 /** Styles that always render dark and ignore the light color mode. */
 export const DARK_ONLY_THEME_STYLES = ['phosphor'] as const
 export const START_PAGES = [
@@ -1570,6 +1579,7 @@ export const THEME_COLORS: Record<ThemeStyle, { light: string; dark: string }> =
     atrium: { light: '#ffffff', dark: '#ffffff' },
     shelf: { light: '#f5f3ef', dark: '#141211' },
     ledger: { light: '#123d2c', dark: '#0a120e' },
+    bench: { light: '#ffffff', dark: '#ffffff' },
   }
 
 export function isLightOnlyThemeStyle(themeStyle: ThemeStyle): boolean {

@@ -1,0 +1,1802 @@
+/* ------------------------------------------------------------------ */
+/* Bench: everything about a knife on one screen, in Lumen's palette.   */
+/* A slim header and footer frame three columns: a search sidebar with  */
+/* every knife, the open knife, and its market. The divider between the */
+/* last two is draggable. Below 1024px the two stack; on phones the     */
+/* list and the open knife take turns.                                  */
+/* ------------------------------------------------------------------ */
+
+html[data-theme-variant='bench'] {
+  --bench-tint: rgb(246 130 31 / 11%);
+  --bench-ink: #c2570c;
+  --bench-ink-strong: #9a4509;
+  /* Text that stays at 4.5:1 or more on the tint and on grey. */
+  --bench-rise: #c81e1e;
+  --bench-muted: #5f5f5f;
+  --bench-text-soft: #52525b;
+  --bench-line-hover: #c4c4c4;
+  --bench-blade: #a3a3a3;
+  --bench-handle: #404040;
+  --bench-radius: 8px;
+  --bench-radius-sm: 6px;
+}
+
+/* Shell ------------------------------------------------------------- */
+
+html[data-theme-variant='bench'] [data-lumen-shell='bench'] {
+  grid-template-rows: 40px minmax(0, 1fr) 34px;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+html[data-theme-variant='bench']
+  [data-lumen-shell='bench']
+  > [data-workspace-body] {
+  display: grid;
+  grid-template-columns: clamp(264px, 22%, 400px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+html[data-theme-variant='bench']
+  [data-lumen-shell='bench']
+  > [data-workspace-body]
+  > main {
+  background: var(--background);
+  outline: none;
+}
+
+[data-bench-skip] {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  z-index: 80;
+  padding: 5px 12px;
+  border-radius: var(--bench-radius-sm);
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 12px;
+  transform: translateY(-200%);
+}
+
+[data-bench-skip]:focus-visible {
+  transform: none;
+}
+
+[data-lumen-shell='bench']
+  :is(
+    [data-bench-head],
+    [data-bench-sidebar],
+    [data-bench-knife],
+    [data-bench-tabs],
+    [data-bench-feed],
+    [data-knife-price-panel='pane']
+  )
+  :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* An orange ring inside an orange control would not show. */
+[data-lumen-shell='bench']
+  :is([data-bench-head], [data-knife-price-panel='pane'])
+  :is([data-bench-add], [role='switch'], [data-slot='button']):focus-visible {
+  outline-offset: 2px;
+}
+
+/* Header ------------------------------------------------------------ */
+
+[data-bench-head] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+[data-bench-brand] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  border-radius: var(--bench-radius-sm);
+  font-size: 13px;
+  letter-spacing: -0.01em;
+}
+
+[data-bench-brand] b {
+  font-weight: 650;
+}
+
+html[data-theme-variant='bench'] [data-bench-brand] [data-brand-mark] {
+  width: 20px;
+  height: 20px;
+}
+
+[data-bench-crumb] {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-bench-actions] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-bench-actions] > :is([data-bench-import], [data-bench-add]) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--bench-radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+[data-bench-actions] > [data-bench-import]:hover {
+  background: var(--accent);
+}
+
+[data-bench-actions] > [data-bench-add] {
+  padding: 0 11px 0 8px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+[data-bench-actions] > [data-bench-add]:hover {
+  background: var(--primary-hover);
+}
+
+[data-bench-add] svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+/* Sidebar ----------------------------------------------------------- */
+
+[data-bench-sidebar] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--background);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+[data-bench-sections] {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 7px 10px 0;
+}
+
+[data-bench-sections] > a {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  height: 32px;
+  border-radius: var(--bench-radius-sm);
+  color: var(--bench-text-soft);
+}
+
+[data-bench-sections] > a:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+[data-bench-sections] > a[aria-current] {
+  background: var(--bench-tint);
+  color: var(--bench-ink);
+}
+
+[data-bench-sections] svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+
+[data-bench-sections] small {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+}
+
+[data-bench-find] {
+  flex: none;
+  padding: 8px 12px 0;
+}
+
+[data-bench-search] {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+[data-bench-search] > svg {
+  position: absolute;
+  left: 11px;
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+[data-bench-search] > input {
+  width: 100%;
+  height: 38px;
+  padding: 0 34px;
+  border: 1px solid var(--input);
+  border-radius: var(--bench-radius);
+  background: var(--card);
+  font-size: 14px;
+}
+
+[data-bench-search] > input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+
+[data-lumen-shell='bench']
+  [data-bench-sidebar]
+  [data-bench-search]
+  > input:focus-visible {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(246 130 31 / 16%);
+}
+
+[data-bench-search] > button {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--bench-radius-sm);
+  color: var(--muted-foreground);
+}
+
+[data-bench-search] > button:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+[data-bench-search] > button svg {
+  width: 14px;
+  height: 14px;
+}
+
+[data-bench-chips] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 8px;
+}
+
+[data-bench-chips] > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+[data-bench-chips] > button:hover {
+  background: var(--accent);
+}
+
+[data-bench-chips] > button[aria-pressed='true'] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+[data-bench-chips] > [data-removable] {
+  border-color: rgb(246 130 31 / 35%);
+  background: var(--bench-tint);
+  color: var(--bench-ink-strong);
+}
+
+[data-bench-chips] > [data-removable] > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-bench-chips] > [data-removable] svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+[data-bench-listhead] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+[data-bench-listhead] > select {
+  min-width: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--foreground);
+  font-weight: 500;
+  text-align: right;
+  text-align-last: right;
+  cursor: pointer;
+}
+
+[data-bench-list] {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px 8px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+
+/* A fixed row height lets the browser skip the rows out of sight. */
+[data-bench-list] > li:not([data-bench-empty]) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
+}
+
+[data-bench-row] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 52px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--bench-radius-sm);
+}
+
+[data-bench-row]:hover {
+  background: var(--accent);
+}
+
+[data-bench-row][aria-current] {
+  background: var(--bench-tint);
+}
+
+/* Muted grey drops under 4.5:1 on the orange tint. */
+[data-bench-row][aria-current] small:not([data-tone]) {
+  color: var(--bench-muted);
+}
+
+[data-bench-row][data-sold] > :not([data-bench-thumb]) {
+  color: var(--muted-foreground);
+}
+
+[data-bench-row][data-sold][aria-current] > :not([data-bench-thumb]),
+[data-bench-row][aria-current] > [data-recorded] > b {
+  color: var(--bench-muted);
+}
+
+[data-bench-thumb] {
+  display: block;
+  flex: none;
+  width: 52px;
+  height: 38px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--bench-radius-sm);
+  background: #ffffff;
+}
+
+[data-bench-row-text] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-bench-row-text] > b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+[data-bench-row-text] > b > span:first-child,
+[data-bench-row-text] > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-bench-row-text] > b > svg {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  color: var(--primary);
+  fill: currentColor;
+}
+
+[data-bench-row-text] > small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+[data-bench-row-price] {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+[data-bench-row-price] > b {
+  display: block;
+  font-weight: 600;
+}
+
+[data-bench-row-price] > small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+[data-bench-row-price][data-recorded] > b {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+
+[data-bench-empty] {
+  padding: 28px 12px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+[data-bench-empty] :is(a, button) {
+  margin-top: 8px;
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* Price direction, wherever Bench shows one. */
+[data-lumen-shell='bench']
+  :is(
+    [data-tone='down'],
+    [data-tone='up'],
+    [data-tone='bad'],
+    [data-tone='stock'],
+    [data-tone='restock']
+  ) {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-lumen-shell='bench'] [data-tone='down'] {
+  color: var(--price-drop);
+}
+
+[data-lumen-shell='bench'] :is([data-tone='up'], [data-tone='bad']) {
+  color: var(--bench-rise);
+}
+
+[data-lumen-shell='bench'] [data-tone='stock'] {
+  color: var(--price-stock);
+}
+
+[data-lumen-shell='bench'] [data-tone='restock'] {
+  color: var(--price-restock);
+}
+
+/* Knife beside market ------------------------------------------------ */
+
+[data-bench-collection] {
+  flex: 1 1 auto;
+  min-height: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+[data-bench-split] {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--bench-columns);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+}
+
+[data-bench-split][data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+[data-bench-knife],
+[data-bench-info] {
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+[data-bench-knife] {
+  /* Keeps the scrollbar clear of the divider. */
+  margin-right: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+
+[data-bench-info] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-lumen-shell='bench'] .bench-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--bench-share) - 5px);
+  z-index: 2;
+  width: 11px;
+}
+
+/* The grip sits halfway down, where the two columns have only padding. */
+.bench-divider > span:last-child {
+  position: absolute;
+  top: 50%;
+  margin: -18px 0 0;
+  width: 12px;
+  height: 36px;
+}
+
+.bench-divider > span:last-child svg {
+  width: 10px;
+}
+
+/* The line and grip light up; a ring around a 900px strip would shout. */
+[data-lumen-shell='bench'] .bench-divider:focus-visible {
+  box-shadow: none;
+}
+
+.bench-divider:focus-visible > span:first-child {
+  width: 3px;
+}
+
+[data-resizing] > .bench-divider > span:first-child {
+  background: var(--primary);
+}
+
+[data-resizing] > .bench-divider > span:last-child {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Knife column ------------------------------------------------------- */
+
+[data-bench-knife-screen] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 100%;
+  padding: 12px 18px 16px;
+}
+
+[data-bench-knife-head] {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+[data-bench-knife-head] > div:first-of-type {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-bench-knife-head] h2,
+[data-bench-feed] > h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 640;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+[data-bench-knife-head] h2 {
+  overflow-wrap: anywhere;
+}
+
+[data-bench-knife-head] p {
+  margin: 2px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+[data-bench-tag] {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bench-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: 3px;
+}
+
+[data-bench-back] {
+  display: none;
+}
+
+[data-bench-knife-actions] {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+[data-bench-knife-actions] > :is(a, button) {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--bench-radius-sm);
+}
+
+[data-bench-knife-actions] > :is(a, button):hover {
+  background: var(--accent);
+}
+
+[data-bench-knife-actions] > button:disabled {
+  opacity: 0.45;
+}
+
+[data-bench-knife-actions] > [aria-pressed='true'] {
+  color: var(--primary);
+}
+
+[data-bench-knife-actions] > [data-filled] svg {
+  fill: currentColor;
+}
+
+[data-bench-knife-actions] svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
+
+[data-bench-photo] {
+  position: relative;
+  flex: 1 1 200px;
+  min-height: 200px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--bench-radius);
+  background: #ffffff;
+}
+
+/* Fills the well without letting the photo stretch it. */
+[data-bench-photo] > [data-lumen-photo] {
+  position: absolute;
+  inset: 0;
+}
+
+[data-bench-photo] > button {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 92%);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+[data-bench-photo] > button:last-child {
+  right: 8px;
+  left: auto;
+}
+
+[data-bench-photo]:hover > button,
+[data-bench-photo] > button:focus-visible {
+  opacity: 1;
+}
+
+[data-bench-photo] > button:hover {
+  border-color: var(--bench-line-hover);
+}
+
+[data-bench-photo] > button svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* No hover to reveal them. */
+@media (hover: none) {
+  [data-bench-photo] > button {
+    opacity: 1;
+  }
+}
+
+[data-bench-thumbs] {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+
+[data-bench-thumbs] > button {
+  flex: none;
+  width: 62px;
+  height: 42px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--bench-radius-sm);
+  background: #ffffff;
+}
+
+[data-bench-thumbs] > button:hover {
+  border-color: var(--bench-line-hover);
+}
+
+[data-bench-thumbs] > button[aria-pressed='true'] {
+  position: relative;
+  border-color: var(--primary);
+}
+
+/* Drawn above the photo, which fills the button to its corners. */
+[data-bench-thumbs] > button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--primary);
+  border-radius: calc(var(--bench-radius-sm) - 1px);
+}
+
+[data-bench-scale] {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+[data-bench-scale] > span {
+  background: var(--bench-blade);
+  border-radius: 8px 1px 1px 2px;
+}
+
+[data-bench-scale] > span:last-child {
+  background: var(--bench-handle);
+  border-radius: 1px 3px 3px 1px;
+}
+
+[data-bench-lengths] > dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 14px;
+  margin: 0;
+  padding-top: 5px;
+  font-size: 12px;
+}
+
+[data-bench-lengths] > dl > div {
+  display: flex;
+  gap: 4px;
+}
+
+[data-bench-lengths] dt {
+  color: var(--muted-foreground);
+}
+
+[data-bench-lengths] dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+[data-bench-specs] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+
+[data-bench-specs] > div {
+  min-width: 0;
+  padding: 7px 10px 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+[data-bench-specs] dt {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+[data-bench-specs] dd {
+  margin: 0;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-lumen-shell='bench']
+  :is(
+    [data-bench-family],
+    [data-bench-notes],
+    [data-pane-foot] > div,
+    [data-pane-sources]
+  )
+  > h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+[data-bench-family] > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-bench-family] > ul > li {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+[data-bench-family] > ul button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--bench-radius-sm);
+  text-align: left;
+}
+
+[data-bench-family] > ul button:hover {
+  background: var(--accent);
+}
+
+[data-bench-family] > ul button > span:first-child {
+  flex: none;
+  width: 48px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+[data-bench-family] > ul button > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-bench-family] :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-bench-family] b {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+[data-bench-family] small {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+[data-bench-family] em {
+  flex: none;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-bench-more] {
+  margin-top: 6px;
+  border-radius: 4px;
+  color: var(--bench-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+[data-bench-more]:hover {
+  text-decoration: underline;
+}
+
+[data-bench-notes] {
+  margin: 0 18px;
+  padding: 12px 0 18px;
+  border-top: 1px solid var(--border);
+}
+
+[data-bench-notes] > p {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--bench-text-soft);
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+@container (max-width: 399px) {
+  /* The name gets the full width, the actions their own line. */
+  [data-bench-knife-head] {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  [data-bench-knife-head] > div:first-of-type {
+    flex: 1 0 100%;
+  }
+  [data-bench-knife-actions] {
+    margin-left: -7px;
+  }
+}
+
+[data-bench-notes] > [data-clamped] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+@container (max-width: 359px) {
+  [data-bench-specs] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Market, maintenance and history ------------------------------------ */
+
+[data-bench-tabs] {
+  display: flex;
+  flex: none;
+  gap: 20px;
+  height: 42px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+[data-bench-tabs] > button {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-bench-tabs] > button:hover {
+  color: var(--foreground);
+}
+
+[data-bench-tabs] > button[aria-selected='true'] {
+  box-shadow: inset 0 -2px 0 var(--primary);
+  color: var(--foreground);
+}
+
+[data-bench-panel] {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 14px 18px 16px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+
+[data-knife-price-panel='pane'] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 100%;
+}
+
+[data-pane-best] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+[data-pane-best] > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+[data-pane-best] h3,
+[data-pane-where] {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+[data-pane-best] h3 + p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+[data-pane-best] strong {
+  font-size: 34px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+[data-pane-chip] {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 12px;
+}
+
+[data-pane-where] {
+  padding-top: 3px;
+}
+
+[data-pane-open] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: var(--bench-radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+[data-pane-open]:hover {
+  background: var(--accent);
+}
+
+[data-pane-open] svg {
+  width: 13px;
+  height: 13px;
+}
+
+[data-pane-chart-bar] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+[data-pane-chart-bar] > [data-price-ranges] {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--bench-radius-sm);
+  background: var(--accent);
+}
+
+[data-pane-chart-bar] > [data-price-ranges] > button {
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--bench-muted);
+  font-weight: 550;
+}
+
+[data-pane-chart-bar] > [data-price-ranges] > button[aria-checked='true'] {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+/* Takes the height the rest of the column leaves. */
+[data-pane-chart] {
+  position: relative;
+  display: grid;
+  flex: 1 1 190px;
+  place-items: center;
+  min-height: 190px;
+  color: var(--muted-foreground);
+}
+
+[data-pane-chart] > .h-full {
+  position: absolute;
+  inset: 0;
+}
+
+[data-pane-stats] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+
+[data-pane-stats] > div {
+  min-width: 0;
+}
+
+[data-pane-stats] dt,
+[data-pane-stats] dd + dd {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+[data-pane-stats] dd {
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-pane-stores] {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+[data-pane-stores] :is(th, td) {
+  height: 34px;
+  padding: 0 8px 0 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+[data-pane-stores] thead th {
+  height: auto;
+  padding-bottom: 5px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* The store name takes the free width and shortens first. */
+[data-pane-stores] :is(th, td):first-child {
+  width: 100%;
+  max-width: 0;
+  text-align: left;
+}
+
+[data-pane-stores] :is(th, td):nth-child(2) {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-pane-stores] td:nth-child(2) {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-pane-stores] td:nth-child(3) {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-pane-stores] :is(th, td):nth-child(4) {
+  padding-left: 10px;
+  text-align: left;
+}
+
+[data-pane-stores] :is(th, td):last-child {
+  padding-right: 0;
+}
+
+[data-pane-stores] [data-muted] > :is(th, td:nth-child(2)) {
+  color: var(--muted-foreground);
+}
+
+[data-pane-stores] tbody th {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-pane-stores] tbody th > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+[data-pane-stores] tbody th i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+[data-pane-stores] tbody th :is(a, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-pane-stores] tbody th a:hover,
+[data-pane-changes] a:hover {
+  text-decoration: underline;
+}
+
+[data-pane-stores] tbody th small {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+[data-pane-stores] td:last-child > span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  color: var(--muted-foreground);
+}
+
+[data-pane-stores] td:last-child button {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+[data-pane-stores] td:last-child button:not(:disabled):hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+[data-pane-stores] td:last-child [data-pane-checked] {
+  padding: 0 4px;
+}
+
+[data-pane-stores] td:last-child svg {
+  width: 13px;
+  height: 13px;
+}
+
+[data-pane-stores] [data-has-note] > * {
+  border-bottom: 0;
+}
+
+[data-pane-stores] [data-pane-note] > td {
+  width: auto;
+  max-width: none;
+  height: auto;
+  padding: 0 0 8px 16px;
+  text-align: left;
+  white-space: normal;
+}
+
+[data-pane-sources-bar] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-top: 5px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+[data-pane-sources-bar] > p {
+  flex: 1 1 160px;
+  margin: 0;
+}
+
+[data-pane-sources-bar] > p > a {
+  text-decoration: underline;
+}
+
+[data-pane-sources-bar] > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-right: -8px;
+}
+
+[data-pane-foot] {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 14px 24px;
+}
+
+[data-pane-more] > :first-child {
+  margin-top: 0;
+}
+
+[data-pane-more]:empty {
+  display: none;
+}
+
+[data-pane-foot] > div {
+  min-width: 0;
+}
+
+[data-pane-changes] > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-pane-changes] li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+[data-pane-changes] li > b {
+  flex: none;
+  width: 54px;
+}
+
+[data-pane-changes] li > span {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* A long store name shortens; the prices stay whole. */
+[data-pane-changes] li > span > :is(a, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-pane-changes] li small {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-pane-changes] :is(time, p) {
+  flex: none;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+[data-price-rule] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 28px;
+  font-size: 12px;
+}
+
+[data-price-rule] > :is(label, span:first-child) {
+  flex: 1 1 auto;
+}
+
+[data-price-rule] > input[data-slot='input'] {
+  width: 76px;
+  height: 24px;
+  padding-inline: 7px;
+  border-radius: var(--bench-radius-sm);
+  font-size: 12px;
+}
+
+[data-price-rule] > input[data-slot='input'] + input[data-slot='input'] {
+  width: 44px;
+}
+
+/* No room for the stepper, and prices are typed anyway. */
+[data-price-rule] > input[type='number'] {
+  appearance: textfield;
+}
+
+[data-price-rule] > input[type='number']::-webkit-inner-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+@container (min-width: 560px) {
+  /* Room to spare: even columns instead of packing the numbers right. */
+  [data-pane-stores] :is(th, td):first-child {
+    width: 34%;
+  }
+  [data-pane-stores] :is(th, td):not(:first-child) {
+    width: 16.5%;
+  }
+}
+
+@container (max-width: 519px) {
+  [data-pane-stores] tbody th small {
+    display: none;
+  }
+}
+
+@container (max-width: 479px) {
+  [data-pane-stats] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-pane-foot] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 419px) {
+  [data-pane-stores] :is(thead tr, [data-price-source-line]) > :nth-child(3) {
+    display: none;
+  }
+}
+
+/* Phones and the narrowest column: the store's name gets its own line. */
+@container (max-width: 399px) {
+  [data-pane-stores],
+  [data-pane-stores] tbody {
+    display: block;
+  }
+  [data-pane-stores] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-pane-stores] tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    padding-top: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  [data-pane-stores] tbody [data-has-note] {
+    border-bottom: 0;
+  }
+  [data-pane-stores] tbody tr > :is(th, td) {
+    display: flex;
+    align-items: center;
+    height: auto;
+    border-bottom: 0;
+  }
+  [data-pane-stores] tbody tr > :is(th, td):first-child {
+    grid-column: 1 / -1;
+    width: auto;
+    max-width: none;
+  }
+  [data-pane-stores] tbody tr > td:nth-child(2) {
+    padding-left: 16px;
+  }
+  [data-pane-stores] [data-price-source-line] > :nth-child(3) {
+    display: none;
+  }
+}
+
+/* Nothing open: the latest price changes ------------------------------ */
+
+[data-bench-feed] {
+  height: 100%;
+  padding: 18px 24px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+  container-type: inline-size;
+}
+
+[data-bench-feed='empty'] {
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+[data-bench-feed] > p {
+  margin: 3px 0 12px;
+  color: var(--muted-foreground);
+}
+
+[data-bench-feed] > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-bench-feed] li {
+  border-bottom: 1px solid var(--border);
+}
+
+[data-bench-feed] li > button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 7px 6px;
+  border-radius: var(--bench-radius-sm);
+  text-align: left;
+}
+
+[data-bench-feed] li > button:hover {
+  background: var(--accent);
+}
+
+[data-bench-feed] [data-bench-thumb] {
+  width: 66px;
+  height: 42px;
+}
+
+[data-bench-feed-name] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+[data-bench-feed-name] > :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-bench-feed-name] > b {
+  font-weight: 600;
+}
+
+[data-bench-feed-name] > small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+[data-bench-feed-price] {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-bench-feed-price] > small {
+  color: var(--muted-foreground);
+  font-size: inherit;
+}
+
+[data-bench-feed] li > button > b {
+  flex: none;
+  width: 62px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+[data-bench-feed] time {
+  flex: none;
+  width: 84px;
+  color: var(--muted-foreground);
+  text-align: right;
+}
+
+@container (max-width: 519px) {
+  [data-bench-feed] time,
+  [data-bench-feed-price] > small {
+    display: none;
+  }
+}
+
+/* Below 1024px the knife and its market stack into one page. ---------- */
+
+@media (max-width: 1023px) {
+  [data-bench-split] {
+    display: block;
+    height: auto;
+  }
+  [data-bench-knife] {
+    margin-right: 0;
+    overflow: visible;
+  }
+  [data-bench-knife-screen] {
+    min-height: 0;
+  }
+  [data-bench-photo] {
+    flex: none;
+    height: clamp(220px, 42vw, 420px);
+  }
+  [data-bench-info] {
+    border-top: 1px solid var(--border);
+  }
+  [data-bench-panel] {
+    flex: none;
+    overflow: visible;
+  }
+  [data-bench-tabs] {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--background);
+  }
+  [data-pane-chart] {
+    flex: none;
+    height: 240px;
+  }
+}
+
+/* Phones: the list fills the screen until a knife opens. -------------- */
+
+@media (max-width: 767px) {
+  html[data-theme-variant='bench']
+    [data-lumen-shell='bench']
+    > [data-workspace-body] {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-bench-sidebar] {
+    flex: 1 1 0;
+    border-right: 0;
+  }
+  [data-bench-page='other'] [data-bench-sidebar],
+  [data-bench-open] [data-bench-sidebar] {
+    flex: none;
+    border-bottom: 1px solid var(--border);
+  }
+  [data-bench-page='other'] [data-bench-sidebar],
+  [data-bench-open] [data-bench-sidebar] {
+    padding-bottom: 6px;
+  }
+  :is([data-bench-page='other'], [data-bench-open])
+    :is([data-bench-find], [data-bench-list]) {
+    display: none;
+  }
+  html[data-theme-variant='bench']
+    [data-lumen-shell='bench'][data-bench-page='collection']:not(
+      [data-bench-open]
+    )
+    > [data-workspace-body]
+    > main {
+    display: none;
+  }
+  [data-bench-sections] > a {
+    height: 40px;
+  }
+  [data-bench-sections] svg {
+    width: 19px;
+    height: 19px;
+  }
+  /* iOS zooms the page into fields with smaller text. */
+  [data-bench-search] > input {
+    height: 42px;
+    font-size: 16px;
+  }
+  [data-bench-chips] > button {
+    height: 30px;
+    padding: 0 12px;
+  }
+  [data-bench-crumb] {
+    visibility: hidden;
+  }
+  [data-bench-actions] #studio-header-actions svg {
+    width: 15px;
+    height: 15px;
+  }
+  [data-bench-knife-head] {
+    flex-wrap: wrap;
+  }
+  [data-bench-back] {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    color: var(--bench-ink);
+    font-weight: 600;
+  }
+  [data-bench-back] svg {
+    width: 16px;
+    height: 16px;
+  }
+  [data-bench-knife-head] > div:first-of-type {
+    flex: 1 0 100%;
+    order: 1;
+  }
+  [data-bench-knife-actions] > :is(a, button) {
+    width: 36px;
+    height: 36px;
+  }
+  [data-bench-knife-actions] > [data-bench-close] {
+    display: none;
+  }
+  [data-pane-stores] :is(th, td) {
+    height: 40px;
+  }
+  [data-pane-stores] thead th {
+    height: auto;
+  }
+  [data-pane-stores] td:last-child button {
+    min-width: 34px;
+    height: 34px;
+  }
+  [data-price-rule] {
+    min-height: 40px;
+  }
+  [data-price-rule] > input[data-slot='input'] {
+    width: 104px;
+    height: 34px;
+    font-size: 16px;
+  }
+  [data-price-rule] > input[data-slot='input'] + input[data-slot='input'] {
+    width: 60px;
+  }
+}
+
+/* Studio's own buttons leave no room for the label; it stays for readers. */
+@media (max-width: 399px) {
+  [data-bench-add] > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  [data-bench-actions] > [data-bench-add] {
+    padding: 0 8px;
+  }
+}
+
+@media print {
+  html[data-theme-variant='bench']
+    [data-lumen-shell='bench']
+    > [data-workspace-body] {
+    display: block;
+  }
+  html[data-theme-variant='bench']
+    [data-lumen-shell='bench'][data-bench-page]
+    > [data-workspace-body]
+    > main#bench-content {
+    display: block;
+    overflow: visible;
+  }
+  [data-bench-head],
+  [data-bench-sidebar],
+  [data-bench-knife-actions],
+  .bench-divider {
+    display: none;
+  }
+  [data-bench-split] {
+    display: block;
+    height: auto;
+  }
+  :is([data-bench-knife], [data-bench-panel], [data-bench-feed]) {
+    height: auto;
+    overflow: visible;
+  }
+}

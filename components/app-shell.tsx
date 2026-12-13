@@ -11,6 +11,7 @@ import { AlloyShell } from '@/components/alloy-shell'
 import { AtriumShell } from '@/components/atrium/atrium-shell'
 import { ShelfShell } from '@/components/shelf/shelf-shell'
 import { LedgerShell } from '@/components/ledger/ledger-shell'
+import { BenchShell } from '@/components/bench/bench-shell'
 import { GlobalKnifeSearch } from '@/components/global-knife-search'
 import { WorkspaceFooter } from '@/components/workspace-footer'
 import { useKnives } from '@/components/providers/knives-provider'
@@ -33,6 +34,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
   if (themeStyle === 'ledger') {
     return <LedgerShell>{children}</LedgerShell>
+  }
+  if (themeStyle === 'bench') {
+    return <BenchShell>{children}</BenchShell>
   }
   if (!isModernThemeFamily(themeStyle)) {
     return (

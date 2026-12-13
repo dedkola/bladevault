@@ -4,11 +4,11 @@ On a Mac use **⌘**; on Windows and Linux use **Ctrl**. Single-key shortcuts wo
 
 ## Everywhere
 
-| Keys                | What it does                                                                                             |
-| ------------------- | -------------------------------------------------------------------------------------------------------- |
-| **⌘K** / **Ctrl+K** | Open search for any knife. In Shelf it opens the command palette; in Ledger it jumps to the list filter. |
-| **/**               | Focus the search field. On Collection and Compare it focuses the page's own search.                      |
-| **Escape**          | Close search, a dialog, or a menu. In a search field, clear the text.                                    |
+| Keys                | What it does                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **⌘K** / **Ctrl+K** | Open search for any knife. In Shelf it opens the command palette; in Ledger it jumps to the list filter, and in Bench to the sidebar search. |
+| **/**               | Focus the search field. On Collection and Compare it focuses the page's own search.                                                          |
+| **Escape**          | Close search, a dialog, or a menu. In a search field, clear the text.                                                                        |
 
 ## Collection
 
@@ -29,6 +29,16 @@ On a Mac use **⌘**; on Windows and Linux use **Ctrl**. Single-key shortcuts wo
 | **/** or **⌘K** | Focus the list filter.                  |
 
 The arrow keys step through the list only while the list has focus, so they still scroll the document pane.
+
+## Bench style
+
+| Keys               | What it does                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| **/** or **⌘K**    | Focus the sidebar search.                                                          |
+| **Enter**          | In the search field, open the first match.                                         |
+| **↓** / **↑**      | In the search field on Collection, open the next or previous knife.                |
+| **←** / **→**      | On the divider, resize the knife and market columns; **Shift** takes bigger steps. |
+| **Home** / **End** | On the divider, move it to its limits.                                             |
 
 ## Atrium style
 
@@ -66,6 +76,6 @@ In an open knife sheet:
 
 ## Related
 
-- [Customize cards and collection appearance](../guides/customize-appearance.md) — switch to Ledger, Atrium, or Shelf.
+- [Customize cards and collection appearance](../guides/customize-appearance.md) — switch to Ledger, Atrium, Shelf, or Bench.
 - [Search, filter, and sort your collection](../guides/search-and-filter.md)
 - [Keep notes on a knife](../guides/notes.md)

@@ -226,6 +226,7 @@ const themeStyleLabels: Record<ThemeStyle, { name: string; note: string }> = {
   atrium: { name: 'Atrium', note: 'Gallery & dock' },
   shelf: { name: 'Shelf', note: 'Ivory & oxblood' },
   ledger: { name: 'Ledger', note: 'Green-bar ledger' },
+  bench: { name: 'Bench', note: 'Knife beside market' },
 }
 
 const START_PAGE_LABELS: Record<StartPage, string> = {

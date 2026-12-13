@@ -524,14 +524,26 @@ function MarkerSwatch({
  * plus notes on what the chart leaves out: where tracking began when the
  * range reaches back further, and stores priced in another currency.
  */
-export function ChartLegend({ history }: { history: KnifeHistory }) {
+export function ChartLegend({
+  history,
+  storesOnly = false,
+}: {
+  history: KnifeHistory
+  /** Only the stores' dots and what the chart leaves out. */
+  storesOnly?: boolean
+}) {
   const currency = chartCurrency(history)
   const hiddenNote = hiddenCurrencyNote(hiddenCurrencies(history, currency))
   const fitted =
-    history.chartStart !== null && history.chartStart !== history.rangeStart
+    !storesOnly &&
+    history.chartStart !== null &&
+    history.chartStart !== history.rangeStart
   const kinds = new Set(
     history.events
-      .filter((event) => event.type === 'price' && event.currency === currency)
+      .filter(
+        (event) =>
+          !storesOnly && event.type === 'price' && event.currency === currency,
+      )
       .map((event) => event.kind),
   )
   const trends = historyChartTrends(history, currency)
@@ -563,7 +575,7 @@ export function ChartLegend({ history }: { history: KnifeHistory }) {
         </div>
       ) : null}
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
-        {trends ? (
+        {trends && !storesOnly ? (
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
@@ -595,7 +607,9 @@ export function ChartLegend({ history }: { history: KnifeHistory }) {
         {kinds.has('increase') ? (
           <MarkerSwatch kind="increase" label="Increase" />
         ) : null}
-        {history.stats?.lowest && history.stats.currency === currency ? (
+        {!storesOnly &&
+        history.stats?.lowest &&
+        history.stats.currency === currency ? (
           <MarkerSwatch
             kind="low"
             label={

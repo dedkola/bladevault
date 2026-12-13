@@ -71,6 +71,12 @@ import {
   type SolveTarget,
 } from './solve-in-browser'
 import { PriceAlertRules } from './price-alert-rules'
+import {
+  PaneBestPrice,
+  PaneChanges,
+  PaneStats,
+  PaneStores,
+} from './knife-price-pane'
 
 const MODE_LABEL = { auto: 'Auto', on: 'Always monitor', off: 'Never monitor' }
 
@@ -521,6 +527,8 @@ export function KnifePricePanel({
   onChanged,
   focusSourceId,
   onAnswered,
+  monthChange = null,
+  sourceMonthChanges,
 }: {
   knifeId: string
   /** A doubted store link to ask about first (a deep link from the Inbox). */
@@ -528,16 +536,21 @@ export function KnifePricePanel({
   /** An answer to AI's doubt went through; the panel may close after it. */
   onAnswered?: (text: string) => void
   /** page: the phone sheet; inline: opened under a price table row; tab: a
-   *  knife's Market tab. */
-  variant: 'page' | 'tab' | 'inline'
+   *  knife's Market tab; pane: the market column beside an open knife
+   *  (Bench), which fills its height. */
+  variant: 'page' | 'tab' | 'inline' | 'pane'
   onClose?: () => void
   onChanged?: () => void
+  /** pane: change of the best price over 30 days, as a share. */
+  monthChange?: number | null
+  /** pane: the same for each store link, by source id. */
+  sourceMonthChanges?: ReadonlyMap<number, number>
 }) {
   const inline = variant === 'inline'
   // The chart range is remembered per browser, separately for each place;
   // the price table's sheet and inline details share one.
   const [range, setRange] = useStoredValue<HistoryRange>(
-    `bladevault.priceDrops.range.${variant === 'tab' ? 'tab' : 'page'}`,
+    `bladevault.priceDrops.range.${variant === 'tab' || variant === 'pane' ? variant : 'page'}`,
     variant === 'tab' ? '1m' : '3m',
     (raw) =>
       (HISTORY_RANGES as readonly (string | null)[]).includes(raw)
@@ -689,6 +702,21 @@ export function KnifePricePanel({
       : null
   const queued = new Set(watch?.queuedSourceIds ?? [])
   const enabledSources = watch?.sources.filter((source) => source.enabled) ?? []
+  const checkSource = (source: PriceSourceView) =>
+    void startCheck({ scope: 'source', id: source.id })
+  const solveSource = (source: PriceSourceView) =>
+    setSolveTarget({
+      sourceId: source.id,
+      url: source.url,
+      storeName: source.storeName,
+      status: source.status,
+    })
+  const openCheckHistory = (source: PriceSourceView) =>
+    setHistoryTarget({ sourceId: source.id, storeName: source.storeName })
+  const onPaused = () => {
+    setVersion((value) => value + 1)
+    onChanged?.()
+  }
   const sourceLine = (source: PriceSourceView) => (
     <SourceLine
       key={source.id}
@@ -697,25 +725,10 @@ export function KnifePricePanel({
       queued={queued.has(source.id)}
       now={now}
       canSolve={canSolve}
-      onCheck={() => void startCheck({ scope: 'source', id: source.id })}
-      onSolve={() =>
-        setSolveTarget({
-          sourceId: source.id,
-          url: source.url,
-          storeName: source.storeName,
-          status: source.status,
-        })
-      }
-      onHistory={() =>
-        setHistoryTarget({
-          sourceId: source.id,
-          storeName: source.storeName,
-        })
-      }
-      onPaused={() => {
-        setVersion((value) => value + 1)
-        onChanged?.()
-      }}
+      onCheck={() => checkSource(source)}
+      onSolve={() => solveSource(source)}
+      onHistory={() => openCheckHistory(source)}
+      onPaused={onPaused}
     />
   )
   // Stores Other stores searched without finding this knife; the store
@@ -749,6 +762,223 @@ export function KnifePricePanel({
       </span>
     </div>
   ) : null
+
+  const reviews = (
+    <>
+      {doubted.map((source) => (
+        <section
+          key={source.id}
+          data-price-review={source.id}
+          aria-label={`Check the ${storeLabel(source.storeName)} link`}
+          className="rounded-lg border border-amber-300/70 bg-amber-50/40 p-3 dark:border-amber-700/60 dark:bg-amber-950/20"
+        >
+          <SourceReviewCard
+            review={source.review ?? null}
+            knifeId={knifeId}
+            sourceId={source.id}
+            storeName={source.storeName}
+            url={source.url}
+            priceMinor={source.lastPriceMinor}
+            currency={source.lastCurrency}
+            origin={source.origin}
+            lastError={source.lastError}
+            busy={reviewBusy}
+            onAction={(request) => void answerReview(request)}
+          />
+        </section>
+      ))}
+      {reviewNotice ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {reviewNotice}
+        </p>
+      ) : null}
+    </>
+  )
+  const editor = (
+    <div
+      id={manageId}
+      data-price-manage-sources
+      className="rounded-lg border border-[var(--bladevault-line)] p-3"
+    >
+      <PriceWatchEditor
+        knifeId={knifeId}
+        onChanged={() => setVersion((value) => value + 1)}
+      />
+    </div>
+  )
+  const otherListings = (
+    <>
+      {variantSources.length && !managing ? (
+        <div data-price-variants className="mt-3">
+          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+            <span
+              className={LABEL}
+              title="The same model with another handle, steel or colour, found by Other stores. Checked with their own history; not part of this knife’s price or alerts."
+            >
+              Other variants
+            </span>
+            {variantBest ? (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                from {money(variantBest.priceMinor, currency)}
+              </span>
+            ) : null}
+          </div>
+          <ul>{variantSources.map(sourceLine)}</ul>
+        </div>
+      ) : null}
+      {canSolve === false &&
+      watch?.sources.some((source) =>
+        ['blocked', 'failed', 'price_unavailable'].includes(source.status),
+      ) ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {SOLVE_UNAVAILABLE_TEXT}
+        </p>
+      ) : null}
+      {searchedElsewhere.length && !managing ? (
+        <div data-price-other-stores className="mt-3">
+          <div className={cn('mb-1', LABEL)}>Other stores</div>
+          <KnifeStoresList entries={searchedElsewhere} now={now} />
+        </div>
+      ) : null}
+    </>
+  )
+  const dialogs = (
+    <>
+      <SolveInBrowserDialog
+        target={solveTarget}
+        onClose={() => setSolveTarget(null)}
+        onSolved={() => setVersion((value) => value + 1)}
+      />
+      <CheckHistoryDialog
+        target={historyTarget}
+        onClose={() => setHistoryTarget(null)}
+      />
+    </>
+  )
+
+  if (variant === 'pane') {
+    const reason = watch ? REASON_TEXT[watch.eligibility.reason] : ''
+    return (
+      <div data-knife-price-panel="pane">
+        {reviews}
+        <PaneBestPrice
+          knifeId={knifeId}
+          best={best}
+          currency={currency}
+          stats={stats}
+          monthChange={monthChange}
+          sources={watch ? ownSources : null}
+          otherCurrency={otherCurrency}
+          paidCurrency={paid?.currency ?? null}
+        />
+        <div data-pane-chart-bar>
+          <RangeButtons value={range} onChange={setRange} />
+          {history ? <ChartLegend history={history} storesOnly /> : null}
+        </div>
+        <div data-pane-chart>
+          {historyState.status === 'error' ? (
+            <p className="text-xs text-destructive">{historyState.message}</p>
+          ) : history ? (
+            <PriceHistoryChart history={history} className="h-full" />
+          ) : (
+            <Loader2 className="size-4 animate-spin" aria-label="Loading" />
+          )}
+        </div>
+        <PaneStats
+          stats={stats}
+          paid={paid}
+          stores={
+            watch ? ownSources.filter((source) => source.enabled).length : null
+          }
+        />
+        <div data-pane-sources>
+          {managing ? (
+            editor
+          ) : ownSources.length ? (
+            <PaneStores
+              knifeId={knifeId}
+              sources={ownSources}
+              currency={currency}
+              monthChanges={sourceMonthChanges}
+              queued={queued}
+              now={now}
+              canSolve={canSolve}
+              onCheck={checkSource}
+              onSolve={solveSource}
+              onHistory={openCheckHistory}
+              onPaused={onPaused}
+            />
+          ) : null}
+          <div data-pane-sources-bar>
+            <p>
+              {reason && reason[0].toUpperCase() + reason.slice(1)}
+              {watch?.eligibility.reason === 'out_of_scope' ||
+              watch?.eligibility.reason === 'monitored_collection' ? (
+                <>
+                  {' · '}
+                  <Link href="/settings?tab=prices">Change</Link>
+                </>
+              ) : null}
+            </p>
+            <div>
+              {enabledSources.length && !managing ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={pending}
+                  onClick={() =>
+                    void startCheck({ scope: 'knife', id: knifeId })
+                  }
+                >
+                  {pending ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <RefreshCw className="size-3" />
+                  )}
+                  Check all
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                aria-expanded={managing}
+                aria-controls={manageId}
+                onClick={() => setManaging((value) => !value)}
+              >
+                Manage sources
+                <ChevronDown
+                  className={cn(
+                    'size-3 transition-transform',
+                    managing && 'rotate-180',
+                  )}
+                />
+              </Button>
+              <PriceExportButton knifeId={knifeId} />
+            </div>
+          </div>
+          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        </div>
+        <div data-pane-foot>
+          <PaneChanges events={history?.events ?? null} now={now} />
+          {watch ? (
+            <PriceAlertRules
+              compact
+              watch={watch}
+              busy={saving}
+              onChange={(alerts) => void saveWatch({ alerts })}
+              onUnmuteSource={(id) =>
+                void saveWatch({ update: [{ id, muteDays: 0 }] })
+              }
+            />
+          ) : null}
+        </div>
+        <div data-pane-more>{otherListings}</div>
+        {dialogs}
+      </div>
+    )
+  }
 
   return (
     <div data-knife-price-panel={variant} className="space-y-3">
@@ -792,33 +1022,7 @@ export function KnifePricePanel({
         </div>
       ) : null}
 
-      {doubted.map((source) => (
-        <section
-          key={source.id}
-          data-price-review={source.id}
-          aria-label={`Check the ${storeLabel(source.storeName)} link`}
-          className="rounded-lg border border-amber-300/70 bg-amber-50/40 p-3 dark:border-amber-700/60 dark:bg-amber-950/20"
-        >
-          <SourceReviewCard
-            review={source.review ?? null}
-            knifeId={knifeId}
-            sourceId={source.id}
-            storeName={source.storeName}
-            url={source.url}
-            priceMinor={source.lastPriceMinor}
-            currency={source.lastCurrency}
-            origin={source.origin}
-            lastError={source.lastError}
-            busy={reviewBusy}
-            onAction={(request) => void answerReview(request)}
-          />
-        </section>
-      ))}
-      {reviewNotice ? (
-        <p role="status" className="text-xs text-muted-foreground">
-          {reviewNotice}
-        </p>
-      ) : null}
+      {reviews}
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
@@ -990,16 +1194,7 @@ export function KnifePricePanel({
             </div>
           </div>
           {managing ? (
-            <div
-              id={manageId}
-              data-price-manage-sources
-              className="rounded-lg border border-[var(--bladevault-line)] p-3"
-            >
-              <PriceWatchEditor
-                knifeId={knifeId}
-                onChanged={() => setVersion((value) => value + 1)}
-              />
-            </div>
+            editor
           ) : ownSources.length ? (
             <ul>{ownSources.map(sourceLine)}</ul>
           ) : (
@@ -1007,38 +1202,7 @@ export function KnifePricePanel({
               No product URLs yet. Add one under Manage sources.
             </p>
           )}
-          {variantSources.length && !managing ? (
-            <div data-price-variants className="mt-3">
-              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-                <span
-                  className={LABEL}
-                  title="The same model with another handle, steel or colour, found by Other stores. Checked with their own history; not part of this knife’s price or alerts."
-                >
-                  Other variants
-                </span>
-                {variantBest ? (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    from {money(variantBest.priceMinor, currency)}
-                  </span>
-                ) : null}
-              </div>
-              <ul>{variantSources.map(sourceLine)}</ul>
-            </div>
-          ) : null}
-          {canSolve === false &&
-          watch?.sources.some((source) =>
-            ['blocked', 'failed', 'price_unavailable'].includes(source.status),
-          ) ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              {SOLVE_UNAVAILABLE_TEXT}
-            </p>
-          ) : null}
-          {searchedElsewhere.length && !managing ? (
-            <div data-price-other-stores className="mt-3">
-              <div className={cn('mb-1', LABEL)}>Other stores</div>
-              <KnifeStoresList entries={searchedElsewhere} now={now} />
-            </div>
-          ) : null}
+          {otherListings}
         </div>
 
         {history && history.events.length ? (
@@ -1079,15 +1243,7 @@ export function KnifePricePanel({
           <PriceExportButton knifeId={knifeId} />
         </div>
       )}
-      <SolveInBrowserDialog
-        target={solveTarget}
-        onClose={() => setSolveTarget(null)}
-        onSolved={() => setVersion((value) => value + 1)}
-      />
-      <CheckHistoryDialog
-        target={historyTarget}
-        onClose={() => setHistoryTarget(null)}
-      />
+      {dialogs}
     </div>
   )
 }

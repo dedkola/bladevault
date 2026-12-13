@@ -66,7 +66,7 @@ Disable the preference to follow each view's normal order. This changes ordering
 
 In **Settings → Appearance → Theme**:
 
-1. Under **Style**, pick one of twelve styles. Each one has a preview swatch and a short note.
+1. Under **Style**, pick one of thirteen styles. Each one has a preview swatch and a short note.
 2. Under **Color mode**, choose **Light** or **Dark**. A few styles have a single color mode, and Settings says so.
 3. Under **Preferences → Time format**, choose **12-hour** or **24-hour**.
    ![The Theme, Color mode, and Time format controls in Settings → Appearance](../images/customize-appearance-theme-time.png)
@@ -85,6 +85,9 @@ In **Settings → Appearance → Theme**:
 | **Atrium**   | Gallery and dock        | Its own photo gallery with a dock, light only. **j**/**k** step through knives and **←**/**→** through photos.      |
 | **Shelf**    | Ivory and oxblood       | Its own shell with a **⌘K**/**Ctrl+K** command palette.                                                             |
 | **Ledger**   | Green-bar ledger        | A list with a document pane, driven by the keyboard (see [Keyboard shortcuts](../reference/keyboard-shortcuts.md)). |
+| **Bench**    | Knife beside market     | Three columns on one screen, light only: a search list of every knife, the open knife, and its market.              |
+
+In Bench the list on the left stays on every page. Pick a knife to open it next to **Market**, **Maintenance**, and **History**; close it to see the latest price changes. Drag the divider between the knife and its market to give either one more room, or focus it and press **←**/**→**; double-click it to go back to the default. The browser remembers the width. On narrow windows the two columns stack.
 
 To try styles quickly, use the theme button in the footer: it lists every style and switches at once.
 

@@ -36,16 +36,16 @@ See [Back up and restore your vault](../guides/back-up-and-restore-your-vault.md
 
 ## Appearance
 
-| Option                       | Default                      | What it does                                                                           |
-| ---------------------------- | ---------------------------- | -------------------------------------------------------------------------------------- |
-| **Style**                    | Classic                      | One of twelve styles, from Classic to Ledger.                                          |
-| **Color mode**               | Light                        | Light or dark. Lumen, Espresso, and Atrium are light only; Phosphor is dark only.      |
-| **Start page**               | Insights                     | Insights, Studio, Collection, Wishlist, or Price Drops.                                |
-| **Measurement units**        | Imperial                     | Imperial (in, oz), Metric (mm, g), or Both.                                            |
-| **Time format**              | 12-hour                      | 12-hour or 24-hour.                                                                    |
-| **Keep pinned knives first** | On                           | Pinned knives lead Insights, Collection, and Compare.                                  |
-| **Card fields**              | Blade style, handle material | The details shown on collection cards, including **Care status** and **Market price**. |
-| **Pinned item fields**       | Steel, blade length          | The details under pinned knives in the sidebar.                                        |
+| Option                       | Default                      | What it does                                                                             |
+| ---------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
+| **Style**                    | Classic                      | One of thirteen styles, from Classic to Bench.                                           |
+| **Color mode**               | Light                        | Light or dark. Lumen, Espresso, Atrium, and Bench are light only; Phosphor is dark only. |
+| **Start page**               | Insights                     | Insights, Studio, Collection, Wishlist, or Price Drops.                                  |
+| **Measurement units**        | Imperial                     | Imperial (in, oz), Metric (mm, g), or Both.                                              |
+| **Time format**              | 12-hour                      | 12-hour or 24-hour.                                                                      |
+| **Keep pinned knives first** | On                           | Pinned knives lead Insights, Collection, and Compare.                                    |
+| **Card fields**              | Blade style, handle material | The details shown on collection cards, including **Care status** and **Market price**.   |
+| **Pinned item fields**       | Steel, blade length          | The details under pinned knives in the sidebar.                                          |
 
 See [Customize cards and collection appearance](../guides/customize-appearance.md).
 

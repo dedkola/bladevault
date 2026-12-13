@@ -63,13 +63,13 @@ Catalog your knives, watch their prices across stores, ask AI about your collect
 - **Maintain:** Log cleaning, lubrication, sharpening, stropping, and disassembly with dated notes and sharpening details. Care reminders tell you when a knife is due, with a **Coming up** list of the next deadlines and per-knife intervals. Each knife's History tab links maintenance, notes, and record changes to their log entries.
 - **Understand:** Explore the collection's total value in USD, makers, materials, dimensions, completeness, and activity through collection insights, including a calendar activity map and a History timeline with a year in review. Modern-layout styles add monthly additions for the last 12 months and blade, overall-length, weight, and thickness distributions. Open chart details to inspect matching knives or print the Overview as a report.
 - **Earn achievements:** Unlock 100 badges in four tiers as the collection grows, see them in the **Trophy case** on Insights, and climb collector ranks from **Rookie** to **Jedi Collector**.
-- **Personalize:** Pick one of [twelve styles](#styles), light or dark color mode, metric, imperial, or both measurement units, time format, pinned ordering, and the page BladeVault opens on: **Insights**, **Studio**, **Collection**, **Wishlist**, or **Price Drops**.
+- **Personalize:** Pick one of [thirteen styles](#styles), light or dark color mode, metric, imperial, or both measurement units, time format, pinned ordering, and the page BladeVault opens on: **Insights**, **Studio**, **Collection**, **Wishlist**, or **Price Drops**.
 - **Connect:** Use [MCP](#model-context-protocol-mcp) from Claude Code, Claude Desktop, Codex, Cursor, or LM Studio to search your collection and read price history, and, with write access on, add knives and photos, update records, and log maintenance.
 - **Keep control:** Store your vault locally in SQLite, create portable ZIP backups, and optionally back up to your own Google Drive or Dropbox.
 
 ## Styles
 
-BladeVault ships twelve styles. Switch them in **Settings → Appearance**, or pick one from the theme button in the footer, which shows every style. The light/dark button next to it switches color mode in styles that have both.
+BladeVault ships thirteen styles. Switch them in **Settings → Appearance**, or pick one from the theme button in the footer, which shows every style. The light/dark button next to it switches color mode in styles that have both.
 
 | Style        | Layout  | Color mode    | Character                                                                                    |
 | ------------ | ------- | ------------- | -------------------------------------------------------------------------------------------- |
@@ -85,6 +85,7 @@ BladeVault ships twelve styles. Switch them in **Settings → Appearance**, or p
 | **Atrium**   | Atrium  | Light only    | A photo gallery with a floating dock and a slide-over knife sheet                            |
 | **Shelf**    | Shelf   | Light or dark | A collector's catalogue with shelves, a full-screen focus view, and a ⌘K command palette     |
 | **Ledger**   | Ledger  | Light or dark | An account book: header tabs, a grouped list beside a knife document, and keyboard shortcuts |
+| **Bench**    | Bench   | Light only    | Search, the open knife, and its market side by side, with a divider you can drag             |
 
 [Download the latest release](https://github.com/dedkola/bladevault/releases/latest) or browse the [full release history](https://github.com/dedkola/bladevault/releases).
 
