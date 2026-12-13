@@ -42,7 +42,7 @@ export function moneyMajor(amount: number | null, currency: string | null) {
 export function relativeTime(
   iso: string | null,
   now = Date.now(),
-  style: 'long' | 'short' = 'long',
+  style: 'long' | 'short' | 'narrow' = 'long',
 ): string {
   if (!iso) return ''
   const seconds = Math.round((Date.parse(iso) - now) / 1000)

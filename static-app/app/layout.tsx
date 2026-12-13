@@ -4,6 +4,13 @@ import localFont from 'next/font/local'
 import '@/app/globals.css'
 import '@/app/alloy.css'
 import '@/app/classic.css'
+import '@/app/modern-variants.css'
+import '@/app/forge.css'
+import '@/app/lumen-shells.css'
+import '@/app/atrium.css'
+import '@/app/shelf.css'
+import '@/app/ledger.css'
+import '@/app/bench.css'
 import './styles.css'
 
 const sans = Geist({ subsets: ['latin'], variable: '--font-sans' })

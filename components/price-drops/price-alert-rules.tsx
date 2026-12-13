@@ -34,11 +34,13 @@ function RuleSwitch({
   disabled,
   onCheckedChange,
   'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
 }: {
   checked: boolean
   disabled?: boolean
   onCheckedChange: (checked: boolean) => void
   'aria-label': string
+  'aria-describedby'?: string
 }) {
   return (
     <button
@@ -46,6 +48,7 @@ function RuleSwitch({
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
@@ -74,6 +77,7 @@ export function PriceAlertRules({
   busy,
   onChange,
   onUnmuteSource,
+  compact = false,
   className,
 }: {
   watch: PriceWatchView
@@ -81,6 +85,8 @@ export function PriceAlertRules({
   onChange: (alerts: PriceAlertRulesUpdate) => void
   /** Ends a store mute set from the Inbox. */
   onUnmuteSource?: (sourceId: number) => void
+  /** One line per rule; the explanations move to tooltips. */
+  compact?: boolean
   className?: string
 }) {
   const id = useId()
@@ -126,6 +132,114 @@ export function PriceAlertRules({
     }
   }
 
+  const muteNote =
+    'Checks and history continue; no new Inbox or desktop messages.'
+  const targetNote = target
+    ? `Drops notify only at ${formatMoney(target.minor, target.currency)} or less; reaching it always notifies. Stores in other currencies are not compared.`
+    : 'Leave empty to be notified about any drop above the minimum change.'
+  const belowPaidNote = paid
+    ? `Drops notify only under ${paid.currency ? formatMoney(toMinorUnits(paid.amount, paid.currency), paid.currency) : paid.amount}. Stores in other currencies are not compared.`
+    : 'Needs a regular price on the knife; until then drops notify as usual.'
+  const targetFields = (
+    <>
+      <Input
+        id={`${id}-target`}
+        type="number"
+        inputMode="decimal"
+        min={0}
+        step="any"
+        placeholder={compact ? 'Any drop' : 'Any price'}
+        aria-describedby={compact ? `${id}-target-note` : undefined}
+        value={shownAmount}
+        disabled={busy || alerts.muted}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commitTarget}
+        onKeyDown={onKeyDown}
+        className="h-8 w-32 bg-background/80 text-right tabular-nums"
+      />
+      <Input
+        aria-label="Target price currency"
+        value={shownCurrency}
+        maxLength={3}
+        disabled={busy || alerts.muted}
+        onChange={(event) => setCurrency(event.target.value.toUpperCase())}
+        onBlur={commitTarget}
+        onKeyDown={onKeyDown}
+        className="h-8 w-16 bg-background/80 uppercase"
+      />
+    </>
+  )
+  const clearTarget = () => {
+    setDraft(null)
+    setCurrency(null)
+    onChange({ targetPrice: null })
+  }
+  const mutedStores = mutedSources.length ? (
+    <ul className="space-y-1">
+      {mutedSources.map((source) => (
+        <li
+          key={source.id}
+          className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+        >
+          <BellOff className="size-3" aria-hidden="true" />
+          {source.storeName} muted until {formatDay(source.notifyMutedUntil!)}
+          {onUnmuteSource ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              disabled={busy}
+              onClick={() => onUnmuteSource(source.id)}
+            >
+              Unmute
+            </Button>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  ) : null
+
+  if (compact)
+    return (
+      <div data-price-alert-rules="compact" className={className}>
+        <h3>Alerts for this knife</h3>
+        <div data-price-rule title={targetNote}>
+          <label htmlFor={`${id}-target`}>Target price</label>
+          <span id={`${id}-target-note`} className="sr-only">
+            {targetNote}
+          </span>
+          {targetFields}
+        </div>
+        <div data-price-rule title={belowPaidNote}>
+          <span>Only below regular price</span>
+          <span id={`${id}-below-paid-note`} className="sr-only">
+            {belowPaidNote}
+          </span>
+          <RuleSwitch
+            aria-label="Only below regular price"
+            aria-describedby={`${id}-below-paid-note`}
+            checked={alerts.belowPaid}
+            disabled={busy || alerts.muted}
+            onCheckedChange={(checked) => onChange({ belowPaid: checked })}
+          />
+        </div>
+        <div data-price-rule title={muteNote}>
+          <span>Mute this knife</span>
+          <span id={`${id}-mute-note`} className="sr-only">
+            {muteNote}
+          </span>
+          <RuleSwitch
+            aria-label="Mute this knife"
+            aria-describedby={`${id}-mute-note`}
+            checked={alerts.muted}
+            disabled={busy}
+            onCheckedChange={(checked) => onChange({ muted: checked })}
+          />
+        </div>
+        {mutedStores}
+      </div>
+    )
+
   return (
     <div data-price-alert-rules className={cn('space-y-2.5', className)}>
       <span className="text-[10px] xl:text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
@@ -137,7 +251,7 @@ export function PriceAlertRules({
             Mute this knife
           </span>
           <span className="block text-xs text-muted-foreground">
-            Checks and history continue; no new Inbox or desktop messages.
+            {muteNote}
           </span>
         </span>
         <RuleSwitch
@@ -159,53 +273,20 @@ export function PriceAlertRules({
             Target price
           </label>
           <div className="flex items-center gap-2">
-            <Input
-              id={`${id}-target`}
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="any"
-              placeholder="Any price"
-              value={shownAmount}
-              disabled={busy || alerts.muted}
-              onChange={(event) => setDraft(event.target.value)}
-              onBlur={commitTarget}
-              onKeyDown={onKeyDown}
-              className="h-8 w-32 bg-background/80 text-right tabular-nums"
-            />
-            <Input
-              aria-label="Target price currency"
-              value={shownCurrency}
-              maxLength={3}
-              disabled={busy || alerts.muted}
-              onChange={(event) =>
-                setCurrency(event.target.value.toUpperCase())
-              }
-              onBlur={commitTarget}
-              onKeyDown={onKeyDown}
-              className="h-8 w-16 bg-background/80 uppercase"
-            />
+            {targetFields}
             {target ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="xs"
                 disabled={busy || alerts.muted}
-                onClick={() => {
-                  setDraft(null)
-                  setCurrency(null)
-                  onChange({ targetPrice: null })
-                }}
+                onClick={clearTarget}
               >
                 Clear
               </Button>
             ) : null}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {target
-              ? `Drops notify only at ${formatMoney(target.minor, target.currency)} or less; reaching it always notifies. Stores in other currencies are not compared.`
-              : 'Leave empty to be notified about any drop above the minimum change.'}
-          </p>
+          <p className="text-xs text-muted-foreground">{targetNote}</p>
         </div>
         <div className="flex items-start justify-between gap-3 text-sm">
           <span className="min-w-0 flex-1 space-y-0.5">
@@ -213,9 +294,7 @@ export function PriceAlertRules({
               Only below regular price
             </span>
             <span className="block text-xs text-muted-foreground">
-              {paid
-                ? `Drops notify only under ${paid.currency ? formatMoney(toMinorUnits(paid.amount, paid.currency), paid.currency) : paid.amount}. Stores in other currencies are not compared.`
-                : 'Needs a regular price on the knife; until then drops notify as usual.'}
+              {belowPaidNote}
             </span>
           </span>
           <RuleSwitch
@@ -226,31 +305,7 @@ export function PriceAlertRules({
           />
         </div>
       </div>
-      {mutedSources.length ? (
-        <ul className="space-y-1">
-          {mutedSources.map((source) => (
-            <li
-              key={source.id}
-              className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
-            >
-              <BellOff className="size-3" aria-hidden="true" />
-              {source.storeName} muted until{' '}
-              {formatDay(source.notifyMutedUntil!)}
-              {onUnmuteSource ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  disabled={busy}
-                  onClick={() => onUnmuteSource(source.id)}
-                >
-                  Unmute
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {mutedStores}
     </div>
   )
 }
