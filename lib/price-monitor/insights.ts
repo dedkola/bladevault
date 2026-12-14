@@ -326,11 +326,11 @@ function storedPrice(specs: string): string | undefined {
 
 /**
  * Knives with store URLs, plus (unless `activeOnly`) knives that only have
- * past price or stock events left.
+ * past price or stock events left; with `everyKnife`, the whole vault.
  */
 function readKnives(
   database: Database.Database,
-  options: { activeOnly?: boolean } = {},
+  options: { activeOnly?: boolean; everyKnife?: boolean } = {},
 ): Map<string, KnifeRow> {
   const history = options.activeOnly
     ? ''
@@ -341,7 +341,8 @@ function readKnives(
       `SELECT k.id, k.name, k.brand, k.images, k.specs, k.handle_material,
               k.sold, COALESCE(w.mode, 'auto') AS mode
        FROM knives k LEFT JOIN price_watch w ON w.knife_id = k.id
-       WHERE k.id IN (SELECT knife_id FROM price_sources
+       WHERE ${options.everyKnife ? 1 : 0}
+          OR k.id IN (SELECT knife_id FROM price_sources
                       WHERE removed_at IS NULL AND variant_search IS NULL)
           ${history}`,
     )
@@ -579,6 +580,105 @@ function mostCommon(values: string[]): string | null {
   return best
 }
 
+/** Best in-stock price, stock and latest check across a knife's stores. */
+function readMarket(
+  list: readonly SourceRow[],
+  soldOut: (source: SourceRow) => boolean,
+) {
+  const priced = list.filter(
+    (source) =>
+      source.last_price_minor !== null &&
+      source.last_currency &&
+      source.last_availability !== 'out_of_stock',
+  )
+  const currency = mostCommon(priced.map((s) => s.last_currency!))
+  const inCurrency = priced.filter((s) => s.last_currency === currency)
+  const checked = list
+    .map((source) => source.last_checked_at)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+  return {
+    bestPriceMinor: inCurrency.length
+      ? Math.min(...inCurrency.map((s) => s.last_price_minor!))
+      : null,
+    currency,
+    outOfStock: list.length > 0 && list.every(soldOut),
+    lastCheckedAt: checked.at(-1) ?? null,
+  }
+}
+
+function groupSourcesByKnife(sources: readonly SourceRow[]) {
+  const byKnife = new Map<string, SourceRow[]>()
+  for (const source of sources) {
+    const list = byKnife.get(source.knife_id) ?? []
+    list.push(source)
+    byKnife.set(source.knife_id, list)
+  }
+  return byKnife
+}
+
+/**
+ * Why a knife is not on the schedule:
+ * - stopped: set to Never monitor;
+ * - paused: every store link of its own is paused;
+ * - no_link: it has no store link;
+ * - sold: sold, and Skip sold knives is on;
+ * - out_of_scope: outside What to monitor.
+ */
+export type UnmonitoredReason =
+  'stopped' | 'paused' | 'no_link' | 'sold' | 'out_of_scope'
+
+/** A knife scheduled checks leave out, for the Not monitored tab. */
+export type UnmonitoredKnife = {
+  knife: KnifeRef
+  reason: UnmonitoredReason
+  /** Its last known best in-stock price. */
+  bestPriceMinor: number | null
+  currency: string | null
+  outOfStock: boolean
+  lastCheckedAt: string | null
+}
+
+/** Every knife in the vault that Price Drops does not list, and why. */
+export function buildUnmonitoredKnives(
+  database: Database.Database,
+  settings: EligibilitySettings,
+): UnmonitoredKnife[] {
+  const scoped = withMonitorScope(database, settings)
+  const { soldOut } = stockRules(settings)
+  const sourcesByKnife = groupSourcesByKnife(
+    database.prepare(SOURCE_SQL).all() as SourceRow[],
+  )
+  const result: UnmonitoredKnife[] = []
+  for (const [knifeId, knife] of readKnives(database, { everyKnife: true })) {
+    const sources = sourcesByKnife.get(knifeId) ?? []
+    const { monitored, reason } = getEligibility(
+      {
+        id: knifeId,
+        sold: knife.sold === 1,
+        specs: { price: storedPrice(knife.specs) },
+      },
+      knife.mode,
+      sources.filter((source) => source.enabled === 1).length,
+      scoped,
+    )
+    if (monitored) continue
+    result.push({
+      knife: knifeRef(knife, knifeId),
+      reason:
+        reason === 'off'
+          ? 'stopped'
+          : reason === 'sold' || reason === 'out_of_scope'
+            ? reason
+            : sources.length
+              ? 'paused'
+              : 'no_link',
+      ...readMarket(sources, soldOut),
+    })
+  }
+  return result
+}
+
 /**
  * Every knife with a store URL: best price, stock and its latest change.
  * Read on demand (MCP), not by the Price Drops page.
@@ -605,39 +705,17 @@ export function buildKnifeSummaries(
         .all() as EventRow[]
     ).map((row) => [row.knife_id, toEvent(row, knives)]),
   )
-  const sourcesByKnife = new Map<string, SourceRow[]>()
-  for (const source of sources) {
-    const list = sourcesByKnife.get(source.knife_id) ?? []
-    list.push(source)
-    sourcesByKnife.set(source.knife_id, list)
-  }
-  return [...sourcesByKnife]
+  return [...groupSourcesByKnife(sources)]
     .map(([knifeId, list]): KnifeSummary => {
       const knife = knives.get(knifeId)
-      const priced = list.filter(
-        (source) =>
-          source.last_price_minor !== null &&
-          source.last_currency &&
-          source.last_availability !== 'out_of_stock',
-      )
-      const currency = mostCommon(priced.map((s) => s.last_currency!))
-      const inCurrency = priced.filter((s) => s.last_currency === currency)
-      const checked = list
-        .map((source) => source.last_checked_at)
-        .filter((value): value is string => Boolean(value))
-        .sort()
+      const market = readMarket(list, soldOut)
       return {
         knife: knifeRef(knife, knifeId),
         monitored: monitored.has(knifeId),
         sources: list.length,
-        bestPriceMinor: inCurrency.length
-          ? Math.min(...inCurrency.map((s) => s.last_price_minor!))
-          : null,
-        currency,
-        paidMinor: paidIn(knife, currency),
-        outOfStock: list.length > 0 && list.every(soldOut),
+        ...market,
+        paidMinor: paidIn(knife, market.currency),
         lastChange: lastChangeByKnife.get(knifeId) ?? null,
-        lastCheckedAt: checked.at(-1) ?? null,
       }
     })
     .sort(

@@ -255,7 +255,7 @@ export async function applyAttentionAction(
           case 'wrong_page':
           case 'remove':
             if (source.origin === 'auto') {
-              setSourcePaused(database, id, true, 'manual', nowIso)
+              setSourcePaused(database, id, true, 'rejected', nowIso)
               result.pausedInstead += 1
             } else softRemove(database, [id], nowIso)
             break

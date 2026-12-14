@@ -114,7 +114,7 @@ export type SourceRow = {
   /** A price the user confirmed over AI's doubt: not doubted again. */
   accepted_price_minor: number | null
   accepted_currency: string | null
-  /** Why it is paused: manual, missing_page or auto_attention. */
+  /** Why it is paused; `rejected`: you said it is the wrong page or knife. */
   paused_reason: PausedReason | null
   paused_at: string | null
   /** What AI saw on the page it doubts (review.ts ReviewDetail, JSON). */
@@ -123,7 +123,8 @@ export type SourceRow = {
   product_confirmed_at: string | null
 }
 
-export type PausedReason = 'manual' | 'missing_page' | 'auto_attention'
+export type PausedReason =
+  'manual' | 'rejected' | 'missing_page' | 'auto_attention'
 
 type SnapshotRow = {
   id: number
@@ -435,6 +436,9 @@ export function toSourceView(row: SourceRow): PriceSourceView {
     ...(row.variant_search !== null
       ? { variantTitle: row.variant_title || row.store_name }
       : {}),
+    ...(row.enabled === 0 && row.paused_reason === 'rejected'
+      ? { rejected: true }
+      : {}),
   }
 }
 
@@ -691,10 +695,14 @@ export async function syncAutoSource(knife: Knife): Promise<void> {
   })
 }
 
-/** Applies an edit-mode change: mode, added, edited and removed sources. */
+/**
+ * Applies an edit-mode change: mode, added, edited and removed sources.
+ * `pausedReason` says why the sources it turns off are paused.
+ */
 export async function applyPriceWatchUpdate(
   knife: Knife,
   update: PriceWatchUpdate,
+  pausedReason: 'manual' | 'rejected' = 'manual',
 ): Promise<void> {
   await withVaultWrite(async () => {
     const database = db()
@@ -788,8 +796,12 @@ export async function applyPriceWatchUpdate(
             : change.storeName || storeNameForUrl(source.url)
         const enabled =
           change.enabled === undefined ? source.enabled : change.enabled ? 1 : 0
-        if (enabled !== source.enabled)
-          setSourcePaused(database, source.id, enabled === 0, 'manual', now)
+        // A listing already paused can still turn out to be the wrong one.
+        if (
+          enabled !== source.enabled ||
+          (enabled === 0 && pausedReason === 'rejected')
+        )
+          setSourcePaused(database, source.id, enabled === 0, pausedReason, now)
         database
           .prepare(
             `UPDATE price_sources

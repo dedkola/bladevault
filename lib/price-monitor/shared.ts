@@ -88,6 +88,8 @@ export type PriceSourceView = {
    * knife's price, alerts and counts. Its title as the store lists it.
    */
   variantTitle?: string
+  /** Paused because you said it is the wrong page or not this knife. */
+  rejected?: boolean
   /**
    * Out of stock on the knife's own link with its out-of-stock alerts
    * quieted by the setting; still counted and checked as usual.

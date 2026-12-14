@@ -1,4 +1,9 @@
-import type { MonitoredSource } from '@/lib/price-monitor/insights'
+import type {
+  KnifeRef,
+  MonitoredSource,
+  UnmonitoredKnife,
+  UnmonitoredReason,
+} from '@/lib/price-monitor/insights'
 
 /**
  * Sections, search, sorting and grouping for the Price Drops table. Pure
@@ -12,6 +17,7 @@ export const SECTIONS = [
   'oos',
   'attention',
   'recent',
+  'unmonitored',
 ] as const
 export type Section = (typeof SECTIONS)[number]
 
@@ -33,6 +39,7 @@ export const SECTION_LABEL: Record<Section, string> = {
   oos: 'Out of stock',
   attention: 'Needs attention',
   recent: 'Recently checked',
+  unmonitored: 'Not monitored',
 }
 
 /** In stock, read on its last check and cheaper than the regular price. */
@@ -139,6 +146,8 @@ export const SECTION_FILTER: Record<
   increases: (source) => source.result === 'increase' || isAbovePaid(source),
   attention: (source) => needsAttention(source) || source.retireHint !== null,
   recent: (source) => Boolean(source.lastCheckedAt),
+  // Lists knives, not monitored listings: see `unmonitoredRows`.
+  unmonitored: () => false,
 }
 
 /**
@@ -173,6 +182,7 @@ export const EMPTY_TEXT: Record<Section, string> = {
   oos: 'Nothing is out of stock.',
   attention: 'Every store page was read on its last check.',
   recent: 'Nothing has been checked yet.',
+  unmonitored: 'Every knife is monitored.',
 }
 
 const RESULT_ORDER: Record<MonitoredSource['result'], number> = {
@@ -209,15 +219,41 @@ export function hasBuyablePrice(
   )
 }
 
+/** What you can resume here comes first, then what needs a link or Settings. */
+const UNMONITORED_ORDER: Record<UnmonitoredReason, number> = {
+  stopped: 0,
+  paused: 1,
+  no_link: 2,
+  sold: 3,
+  out_of_scope: 4,
+}
+
+/** Knives of the Not monitored tab that match the search, in its order. */
+export function unmonitoredRows(
+  knives: readonly UnmonitoredKnife[],
+  query: string,
+): UnmonitoredKnife[] {
+  return knives
+    .filter((item) => matchesQuery(item, query))
+    .sort(
+      (a, b) =>
+        UNMONITORED_ORDER[a.reason] - UNMONITORED_ORDER[b.reason] ||
+        byName(a, b),
+    )
+}
+
 /** Case-insensitive match on brand, name, model/steel subtitle and store. */
-export function matchesQuery(source: MonitoredSource, query: string): boolean {
+export function matchesQuery(
+  source: { knife: KnifeRef; storeName?: string },
+  query: string,
+): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return true
   const haystack = [
     source.knife.brand,
     source.knife.name,
     source.knife.subtitle ?? '',
-    source.storeName,
+    source.storeName ?? '',
   ]
     .join(' ')
     .toLowerCase()
@@ -269,7 +305,7 @@ function sortValue(
   }
 }
 
-const byName = (a: MonitoredSource, b: MonitoredSource) =>
+const byName = (a: { knife: KnifeRef }, b: { knife: KnifeRef }) =>
   `${a.knife.brand} ${a.knife.name}`.localeCompare(
     `${b.knife.brand} ${b.knife.name}`,
   )

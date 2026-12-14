@@ -58,7 +58,7 @@ const ELIGIBILITY_TEXT: Record<EligibilityReason, string> = {
   monitored_forced: 'Monitored: Always monitor is on, also when sold.',
   monitored_collection:
     'Checked with the rest of the collection, at most once a day. Notifies only about a super sale far below the regular price.',
-  off: 'Not monitored. Check now still works for a single reading.',
+  off: 'Monitoring is stopped. No store is checked automatically until you choose Auto or Always.',
   sold: 'Not monitored: the knife is marked as sold. Choose Always monitor to keep watching it.',
   no_source: 'Not monitored yet: add a product URL below.',
   out_of_scope:
