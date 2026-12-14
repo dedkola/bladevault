@@ -1,5 +1,5 @@
 /* Shared pieces for the layouts that use the Lumen palette with their own
- * shell (Atrium, Bench, Ledger, Shelf). Each layout keeps its own file for the
+ * shell (Atrium, Bench, Ledger). Each layout keeps its own file for the
  * rest. */
 
 [data-lumen-photo] {

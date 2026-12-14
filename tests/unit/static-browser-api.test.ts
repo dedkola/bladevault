@@ -81,6 +81,21 @@ describe('empty static browser app', () => {
     expect(await read()).toBe('USD')
   })
 
+  it('keeps the chosen style and falls back when a saved one was removed', async () => {
+    const read = async () =>
+      (await request('/api/settings')).data.settings.themeStyle
+    await request('/api/settings', 'POST', { themeStyle: 'ledger' })
+    await request('/api/settings', 'POST', { theme: 'dark' })
+    await request('/api/settings', 'POST', { themeStyle: 'shelf' })
+    expect(await read()).toBe('ledger')
+    const key = sessionStorage.key(0) as string
+    const saved = JSON.parse(sessionStorage.getItem(key) as string)
+    saved.settings.themeStyle = 'shelf'
+    resetSession()
+    sessionStorage.setItem(key, JSON.stringify(saved))
+    expect(await read()).toBe('classic')
+  })
+
   it('defaults missing dimension units in older browser sessions to inches', async () => {
     await request('/api/settings', 'POST', { theme: 'dark' })
     const key = sessionStorage.key(0) as string

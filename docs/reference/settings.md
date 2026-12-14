@@ -38,7 +38,7 @@ See [Back up and restore your vault](../guides/back-up-and-restore-your-vault.md
 
 | Option                       | Default                      | What it does                                                                             |
 | ---------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
-| **Style**                    | Classic                      | One of thirteen styles, from Classic to Bench.                                           |
+| **Style**                    | Classic                      | One of twelve styles, from Classic to Bench.                                             |
 | **Color mode**               | Light                        | Light or dark. Lumen, Espresso, Atrium, and Bench are light only; Phosphor is dark only. |
 | **Start page**               | Insights                     | Insights, Studio, Collection, Wishlist, or Price Drops.                                  |
 | **Measurement units**        | Imperial                     | Imperial (in, oz), Metric (mm, g), or Both.                                              |

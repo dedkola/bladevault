@@ -4,11 +4,11 @@ On a Mac use **⌘**; on Windows and Linux use **Ctrl**. Single-key shortcuts wo
 
 ## Everywhere
 
-| Keys                | What it does                                                                                                                                 |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **⌘K** / **Ctrl+K** | Open search for any knife. In Shelf it opens the command palette; in Ledger it jumps to the list filter, and in Bench to the sidebar search. |
-| **/**               | Focus the search field. On Collection and Compare it focuses the page's own search.                                                          |
-| **Escape**          | Close search, a dialog, or a menu. In a search field, clear the text.                                                                        |
+| Keys                | What it does                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| **⌘K** / **Ctrl+K** | Open search for any knife. In Ledger it jumps to the list filter, and in Bench to the sidebar search. |
+| **/**               | Focus the search field. On Collection and Compare it focuses the page's own search.                   |
+| **Escape**          | Close search, a dialog, or a menu. In a search field, clear the text.                                 |
 
 ## Collection
 
@@ -76,6 +76,6 @@ In an open knife sheet:
 
 ## Related
 
-- [Customize cards and collection appearance](../guides/customize-appearance.md) — switch to Ledger, Atrium, Shelf, or Bench.
+- [Customize cards and collection appearance](../guides/customize-appearance.md) — switch to Ledger, Atrium, or Bench.
 - [Search, filter, and sort your collection](../guides/search-and-filter.md)
 - [Keep notes on a knife](../guides/notes.md)

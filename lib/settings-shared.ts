@@ -10,15 +10,14 @@ export const THEME_STYLES = [
   'espresso',
   'phosphor',
   'atrium',
-  'shelf',
   'ledger',
   'bench',
 ] as const
 /**
  * These styles reuse the Modern workspace layout and only change its look;
- * Atrium, Shelf, Ledger and Bench also bring their own shell. The DOM exposes
- * them as `data-theme-style="modern"` plus a `data-theme-variant`, so every
- * Modern layout rule keeps applying.
+ * Atrium, Ledger and Bench also bring their own shell. The DOM exposes them
+ * as `data-theme-style="modern"` plus a `data-theme-variant`, so every Modern
+ * layout rule keeps applying.
  */
 export const MODERN_THEME_VARIANTS = [
   'forge',
@@ -28,7 +27,6 @@ export const MODERN_THEME_VARIANTS = [
   'espresso',
   'phosphor',
   'atrium',
-  'shelf',
   'ledger',
   'bench',
 ] as const
@@ -45,7 +43,6 @@ export const THEME_STYLE_NAMES: Record<(typeof THEME_STYLES)[number], string> =
     espresso: 'Espresso',
     phosphor: 'Phosphor',
     atrium: 'Atrium',
-    shelf: 'Shelf',
     ledger: 'Ledger',
     bench: 'Bench',
   }
@@ -1577,7 +1574,6 @@ export const THEME_COLORS: Record<ThemeStyle, { light: string; dark: string }> =
     espresso: { light: '#f8f2e7', dark: '#f8f2e7' },
     phosphor: { light: '#0d0b08', dark: '#0d0b08' },
     atrium: { light: '#ffffff', dark: '#ffffff' },
-    shelf: { light: '#f5f3ef', dark: '#141211' },
     ledger: { light: '#123d2c', dark: '#0a120e' },
     bench: { light: '#ffffff', dark: '#ffffff' },
   }

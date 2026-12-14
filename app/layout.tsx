@@ -9,7 +9,6 @@ import './modern-variants.css'
 import './forge.css'
 import './lumen-shells.css'
 import './atrium.css'
-import './shelf.css'
 import './ledger.css'
 import './bench.css'
 import './add-knife-split.css'
@@ -25,7 +24,6 @@ import { InboxPopups } from '@/components/care-inbox'
 import { DEFAULT_SETTINGS, getSettings } from '@/lib/settings'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import {
-  Fraunces,
   Geist,
   Geist_Mono,
   IBM_Plex_Mono,
@@ -58,14 +56,6 @@ const fieldDisplay = Space_Grotesk({
   subsets: ['latin'],
   variable: '--font-field-display',
   weight: ['500', '600', '700'],
-  display: 'swap',
-  preload: false,
-})
-const shelfDisplay = Fraunces({
-  subsets: ['latin'],
-  variable: '--font-shelf-display',
-  style: ['normal', 'italic'],
-  axes: ['opsz'],
   display: 'swap',
   preload: false,
 })
@@ -144,7 +134,6 @@ export default async function RootLayout({
         geistMono.variable,
         alloyDisplay.variable,
         fieldDisplay.variable,
-        shelfDisplay.variable,
         ledgerMono.variable,
         'h-full',
         isDarkThemeActive(theme, themeStyle) && 'dark',

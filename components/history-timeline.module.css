@@ -455,12 +455,6 @@
 }
 
 /* ---- Style touches -------------------------------------------------- */
-:global(html[data-theme-variant='shelf']) .dayLabel {
-  font-family: var(--shelf-serif);
-  font-size: 16px;
-  font-style: italic;
-  font-weight: 500;
-}
 :global(html[data-theme-variant='ledger']) .time,
 :global(html[data-theme-variant='forge']) .time,
 :global(html[data-theme-style='classic']) .time {
