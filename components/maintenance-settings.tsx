@@ -172,16 +172,11 @@ export function MaintenanceSettings({
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title="Per-knife intervals">
-        <SettingsRow
-          label={
-            overrideCount === 0
-              ? 'Every knife uses the default intervals'
-              : `${overrideCount} ${overrideCount === 1 ? 'knife uses' : 'knives use'} custom intervals`
-          }
-          description="Set a knife's own intervals from Customize… in its Maintenance section."
-        >
-          {overrideCount > 0 ? (
+      {overrideCount > 0 ? (
+        <SettingsSection title="Per-knife intervals">
+          <SettingsRow
+            label={`${overrideCount} ${overrideCount === 1 ? 'knife uses' : 'knives use'} custom intervals`}
+          >
             <Button
               type="button"
               variant="outline"
@@ -191,9 +186,9 @@ export function MaintenanceSettings({
             >
               Reset all to defaults
             </Button>
-          ) : null}
-        </SettingsRow>
-      </SettingsSection>
+          </SettingsRow>
+        </SettingsSection>
+      ) : null}
     </div>
   )
 }
