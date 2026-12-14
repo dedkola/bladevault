@@ -275,7 +275,7 @@ html:not([data-theme-style='modern'], [data-theme-style='alloy'])
 }
 
 html:not([data-theme-style='modern'], [data-theme-style='alloy'])
-  [data-sidebar-add-popup] {
+  [data-add-knife-popup] {
   border-radius: 10px;
   box-shadow: var(--classic-shadow-md);
 }

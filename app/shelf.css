@@ -438,7 +438,7 @@ html[data-theme-variant='shelf']
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
-  min-width: 168px;
+  min-width: 172px;
   margin-left: auto;
   container-type: inline-size;
 }
@@ -450,7 +450,7 @@ html[data-theme-variant='shelf']
 /* Studio's two icon buttons need their room too. */
 @media (min-width: 861px) {
   [data-shelf-mast-actions]:has(#studio-header-actions) {
-    min-width: 236px;
+    min-width: 264px;
   }
 }
 
@@ -553,11 +553,11 @@ html[data-theme-variant='shelf']
 }
 
 [data-shelf-add] {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
+  --add-split-pad: 0 12px 0 16px;
+  --add-split-ring: currentColor;
+  --add-split-ring-offset: -4px;
+
   height: 38px;
-  padding: 0 16px;
   border-radius: 99px;
   background: var(--shelf-ink);
   color: var(--shelf-page);
@@ -566,7 +566,7 @@ html[data-theme-variant='shelf']
   transition: background-color 160ms;
 }
 
-[data-shelf-add] svg {
+[data-shelf-add] [data-add-split-main] svg {
   display: none;
   width: 17px;
   height: 17px;
@@ -633,7 +633,6 @@ html[data-theme-variant='shelf']
     [data-shelf-mast-actions]
     #studio-header-actions
     > button,
-  [data-shelf-add],
   [data-shelf-cmd],
   [data-shelf-nav] a,
   [data-shelf-tags] > *,
@@ -1984,7 +1983,7 @@ html[data-theme-variant='shelf'] [data-lumen-photo] > [data-lumen-photo-empty] {
 
 /* Phones: search and Add knife become round icon buttons, so light/dark
  * and Settings keep their place in the masthead. */
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   [data-shelf-mast] {
     gap: 12px 10px;
   }
@@ -1994,12 +1993,15 @@ html[data-theme-variant='shelf'] [data-lumen-photo] > [data-lumen-photo-empty] {
     gap: 6px;
   }
 
-  [data-shelf-cmd],
-  [data-shelf-add] {
+  [data-shelf-cmd] {
     flex: none;
     justify-content: center;
     width: 38px;
     padding: 0;
+  }
+
+  [data-shelf-add] {
+    --add-split-pad: 0 10px;
   }
 
   [data-shelf-cmd] span,
@@ -2007,7 +2009,7 @@ html[data-theme-variant='shelf'] [data-lumen-photo] > [data-lumen-photo-empty] {
     display: none;
   }
 
-  [data-shelf-add] svg {
+  [data-shelf-add] [data-add-split-main] svg {
     display: block;
   }
 

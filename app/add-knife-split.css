@@ -1,0 +1,76 @@
+/* ------------------------------------------------------------------ */
+/* "Add knife" split button, used in the header of every style but      */
+/* Classic. The left half opens Add; the chevron opens a menu of other  */
+/* ways to add. Each style's own rules draw the whole button (color,    */
+/* height, radius, hover); this file only divides it in two.            */
+/* Styles can tune it with --add-split-pad, --add-split-hover,          */
+/* --add-split-ring and --add-split-ring-offset.                        */
+/* ------------------------------------------------------------------ */
+
+/* The halves carry the padding, so the styles' own padding and phone
+ * widths, made for a single link, must not apply to the whole. */
+[data-add-split] {
+  display: inline-flex;
+  flex: none;
+  width: auto !important;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+[data-add-split-main],
+[data-add-split-menu] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: inherit;
+  cursor: pointer;
+}
+
+[data-add-split-main] {
+  gap: 6px;
+  padding: var(--add-split-pad, 0 10px 0 12px);
+  border-radius: inherit;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+[data-add-split-menu] {
+  width: 27px;
+  border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: inherit;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+[data-add-split] > :is(a, button):hover,
+[data-add-split] > [data-add-split-menu][data-popup-open] {
+  background: var(
+    --add-split-hover,
+    color-mix(in srgb, currentColor 12%, transparent)
+  );
+}
+
+/* The theme's own ring color can match the button, so the edge between the
+ * two halves would not show. Styles whose button is as dark as their text
+ * draw the ring inside the half, in the label's color. */
+[data-add-split][data-add-split] > :is(a, button):focus-visible {
+  outline: 2px solid var(--add-split-ring, var(--foreground));
+  outline-offset: var(--add-split-ring-offset, 2px);
+}
+
+[data-add-split] > [data-add-split-menu] > svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 150ms ease;
+}
+
+[data-add-split] > [data-add-split-menu][data-popup-open] > svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-add-split] > [data-add-split-menu] > svg {
+    transition: none;
+  }
+}
