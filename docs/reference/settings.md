@@ -74,7 +74,7 @@ Add your own **text**, **number**, or **date** fields to every knife, then show 
 | **Default intervals**             | Sharpening 90 days, cleaning 60, lubrication 180. Each kind can be switched off. |
 | **Stropping counts as edge care** | On                                                                               |
 | **Skip sold knives**              | On                                                                               |
-| **Per-knife intervals**           | Lists knives with their own intervals and resets them.                           |
+| **Per-knife intervals**           | Shown when a knife has its own intervals; resets them.                           |
 
 See [Log maintenance and sharpening](../guides/log-maintenance.md#set-the-intervals).
 

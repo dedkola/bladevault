@@ -122,12 +122,12 @@ Open **Maintenance** in the main navigation, or select the **Care status** card 
 
 Open **Settings → Maintenance**:
 
-| Setting                           | Default                                                                                                                         |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Default intervals**             | Sharpening every 90 days, cleaning every 60, lubrication every 180. Each kind of care can also be switched off.                 |
-| **Stropping counts as edge care** | On: a stropping entry counts as sharpening                                                                                      |
-| **Skip sold knives**              | On: sold knives get no reminders                                                                                                |
-| **Per-knife intervals**           | None. Set them from **Customize…** in a knife's **Maintenance** section; **Settings → Maintenance** lists them and resets them. |
+| Setting                           | Default                                                                                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Default intervals**             | Sharpening every 90 days, cleaning every 60, lubrication every 180. Each kind of care can also be switched off.                                              |
+| **Stropping counts as edge care** | On: a stropping entry counts as sharpening                                                                                                                   |
+| **Skip sold knives**              | On: sold knives get no reminders                                                                                                                             |
+| **Per-knife intervals**           | None. Set them from **Customize…** in a knife's **Maintenance** section; **Settings → Maintenance** then shows how many knives have them and can reset them. |
 
 The care page's **Change interval** link opens the same settings.
 
