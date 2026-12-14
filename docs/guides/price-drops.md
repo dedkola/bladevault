@@ -22,6 +22,8 @@ Change the mode for one knife without leaving its page:
 
 The same controls are under **Price monitoring** when you edit the knife.
 
+To stop watching a knife you no longer care about, select **Stop monitoring** (the crossed-out eye) beside its name on **Price Drops**, or the **Stop monitoring** button in its opened details. It sets the knife to **Never monitor** and takes it off the list; its stores and price history are kept. **Undo** brings the knife back with the mode it had. To resume later, open the **Not monitored** tab and select **Resume**, or choose **Auto** or **Always monitor** on the knife.
+
 ### Wishlist first, the rest of the collection once a day
 
 **Settings → Price monitoring → What to monitor** decides which knives scheduled checks cover:
@@ -70,6 +72,7 @@ Open **Price Drops** in the sidebar. From top to bottom the page shows:
   - **Out of stock** — sources that currently show the knife as unavailable, with how long, like **Out of stock · 41 d**.
   - **Needs attention** — failed, blocked, unavailable, or doubtful readings that need you (see [Fix pages that need attention](#fix-pages-that-need-attention)); quiet and put-off ones show only under **All**. They keep their last known price, shown muted with its date (**as of Nov 3**), and show when each is checked next, such as **next in 3 hours**, **due now**, or **overdue 9 h**. Sources that have never been checked are not problems: they show as **Pending** in **All** and in their own timeline lane until their first check.
   - **Recently checked** — the 30 latest checks.
+  - **Not monitored** — every knife whose price is not checked on schedule, and why: you stopped it, all its stores are paused, it has no store link yet, it is sold and skipped in Settings, or it is outside **What to monitor**. **Resume** sets a stopped knife back to **Auto** and, when all its store links are paused, turns them on again, except a link you marked as the wrong page or the wrong knife. When at least one link is still on, the paused ones stay paused. **Add link** opens the knife's edit page, and **Settings** opens the price settings.
   - **Supervisor** — with AI connected, the supervisor's recent runs as a timeline, newest first, each with what started it (changes, the schedule, or **Run now**). Select a run to see its summary, coverage, the changes since the run before, and every action in a table with the knife, store, reason, and result; repeated actions at one store collapse into one row you can expand. Select a knife name to open it in the table.
 - **Side panel** — the selected knife's price details, the same as its Market tab (see below), including **Latest changes**, **Check all sources**, **Manage sources**, and each store's **Check now** and check history.
 
@@ -77,7 +80,7 @@ To find a knife, search by brand, name, model number, steel, or store, or pick a
 
 The open tab and selected knife stay in the address (`?section=` and `?knife=`), so a link opens the same view; the page also remembers the last tab and the chart range in this browser.
 
-Select a knife to see its best current price, price chart, and sources in the side panel; on a phone it opens as a sheet. Each row also has **Check now** and **Market tab** beside the name, **Store page** for each store, and, for listings that need attention, **Solve in browser**.
+Select a knife to see its best current price, price chart, and sources in the side panel; on a phone it opens as a sheet. Each row also has **Check now**, **Stop monitoring** and **Open knife** beside the name, **Store page** for each store, and, for listings that need attention, **Solve in browser**.
 
 Tick rows to act on several at once: **Check now**, **Pause** (paused listings stop being checked; resume them in the knife's edit mode), or **Set mode** to Auto, Always monitor, or Never monitor. BladeVault asks first before changing five or more.
 

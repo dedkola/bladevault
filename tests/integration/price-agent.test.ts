@@ -95,11 +95,12 @@ function planResponse(plan: unknown) {
 const row = (id: number) =>
   getLocalDb()
     .prepare(
-      'SELECT priority, enabled, fetch_override, last_ai_at, next_check_at FROM price_sources WHERE id = ?',
+      'SELECT priority, enabled, paused_reason, fetch_override, last_ai_at, next_check_at FROM price_sources WHERE id = ?',
     )
     .get(id) as {
     priority: number
     enabled: number
+    paused_reason: string | null
     fetch_override: string
     last_ai_at: string | null
     next_check_at: string | null
@@ -858,7 +859,11 @@ describe('AI supervisor', () => {
     )
 
     expect((await answer(keep.id, 'no')).status).toBe(200)
-    expect(row(listing).enabled).toBe(0)
+    // Not this knife: Resume on Price Drops leaves the listing paused.
+    expect(row(listing)).toMatchObject({
+      enabled: 0,
+      paused_reason: 'rejected',
+    })
     expect(row(mini.source.id).enabled).toBe(1)
 
     // The next run sees what came of its notes and questions.

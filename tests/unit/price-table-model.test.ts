@@ -14,8 +14,12 @@ import {
   sortRows,
   storeOptions,
   vsPaid,
+  unmonitoredRows,
 } from '@/components/price-drops/price-table-model'
-import type { MonitoredSource } from '@/lib/price-monitor/insights'
+import type {
+  MonitoredSource,
+  UnmonitoredKnife,
+} from '@/lib/price-monitor/insights'
 
 let nextId = 1
 function source(overrides: Partial<MonitoredSource> = {}): MonitoredSource {
@@ -61,6 +65,41 @@ function source(overrides: Partial<MonitoredSource> = {}): MonitoredSource {
 }
 
 describe('price table model', () => {
+  it('lists unmonitored knives you can resume first, and searches them', () => {
+    const item = (name: string, reason: UnmonitoredKnife['reason']) => ({
+      knife: {
+        id: name,
+        name,
+        brand: 'Kizer',
+        image: null,
+        subtitle: '154CM',
+      },
+      reason,
+      bestPriceMinor: null,
+      currency: null,
+      outOfStock: false,
+      lastCheckedAt: null,
+    })
+    const knives = [
+      item('Drop Bear', 'out_of_scope'),
+      item('Bone', 'no_link'),
+      item('Smolt', 'stopped'),
+      item('Begleiter', 'paused'),
+      item('Abrams', 'stopped'),
+    ]
+    const names = (query: string) =>
+      unmonitoredRows(knives, query).map((row) => row.knife.name)
+    expect(names('')).toEqual([
+      'Abrams',
+      'Smolt',
+      'Begleiter',
+      'Bone',
+      'Drop Bear',
+    ])
+    expect(names('kizer 154cm bone')).toEqual(['Bone'])
+    expect(parseSection('unmonitored')).toBe('unmonitored')
+  })
+
   it('parses sections and filters below-paid rows', () => {
     expect(parseSection('below_paid')).toBe('drops')
     // The removed Changed and Restocked tabs open All.

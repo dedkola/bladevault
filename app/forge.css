@@ -1716,6 +1716,31 @@ html[data-theme-variant] .group\/button:disabled {
   opacity: 0.45;
 }
 
+/* Keyboard focus. Button draws its ring with a shadow, which every state
+ * above replaces, so it is an outline here. The other variants draw their
+ * own further down or in their own file. */
+html:is(
+    [data-theme-variant='forge'],
+    [data-theme-variant='titanium'],
+    [data-theme-variant='field'],
+    [data-theme-variant='espresso']
+  )
+  .group\/button:focus-visible {
+  outline: 2px solid var(--gl-text);
+  outline-offset: 2px;
+}
+
+/* Link buttons keep Button's own ring; one ring is enough. */
+html:is(
+    [data-theme-variant='forge'],
+    [data-theme-variant='titanium'],
+    [data-theme-variant='field'],
+    [data-theme-variant='espresso']
+  )
+  .group\/button.underline-offset-4:focus-visible {
+  box-shadow: none;
+}
+
 /* Header icon links (backup, settings, theme). */
 html[data-theme-variant]
   [data-workspace-actions]

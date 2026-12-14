@@ -4,6 +4,7 @@ import * as priceWatchRoute from '@/app/api/knives/[id]/price-watch/route'
 import * as historyRoute from '@/app/api/prices/history/route'
 import * as overviewRoute from '@/app/api/prices/overview/route'
 import * as checksRoute from '@/app/api/prices/sources/[id]/checks/route'
+import { applyAttentionAction } from '@/lib/price-monitor/attention-actions'
 import { checkPriceSource } from '@/lib/price-monitor/engine'
 import { getLocalDb } from '@/lib/local-db'
 import { ScrapeError } from '@/lib/scrape-errors'
@@ -13,6 +14,7 @@ import {
   type KnifeHistory,
   type PriceOverview,
   type SourceCheckHistory,
+  type UnmonitoredKnife,
 } from '@/lib/price-monitor/insights'
 import type { PriceWatchView } from '@/lib/price-monitor/shared'
 import { recordDiscovery } from '@/lib/price-monitor/discovery-store'
@@ -133,6 +135,14 @@ async function overview(days?: number) {
   return ((await response.json()) as { overview: PriceOverview }).overview
 }
 
+async function unmonitored() {
+  const response = await overviewRoute.GET(
+    new Request('http://localhost/api/prices/overview'),
+  )
+  return ((await response.json()) as { unmonitored: UnmonitoredKnife[] })
+    .unmonitored
+}
+
 async function history(knifeId: string, range: string) {
   const response = await historyRoute.GET(
     new Request(
@@ -144,6 +154,126 @@ async function history(knifeId: string, range: string) {
     history: ((await response.json()) as { history: KnifeHistory }).history,
   }
 }
+
+describe('knives that are not monitored', () => {
+  const change = (id: string, body: unknown) =>
+    priceWatchRoute.PUT(json('http://localhost/x', 'PUT', body), {
+      params: Promise.resolve({ id }),
+    })
+  const reasons = async () =>
+    Object.fromEntries(
+      (await unmonitored()).map((item) => [item.knife.name, item.reason]),
+    )
+
+  it('says why each knife is left out', async () => {
+    const stopped = await createKnife('Stopped', '', ['https://a.example/1'])
+    const paused = await createKnife('Paused', '', [
+      'https://a.example/2',
+      'https://b.example/2',
+    ])
+    const partly = await createKnife('Partly paused', '', [
+      'https://a.example/3',
+      'https://b.example/3',
+    ])
+    const sold = await createKnife('Sold', '', ['https://a.example/4'])
+    await createKnife('No link', '', [])
+    await checkAt(0, stopped.sources[0], offer(94.5))
+
+    await change(stopped.id, { mode: 'off' })
+    await change(paused.id, {
+      update: paused.sources.map((id) => ({ id, enabled: false })),
+    })
+    await change(partly.id, {
+      update: [{ id: partly.sources[0], enabled: false }],
+    })
+    getLocalDb().prepare('UPDATE knives SET sold = 1 WHERE id = ?').run(sold.id)
+
+    expect(await reasons()).toEqual({
+      Stopped: 'stopped',
+      Paused: 'paused',
+      Sold: 'sold',
+      'No link': 'no_link',
+    })
+    // The last price stays known; nothing else is read for the list.
+    expect(
+      (await unmonitored()).find((item) => item.reason === 'stopped'),
+    ).toEqual({
+      knife: {
+        id: stopped.id,
+        name: 'Stopped',
+        brand: 'Vosteed',
+        image: null,
+        subtitle: null,
+      },
+      reason: 'stopped',
+      bestPriceMinor: 9450,
+      currency: 'USD',
+      outOfStock: false,
+      lastCheckedAt: new Date(START).toISOString(),
+    })
+  })
+
+  it('tells a link you called wrong from one you paused', async () => {
+    const knife = await createKnife('Raccoon', '', [
+      'https://a.example/1',
+      'https://b.example/1',
+    ])
+    const [own, other] = knife.sources
+    const sources = async (body: unknown) =>
+      (
+        (await (await change(knife.id, body)).json()) as {
+          watch: PriceWatchView
+        }
+      ).watch.sources.map(({ id, enabled, rejected }) => ({
+        id,
+        enabled,
+        rejected,
+      }))
+    getLocalDb()
+      .prepare("UPDATE price_sources SET status = 'needs_review' WHERE id = ?")
+      .run(own)
+    // The knife's own product link cannot be removed, so it pauses instead.
+    expect(
+      await applyAttentionAction({ action: 'wrong_page', sourceIds: [own] }),
+    ).toMatchObject({ applied: 1, pausedInstead: 1 })
+    expect(await sources({ update: [{ id: other, enabled: false }] })).toEqual([
+      { id: own, enabled: false, rejected: true },
+      { id: other, enabled: false, rejected: undefined },
+    ])
+    expect(await reasons()).toEqual({ Raccoon: 'paused' })
+
+    // Turning it on yourself takes the mark off, also after a later pause.
+    await change(knife.id, { update: [{ id: own, enabled: true }] })
+    expect(
+      (await sources({ update: [{ id: own, enabled: false }] }))[0],
+    ).toEqual({ id: own, enabled: false, rejected: undefined })
+  })
+
+  it('never lists a knife both here and as monitored', async () => {
+    const watched = await createKnife('Watched', '', ['https://a.example/1'])
+    const stopped = await createKnife('Stopped', '', ['https://a.example/2'])
+    await change(stopped.id, { mode: 'off' })
+    const listed = async () =>
+      (await overview()).monitored.map((source) => source.knife.id)
+    expect(await listed()).toEqual([watched.id])
+    expect(await reasons()).toEqual({ Stopped: 'stopped' })
+
+    // Wishlist only, with neither knife on it: both are outside What to
+    // monitor, and a stopped knife still says it was stopped.
+    getLocalDb().exec('DELETE FROM wishlist_items')
+    saveSettings({
+      priceMonitoring: {
+        ...getSettings().priceMonitoring,
+        scope: { kind: 'wishlist', knifeIds: [] },
+      },
+    })
+    expect(await listed()).toEqual([])
+    expect(await reasons()).toEqual({
+      Watched: 'out_of_scope',
+      Stopped: 'stopped',
+    })
+  })
+})
 
 describe('price overview', () => {
   it('summarizes monitored knives, changes and stock', async () => {

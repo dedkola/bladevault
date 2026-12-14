@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Bot,
   ChevronRight,
+  EyeOff,
   Loader2,
   RefreshCw,
   Search,
@@ -35,12 +36,18 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { getSafeExternalUrl } from '@/lib/external-url'
+import { announcePriceDataUpdated } from '@/lib/market-status'
 import type {
   MonitoredSource,
   PriceOverview,
   SourceSummary,
+  UnmonitoredKnife,
 } from '@/lib/price-monitor/insights'
-import type { PriceWatchMode } from '@/lib/price-monitor/shared'
+import type {
+  PriceWatchMode,
+  PriceWatchUpdate,
+  PriceWatchView,
+} from '@/lib/price-monitor/shared'
 import { cn } from '@/lib/utils'
 import { useKnives } from '@/components/providers/knives-provider'
 import { getHourCycle } from '@/lib/time-format'
@@ -62,6 +69,8 @@ import { MonitoringStatus, ResultBadge } from './monitoring-status'
 import type { AttentionActionRequest } from '@/lib/price-monitor/attention-filter'
 import { PriceExportButton } from './price-export-button'
 import { RetireHintNotice } from './retire-hint'
+import { UndoToast } from './undo-toast'
+import { UnmonitoredRow } from './unmonitored-row'
 import {
   clockTime,
   money,
@@ -94,6 +103,7 @@ import {
   SECTIONS,
   sortRows,
   storeOptions,
+  unmonitoredRows,
   vsPaid,
   type KnifeGroup,
   type Section,
@@ -219,6 +229,8 @@ const parseFlag = (raw: string | null) =>
 
 type OverviewState = {
   overview: PriceOverview | null
+  /** Knives nothing checks, for the Not monitored tab. */
+  unmonitored: UnmonitoredKnife[]
   error: string | null
   /** When the shown data was loaded. */
   loadedAt: number | null
@@ -231,6 +243,7 @@ type OverviewState = {
 function useOverview(version: number) {
   const [state, setState] = useState<OverviewState>({
     overview: null,
+    unmonitored: [],
     error: null,
     loadedAt: null,
   })
@@ -245,6 +258,7 @@ function useOverview(version: number) {
         })
         const data = (await response.json()) as {
           overview?: PriceOverview
+          unmonitored?: UnmonitoredKnife[]
           error?: string
         }
         if (controller.signal.aborted) return
@@ -254,6 +268,7 @@ function useOverview(version: number) {
         } else
           setState({
             overview: data.overview,
+            unmonitored: data.unmonitored ?? [],
             error: null,
             loadedAt: Date.now(),
           })
@@ -362,21 +377,69 @@ async function requestCheck(sourceId: number) {
   }
 }
 
-async function updateWatch(knifeId: string, body: unknown) {
+/** Reads a knife's monitoring, or changes it when `update` is given. */
+async function requestWatch(
+  knifeId: string,
+  update?: PriceWatchUpdate,
+): Promise<PriceWatchView> {
   const response = await fetch(
     `/api/knives/${encodeURIComponent(knifeId)}/price-watch`,
-    {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
+    update
+      ? {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(update),
+        }
+      : { cache: 'no-store' },
   )
-  if (!response.ok) {
-    const data = (await response.json().catch(() => ({}))) as {
-      error?: string
-    }
-    throw new Error(data.error ?? 'Could not change monitoring.')
+  const data = (await response.json().catch(() => ({}))) as {
+    watch?: PriceWatchView
+    error?: string
   }
+  if (!response.ok || !data.watch)
+    throw new Error(data.error ?? 'Could not change monitoring.')
+  return data.watch
+}
+
+async function updateWatch(knifeId: string, update: PriceWatchUpdate) {
+  await requestWatch(knifeId, update)
+}
+
+/** A knife's store links, without the other variants Other stores found. */
+const ownSources = (watch: PriceWatchView) =>
+  watch.sources.filter((source) => !source.variantTitle)
+
+/**
+ * Puts a knife back on the schedule. With every store of its own paused the
+ * mode alone would check nothing, so those resume too, except links you said
+ * are wrong; while one still runs, the paused ones are your choice and stay
+ * paused.
+ */
+async function resumeWatch(knifeId: string): Promise<PriceWatchView> {
+  const watch = await requestWatch(knifeId)
+  const own = ownSources(watch)
+  const paused = own.some((source) => source.enabled)
+    ? []
+    : own.filter((source) => !source.rejected)
+  return requestWatch(knifeId, {
+    mode: watch.mode === 'off' ? 'auto' : watch.mode,
+    update: paused.map(({ id }) => ({ id, enabled: true })),
+  })
+}
+
+/** What Resume did; a knife Settings leaves out is still not checked. */
+function resumedText(name: string, watch: PriceWatchView): string {
+  switch (watch.eligibility.reason) {
+    case 'sold':
+      return `${name} is on again, but Settings skips sold knives.`
+    case 'out_of_scope':
+      return `${name} is on again, but it is outside What to monitor in Settings.`
+  }
+  const own = ownSources(watch)
+  if (own.some((source) => source.enabled)) return `${name} is monitored again.`
+  return own.length
+    ? `${name} is on again, but you marked its store links as wrong. Add another, or turn one on in Manage sources.`
+    : `${name} is on again, but it has no store link to check.`
 }
 
 /** Runs tasks a few at a time; returns how many failed and the first error. */
@@ -658,12 +721,17 @@ function RowActions({
   onCheckNow,
   storePage,
   market,
+  stopping,
+  onStopMonitoring,
 }: {
   source: MonitoredSource
   checking: boolean
   onCheckNow: () => void
   storePage?: boolean
   market?: boolean
+  stopping?: boolean
+  /** Stops the whole knife, so only its own row offers it. */
+  onStopMonitoring?: () => void
 }) {
   const name = knifeName(source)
   const store = storeLabel(source.storeName)
@@ -688,6 +756,25 @@ function RowActions({
           <RefreshCw className="size-3.5" />
         )}
       </button>
+      {onStopMonitoring ? (
+        <button
+          type="button"
+          className={iconButton}
+          aria-label={`Stop monitoring ${name}`}
+          title="Stop monitoring"
+          disabled={stopping}
+          onClick={(event) => {
+            stop(event)
+            onStopMonitoring()
+          }}
+        >
+          {stopping ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <EyeOff className="size-3.5" />
+          )}
+        </button>
+      ) : null}
       {safeUrl ? (
         <a
           href={safeUrl}
@@ -939,10 +1026,14 @@ function KnifeRow({
   onToggleChecked,
   onResolve,
   onCheckNow,
+  stopping,
+  onStopMonitoring,
   attentionBusy,
   onAttention,
 }: SourceRowProps & {
   selected: boolean
+  stopping: boolean
+  onStopMonitoring: () => void
   /** Ticked for bulk actions: true, false or 'some' for a part group. */
   checked: boolean | 'some'
   /** The knife's best price across all its stores: its signals and chart. */
@@ -1000,6 +1091,8 @@ function KnifeRow({
             // The store list links to every store that sells it.
             storePage={!buyable}
             market
+            stopping={stopping}
+            onStopMonitoring={onStopMonitoring}
           />
         </div>
         {source.knife.subtitle ? (
@@ -1314,7 +1407,7 @@ export function PriceDropsView({
   initialSourceId?: number
 } = {}) {
   const [version, setVersion] = useState(0)
-  const { overview, error, loadedAt, retry } = useOverview(version)
+  const { overview, unmonitored, error, loadedAt, retry } = useOverview(version)
   const trends = usePriceTrends(
     overview ? `${version}|${overview.kpis.lastSuccessAt ?? ''}` : null,
   )
@@ -1325,7 +1418,8 @@ export function PriceDropsView({
   const queue = useQueue(started !== null || roundSeen !== null, queueVersion)
   const agent = useAgentState(version)
   const now = useMinuteClock()
-  const hourCycle = getHourCycle(useKnives().timeFormat)
+  const { timeFormat, showFeedback } = useKnives()
+  const hourCycle = getHourCycle(timeFormat)
   const canSolve = useSolveInBrowserAvailable()
   const narrow = useMediaQuery(NARROW_QUERY)
   const [storedSection, storeSection] = useStoredValue<Section>(
@@ -1362,6 +1456,25 @@ export function PriceDropsView({
   const [bulkBusy, setBulkBusy] = useState(false)
   const [attentionBusy, setAttentionBusy] = useState(false)
   const [confirm, setConfirm] = useState<BulkAction | null>(null)
+  // Several knives can be stopping or resuming at once.
+  const [changing, setChanging] = useState<ReadonlySet<string>>(new Set())
+  const markChanging = (knifeId: string, busy: boolean) =>
+    setChanging((current) => {
+      const next = new Set(current)
+      if (busy) next.add(knifeId)
+      else next.delete(knifeId)
+      return next
+    })
+  // Knives stopped here and when: hidden until a newer overview leaves them
+  // out, so a row never lingers after its Stop monitoring.
+  const [stoppedAt, setStoppedAt] = useState<Record<string, number>>({})
+  const [undoStop, setUndoStop] = useState<{
+    knifeId: string
+    name: string
+    mode: PriceWatchMode
+    keyboard: boolean
+  } | null>(null)
+  const [undoing, setUndoing] = useState(false)
   // A deep link lands on the knife; a pick on this page scrolls smoothly.
   const scrollTarget = useRef<{ knifeId: string; smooth: boolean } | null>(
     initialKnife ? { knifeId: initialKnife, smooth: false } : null,
@@ -1393,7 +1506,9 @@ export function PriceDropsView({
     setRoundSeen(round?.id ?? null)
   }
 
-  const monitored = overview?.monitored ?? []
+  const monitored = (overview?.monitored ?? []).filter(
+    (source) => (stoppedAt[source.knife.id] ?? 0) <= (loadedAt ?? 0),
+  )
   const variantsSelling = overview?.variantsSelling ?? []
   const filtered = monitored.filter(
     (source) =>
@@ -1441,7 +1556,13 @@ export function PriceDropsView({
       return net === null ? null : net * 100
     },
   )
-  const visibleKnives = new Set(rows.map((source) => source.knife.id))
+  const showUnmonitored = !showSupervisor && section === 'unmonitored'
+  const unmonitoredListed = unmonitoredRows(unmonitored, query)
+  const visibleKnives = new Set(
+    (section === 'unmonitored' ? unmonitoredListed : rows).map(
+      (item) => item.knife.id,
+    ),
+  )
   const monitoredKnives = new Set(monitored.map((source) => source.knife.id))
   // Details open only for a chosen knife. A selection the current tab hides
   // closes; a knife that is not monitored stays open above the table.
@@ -1596,6 +1717,81 @@ export function PriceDropsView({
       )
     } finally {
       setAttentionBusy(false)
+    }
+  }
+
+  const stopMonitoring = async (knifeId: string) => {
+    const sources = monitored.filter((source) => source.knife.id === knifeId)
+    const keyboard = document.activeElement?.matches(':focus-visible') ?? false
+    markChanging(knifeId, true)
+    try {
+      const { mode } = await requestWatch(knifeId)
+      await updateWatch(knifeId, { mode: 'off' })
+      setStoppedAt((current) => ({ ...current, [knifeId]: Date.now() }))
+      setUndoStop({
+        knifeId,
+        name: sources.length ? knifeName(sources[0]) : 'This knife',
+        // Already stopped elsewhere: Undo still turns monitoring on.
+        mode: mode === 'off' ? 'auto' : mode,
+        keyboard,
+      })
+      setChecked((current) => {
+        const next = new Set(current)
+        for (const source of sources) next.delete(source.sourceId)
+        return next
+      })
+      setSelected((current) => (current === knifeId ? null : current))
+      setSheetOpen(false)
+      setVersion((value) => value + 1)
+      announcePriceDataUpdated()
+    } catch (err) {
+      showFeedback(
+        err instanceof Error ? err.message : 'Could not stop monitoring.',
+        'error',
+      )
+    } finally {
+      markChanging(knifeId, false)
+    }
+  }
+
+  const undoStopMonitoring = async () => {
+    if (!undoStop) return
+    const { knifeId, mode } = undoStop
+    setUndoing(true)
+    try {
+      // A mode chosen since the Stop is newer than what Undo remembers.
+      if ((await requestWatch(knifeId)).mode === 'off')
+        await updateWatch(knifeId, { mode })
+      // Another knife may have been stopped meanwhile: keep its Undo.
+      setUndoStop((current) => (current === undoStop ? null : current))
+      setStoppedAt((current) => ({ ...current, [knifeId]: 0 }))
+      setVersion((value) => value + 1)
+      announcePriceDataUpdated()
+    } catch (err) {
+      showFeedback(
+        err instanceof Error ? err.message : 'Could not undo.',
+        'error',
+      )
+    } finally {
+      setUndoing(false)
+    }
+  }
+
+  const resumeMonitoring = async ({ knife }: UnmonitoredKnife) => {
+    markChanging(knife.id, true)
+    try {
+      const watch = await resumeWatch(knife.id)
+      showFeedback(resumedText(`${knife.brand} ${knife.name}`.trim(), watch))
+      setUndoStop((current) => (current?.knifeId === knife.id ? null : current))
+      setVersion((value) => value + 1)
+      announcePriceDataUpdated()
+    } catch (err) {
+      showFeedback(
+        err instanceof Error ? err.message : 'Could not resume monitoring.',
+        'error',
+      )
+    } finally {
+      markChanging(knife.id, false)
     }
   }
 
@@ -1782,7 +1978,8 @@ export function PriceDropsView({
   const { kpis } = overview
   const empty = kpis.monitoredKnives === 0 && kpis.knivesWithSources === 0
   const stores = storeOptions(monitored)
-  const filtering = query.trim() !== '' || store !== 'all'
+  // Not monitored has no store filter, so one left on does not count there.
+  const filtering = query.trim() !== '' || (store !== 'all' && !showUnmonitored)
   // A knife's stores are one item: one row per knife, its stores inside.
   const groups = groupByKnife(rows, filtered)
   const visibleIds = rows.map((source) => source.sourceId)
@@ -1864,6 +2061,8 @@ export function PriceDropsView({
             }),
         }}
         onToggleChecked={() => toggleChecked(ids)}
+        stopping={changing.has(group.knifeId)}
+        onStopMonitoring={() => void stopMonitoring(group.knifeId)}
       />
     )
   }
@@ -1881,6 +2080,8 @@ export function PriceDropsView({
       onClose={narrow ? undefined : () => setSelected(null)}
       onChanged={() => setVersion((value) => value + 1)}
       onAnswered={setNotice}
+      stopping={changing.has(selectedKnife)}
+      onStopMonitoring={() => void stopMonitoring(selectedKnife)}
     />
   ) : null
   const details = (knifeId: string) =>
@@ -1966,8 +2167,10 @@ export function PriceDropsView({
                 const count =
                   value === 'recent'
                     ? null
-                    : sectionRows(value, filtered, monitored, variantsSelling)
-                        .length
+                    : value === 'unmonitored'
+                      ? unmonitoredListed.length
+                      : sectionRows(value, filtered, monitored, variantsSelling)
+                          .length
                 return (
                   <button
                     key={value}
@@ -2011,57 +2214,64 @@ export function PriceDropsView({
                     className="pl-8"
                   />
                 </div>
-                <Select
-                  value={store}
-                  onValueChange={(value) => setStore(value ?? 'all')}
-                >
-                  <SelectTrigger
-                    aria-label="Filter by store"
-                    className="max-w-[14rem]"
-                  >
-                    <SelectValue>
-                      {store === 'all'
-                        ? 'All stores'
-                        : (stores.find((option) => option.laneKey === store)
-                            ?.label ?? 'All stores')}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All stores</SelectItem>
-                    {stores.map((option) => (
-                      <SelectItem key={option.laneKey} value={option.laneKey}>
-                        {option.label} · {option.count}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select
-                  value={sortValueOf(sort)}
-                  onValueChange={(value) =>
-                    setSort(
-                      SORTS.find((option) => option.value === value)?.sort ??
-                        null,
-                    )
-                  }
-                >
-                  <SelectTrigger aria-label="Sort listings">
-                    <SelectValue>
-                      {sortLabel(
-                        SORTS.find(
-                          (option) => option.value === sortValueOf(sort),
-                        ),
-                        section,
-                      )}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SORTS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {sortLabel(option, section)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {showUnmonitored ? null : (
+                  <>
+                    <Select
+                      value={store}
+                      onValueChange={(value) => setStore(value ?? 'all')}
+                    >
+                      <SelectTrigger
+                        aria-label="Filter by store"
+                        className="max-w-[14rem]"
+                      >
+                        <SelectValue>
+                          {store === 'all'
+                            ? 'All stores'
+                            : (stores.find((option) => option.laneKey === store)
+                                ?.label ?? 'All stores')}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All stores</SelectItem>
+                        {stores.map((option) => (
+                          <SelectItem
+                            key={option.laneKey}
+                            value={option.laneKey}
+                          >
+                            {option.label} · {option.count}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={sortValueOf(sort)}
+                      onValueChange={(value) =>
+                        setSort(
+                          SORTS.find((option) => option.value === value)
+                            ?.sort ?? null,
+                        )
+                      }
+                    >
+                      <SelectTrigger aria-label="Sort listings">
+                        <SelectValue>
+                          {sortLabel(
+                            SORTS.find(
+                              (option) => option.value === sortValueOf(sort),
+                            ),
+                            section,
+                          )}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SORTS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {sortLabel(option, section)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </>
+                )}
                 {filtering ? (
                   <Button
                     type="button"
@@ -2090,7 +2300,7 @@ export function PriceDropsView({
             </div>
           </div>
           <Card data-price-table className="gap-0 overflow-hidden py-0">
-            {checkedSources.length && !showSupervisor ? (
+            {checkedSources.length && !showSupervisor && !showUnmonitored ? (
               <div
                 data-price-bulk
                 role="toolbar"
@@ -2239,7 +2449,23 @@ export function PriceDropsView({
                   aria-label={SECTION_LABEL[section]}
                   className="min-w-0"
                 >
-                  {rows.length ? (
+                  {showUnmonitored && unmonitoredListed.length ? (
+                    <ul data-price-list>
+                      {unmonitoredListed.map((item) => (
+                        <li key={item.knife.id}>
+                          <UnmonitoredRow
+                            item={item}
+                            now={now}
+                            selected={selectedKnife === item.knife.id}
+                            resuming={changing.has(item.knife.id)}
+                            onSelect={() => selectRow(item.knife.id)}
+                            onResume={() => void resumeMonitoring(item)}
+                          />
+                          {details(item.knife.id)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : rows.length ? (
                     <ul data-price-list>
                       {groups.map((group) => (
                         <li key={group.knifeId}>
@@ -2305,7 +2531,7 @@ export function PriceDropsView({
       >
         <DialogContent
           data-price-sheet
-          className="top-auto bottom-0 max-h-[88dvh] max-w-full translate-y-0 overflow-y-auto rounded-b-none pt-10 sm:max-w-full"
+          className="top-auto bottom-0 max-h-[88dvh] grid-cols-[minmax(0,1fr)] max-w-full translate-y-0 overflow-y-auto rounded-b-none pt-10 sm:max-w-full"
         >
           <DialogTitle className="sr-only">Knife prices</DialogTitle>
           {panel}
@@ -2361,6 +2587,16 @@ export function PriceDropsView({
         onClose={() => setSolveTarget(null)}
         onSolved={() => setVersion((value) => value + 1)}
       />
+      {undoStop ? (
+        <UndoToast
+          key={undoStop.knifeId}
+          message={`${undoStop.name} is no longer monitored. Its price history is kept.`}
+          busy={undoing}
+          takeFocus={undoStop.keyboard}
+          onUndo={() => void undoStopMonitoring()}
+          onExpire={() => setUndoStop(null)}
+        />
+      ) : null}
     </div>
   )
 }

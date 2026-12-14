@@ -84,9 +84,11 @@ export async function answerPriceQuestion(
       )
         throw new PriceWatchError('Source not found', 404)
     } else if (answer === 'no' && payload.ask === 'keep_listing') {
-      await applyPriceWatchUpdate(knife, {
-        update: [{ id: payload.sourceId, enabled: false }],
-      })
+      await applyPriceWatchUpdate(
+        knife,
+        { update: [{ id: payload.sourceId, enabled: false }] },
+        'rejected',
+      )
     }
   } catch (error) {
     if (error instanceof PriceWatchError && error.status === 404) {

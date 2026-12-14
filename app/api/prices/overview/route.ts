@@ -1,14 +1,20 @@
 import { NextResponse } from 'next/server'
 import { requireAppUnlock } from '@/lib/app-lock'
 import { getLocalDb } from '@/lib/local-db'
-import { buildPriceOverview } from '@/lib/price-monitor/insights'
+import {
+  buildPriceOverview,
+  buildUnmonitoredKnives,
+} from '@/lib/price-monitor/insights'
 import { frequencyMs } from '@/lib/price-monitor/schedule'
 import { readStorePlan } from '@/lib/price-monitor/store-plan'
 import { reportServerError } from '@/lib/server-error-log'
 import { getSettings } from '@/lib/settings'
 import { vaultAccessErrorResponse } from '@/lib/vault-access'
 
-/** Price Drops page: KPIs, recent changes, sections and per-knife prices. */
+/**
+ * Price Drops page: KPIs, recent changes, sections and per-knife prices, plus
+ * the knives nothing checks (Not monitored).
+ */
 export async function GET(request: Request) {
   const locked = requireAppUnlock(request)
   if (locked) return locked
@@ -29,6 +35,7 @@ export async function GET(request: Request) {
           frequencyMs: frequencyMs(settings.schedule),
           plan: readStorePlan(database, settings, now),
         }),
+        unmonitored: buildUnmonitoredKnives(database, settings),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     )

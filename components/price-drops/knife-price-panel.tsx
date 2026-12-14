@@ -6,6 +6,7 @@ import {
   AppWindow,
   ChevronDown,
   ExternalLink,
+  EyeOff,
   History,
   Loader2,
   RefreshCw,
@@ -529,6 +530,8 @@ export function KnifePricePanel({
   onAnswered,
   monthChange = null,
   sourceMonthChanges,
+  stopping = false,
+  onStopMonitoring,
 }: {
   knifeId: string
   /** A doubted store link to ask about first (a deep link from the Inbox). */
@@ -545,6 +548,9 @@ export function KnifePricePanel({
   monthChange?: number | null
   /** pane: the same for each store link, by source id. */
   sourceMonthChanges?: ReadonlyMap<number, number>
+  /** Price Drops: offers Stop monitoring while the knife is monitored. */
+  onStopMonitoring?: () => void
+  stopping?: boolean
 }) {
   const inline = variant === 'inline'
   // The chart range is remembered per browser, separately for each place;
@@ -1107,7 +1113,25 @@ export function KnifePricePanel({
           ) : null}
           {inline ? dropNotice : null}
         </div>
-        <RangeButtons value={range} onChange={setRange} />
+        <div className="flex flex-wrap items-center gap-2">
+          {onStopMonitoring && watch?.eligibility.monitored ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={stopping}
+              onClick={onStopMonitoring}
+            >
+              {stopping ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <EyeOff className="size-3.5" />
+              )}
+              Stop monitoring
+            </Button>
+          ) : null}
+          <RangeButtons value={range} onChange={setRange} />
+        </div>
       </div>
 
       {inline ? null : dropNotice}
