@@ -280,6 +280,16 @@ html[data-theme-variant='atrium']
   transform: translateX(-50%);
 }
 
+/* Undo notes sit above the dock and the compare tray, not over their links. */
+html[data-theme-variant='atrium'] [data-undo-toast] {
+  bottom: 126px;
+}
+
+html[data-theme-variant='atrium']:has([data-atrium-tray][data-open])
+  [data-undo-toast] {
+  bottom: 192px;
+}
+
 /* Index tabs: hairline-divided cells with small uppercase labels. */
 [data-atrium-dock] a {
   position: relative;
@@ -1060,6 +1070,15 @@ html[data-theme-variant='atrium']
 @media (max-width: 767px) {
   html[data-theme-variant='atrium'] [data-lumen-shell='atrium'] {
     grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  html[data-theme-variant='atrium'] [data-undo-toast] {
+    bottom: 102px;
+  }
+
+  html[data-theme-variant='atrium']:has([data-atrium-tray][data-open])
+    [data-undo-toast] {
+    bottom: 178px;
   }
 
   [data-atrium-top] {

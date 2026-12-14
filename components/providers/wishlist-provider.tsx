@@ -223,7 +223,8 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       {undo && (
         <div
           role="status"
-          className="fixed bottom-5 left-1/2 z-50 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-4 rounded-lg border bg-popover px-4 py-3 text-sm shadow-lg"
+          data-undo-toast
+          className="fixed bottom-5 left-1/2 z-50 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-4 rounded-lg border bg-popover px-4 py-3 text-sm shadow-lg"
         >
           <span className="min-w-0 break-words">{undo.message}</span>
           <Button
