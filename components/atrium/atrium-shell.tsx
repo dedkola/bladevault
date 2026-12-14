@@ -25,7 +25,7 @@ import { BrandMark } from '@/components/brand-mark'
 import { CompareIcon } from '@/components/icons/compare-icon'
 import { GlobalKnifeSearch } from '@/components/global-knife-search'
 import { WorkspaceFooter } from '@/components/workspace-footer'
-import { BatchScrapeDialog } from '@/components/batch-scrape-dialog'
+import { AddKnifeSplit } from '@/components/add-knife-split'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { useLumenCollection } from '@/components/lumen/use-lumen-collection'
@@ -95,7 +95,6 @@ export function AtriumShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { active } = useComparisons()
   const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null)
-  const [isImportOpen, setIsImportOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const isCollection = pathname === '/collection'
   const isStudio = pathname === '/studio'
@@ -127,18 +126,7 @@ export function AtriumShell({ children }: { children: React.ReactNode }) {
           {isStudio && (
             <span id="studio-header-actions" ref={setHeaderActions} />
           )}
-          <button
-            type="button"
-            data-atrium-button
-            data-atrium-import
-            onClick={() => setIsImportOpen(true)}
-          >
-            Import
-          </button>
-          <Link href="/add" data-atrium-button="primary">
-            <Plus aria-hidden="true" />
-            <span>Add knife</span>
-          </Link>
+          <AddKnifeSplit data-atrium-button="primary" />
         </div>
       </header>
       <div data-workspace-body>
@@ -206,7 +194,6 @@ export function AtriumShell({ children }: { children: React.ReactNode }) {
           <span>Add</span>
         </Link>
       </nav>
-      <BatchScrapeDialog open={isImportOpen} onOpenChange={setIsImportOpen} />
     </div>
   )
 }

@@ -79,7 +79,7 @@ html[data-theme-variant='bench']
 /* An orange ring inside an orange control would not show. */
 [data-lumen-shell='bench']
   :is([data-bench-head], [data-knife-price-panel='pane'])
-  :is([data-bench-add], [role='switch'], [data-slot='button']):focus-visible {
+  :is([role='switch'], [data-slot='button']):focus-visible {
   outline-offset: 2px;
 }
 
@@ -131,30 +131,16 @@ html[data-theme-variant='bench'] [data-bench-brand] [data-brand-mark] {
   gap: 8px;
 }
 
-[data-bench-actions] > :is([data-bench-import], [data-bench-add]) {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+[data-bench-add] {
+  --add-split-pad: 0 9px 0 8px;
+  --add-split-hover: var(--primary-hover);
+
   height: 26px;
-  padding: 0 10px;
   border-radius: var(--bench-radius-sm);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-[data-bench-actions] > [data-bench-import]:hover {
-  background: var(--accent);
-}
-
-[data-bench-actions] > [data-bench-add] {
-  padding: 0 11px 0 8px;
   background: var(--primary);
   color: var(--primary-foreground);
+  font-size: 12px;
   font-weight: 600;
-}
-
-[data-bench-actions] > [data-bench-add]:hover {
-  background: var(--primary-hover);
 }
 
 [data-bench-add] svg {
@@ -1759,7 +1745,7 @@ html[data-theme-variant='bench'] [data-bench-brand] [data-brand-mark] {
 
 /* Studio's own buttons leave no room for the label; it stays for readers. */
 @media (max-width: 399px) {
-  [data-bench-add] > span {
+  [data-bench-add] [data-add-split-main] > span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1767,8 +1753,8 @@ html[data-theme-variant='bench'] [data-bench-brand] [data-brand-mark] {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  [data-bench-actions] > [data-bench-add] {
-    padding: 0 8px;
+  [data-bench-add] {
+    --add-split-pad: 0 8px;
   }
 }
 

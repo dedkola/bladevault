@@ -9,10 +9,10 @@ import {
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Plus } from 'lucide-react'
 import { BrandMark } from '@/components/brand-mark'
 import { GlobalKnifeSearch } from '@/components/global-knife-search'
-import { BatchScrapeDialog } from '@/components/batch-scrape-dialog'
+import { AddKnifeSplit } from '@/components/add-knife-split'
+import { useCurrentTabInView } from '@/hooks/use-current-tab-in-view'
 import { WorkspaceFooter } from '@/components/workspace-footer'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
 import { useKnives } from '@/components/providers/knives-provider'
@@ -53,11 +53,11 @@ export function isEditableTarget(target: EventTarget | null) {
  */
 export function LedgerShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const navRef = useCurrentTabInView(pathname)
   const router = useRouter()
   const { isAutoBackupActive, isLoading } = useKnives()
   const { active } = useComparisons()
   const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null)
-  const [isImportOpen, setIsImportOpen] = useState(false)
   const showSearch = pathname !== '/collection' && pathname !== '/studio'
   const compareCount = active?.ids.length ?? 0
   const wishlist = useWishlistNavCounts()
@@ -95,7 +95,7 @@ export function LedgerShell({ children }: { children: React.ReactNode }) {
             <small>Ledger</small>
           </span>
         </Link>
-        <nav aria-label="Main navigation" data-ledger-tabs>
+        <nav ref={navRef} aria-label="Main navigation" data-ledger-tabs>
           {tabs
             .filter(
               ({ href }) =>
@@ -169,26 +169,16 @@ export function LedgerShell({ children }: { children: React.ReactNode }) {
                   : 'Local vault · saved'}
             </span>
           </Link>
-          <button
-            type="button"
-            data-ledger-button
-            data-ledger-import
-            onClick={() => setIsImportOpen(true)}
-          >
-            Import
-          </button>
-          <Link
-            href="/add"
+          <AddKnifeSplit
             data-ledger-button="primary"
-            aria-label="New knife"
-            aria-keyshortcuts="N"
+            label="New knife"
+            shortcut="N"
           >
-            <Plus aria-hidden="true" />
             <span data-ledger-wide-only>New knife</span>
             <kbd data-ledger-roomy-only aria-hidden="true">
               N
             </kbd>
-          </Link>
+          </AddKnifeSplit>
         </div>
       </header>
       <div data-workspace-body>
@@ -199,7 +189,6 @@ export function LedgerShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <WorkspaceFooter />
-      <BatchScrapeDialog open={isImportOpen} onOpenChange={setIsImportOpen} />
     </div>
   )
 }

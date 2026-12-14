@@ -10,8 +10,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Dialog } from '@base-ui/react/dialog'
-import { ArrowRight, Plus, Search } from 'lucide-react'
+import { ArrowRight, Search } from 'lucide-react'
 import { OPEN_GLOBAL_SEARCH_EVENT } from '@/components/global-knife-search'
+import { AddKnifeSplit } from '@/components/add-knife-split'
 import { BatchScrapeDialog } from '@/components/batch-scrape-dialog'
 import { WorkspaceFooter } from '@/components/workspace-footer'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
@@ -187,10 +188,7 @@ export function ShelfShell({ children }: { children: React.ReactNode }) {
                 <span>Search or jump to…</span>
                 <kbd aria-hidden="true">⌘K</kbd>
               </button>
-              <Link href="/add" data-shelf-add aria-label="Add knife">
-                <Plus aria-hidden="true" />
-                <span>Add knife</span>
-              </Link>
+              <AddKnifeSplit data-shelf-add />
             </div>
           </header>
           <WorkspaceHeaderActionsContext.Provider value={headerActions}>
