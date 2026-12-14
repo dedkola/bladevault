@@ -38,7 +38,7 @@
 - **Watch prices** — monitor store prices for your Wishlist or the whole collection, with price history per store, gentle per-store pacing, and Inbox alerts for price drops and restocks. Optional AI help reads prices the page parsers miss.
 - **Maintain** — log cleaning, lubrication, sharpening, stropping, and disassembly with dated notes, and review it in History.
 - **Understand** — explore makers, materials, dimensions, completeness, and activity through collection insights, including a calendar activity map. Modern-layout styles add monthly additions for the last 12 months and blade, overall-length, weight, and thickness distributions.
-- **Personalize** — choose one of thirteen styles (Classic, Modern, Alloy, Forge, Titanium, Field, Lumen, Espresso, Phosphor, Atrium, Shelf, Ledger, or Bench), light or dark color mode, metric, imperial, or both measurement units, time format, pinned ordering, and the page BladeVault opens on: Insights, Studio, Collection, Wishlist, or Price Drops.
+- **Personalize** — choose one of twelve styles (Classic, Modern, Alloy, Forge, Titanium, Field, Lumen, Espresso, Phosphor, Atrium, Ledger, or Bench), light or dark color mode, metric, imperial, or both measurement units, time format, pinned ordering, and the page BladeVault opens on: Insights, Studio, Collection, Wishlist, or Price Drops.
 - **Keep control** — the vault lives in a local SQLite database, ZIP backups are portable, and backup to your own Google Drive is optional.
 
 ## Feature guides

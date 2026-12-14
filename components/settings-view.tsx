@@ -224,7 +224,6 @@ const themeStyleLabels: Record<ThemeStyle, { name: string; note: string }> = {
   espresso: { name: 'Espresso', note: 'Cream & dark roast' },
   phosphor: { name: 'Phosphor', note: 'Amber terminal' },
   atrium: { name: 'Atrium', note: 'Gallery & dock' },
-  shelf: { name: 'Shelf', note: 'Ivory & oxblood' },
   ledger: { name: 'Ledger', note: 'Green-bar ledger' },
   bench: { name: 'Bench', note: 'Knife beside market' },
 }

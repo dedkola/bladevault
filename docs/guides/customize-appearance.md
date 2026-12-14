@@ -66,7 +66,7 @@ Disable the preference to follow each view's normal order. This changes ordering
 
 In **Settings → Appearance → Theme**:
 
-1. Under **Style**, pick one of thirteen styles. Each one has a preview swatch and a short note.
+1. Under **Style**, pick one of twelve styles. Each one has a preview swatch and a short note.
 2. Under **Color mode**, choose **Light** or **Dark**. A few styles have a single color mode, and Settings says so.
 3. Under **Preferences → Time format**, choose **12-hour** or **24-hour**.
    ![The Theme, Color mode, and Time format controls in Settings → Appearance](../images/customize-appearance-theme-time.png)
@@ -83,7 +83,6 @@ In **Settings → Appearance → Theme**:
 | **Espresso** | Cream and dark roast    | Modern layout, light only.                                                                                          |
 | **Phosphor** | Amber terminal          | Modern layout, dark only.                                                                                           |
 | **Atrium**   | Gallery and dock        | Its own photo gallery with a dock, light only. **j**/**k** step through knives and **←**/**→** through photos.      |
-| **Shelf**    | Ivory and oxblood       | Its own shell with a **⌘K**/**Ctrl+K** command palette.                                                             |
 | **Ledger**   | Green-bar ledger        | A list with a document pane, driven by the keyboard (see [Keyboard shortcuts](../reference/keyboard-shortcuts.md)). |
 | **Bench**    | Knife beside market     | Three columns on one screen, light only: a search list of every knife, the open knife, and its market.              |
 

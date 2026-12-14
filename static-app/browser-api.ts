@@ -11,6 +11,7 @@ import {
   normalizeStartPage,
   normalizeDimensionUnit,
   normalizeCollectionCurrency,
+  normalizeThemeStyle,
   type AppSettings,
 } from '@/lib/settings-shared'
 import {
@@ -158,6 +159,8 @@ function getState(): State {
               : DEFAULT_ACHIEVEMENTS),
             inbox: false,
           },
+          // A session may hold a style that was since removed or renamed.
+          themeStyle: normalizeThemeStyle(parsed.settings.themeStyle),
           dimensionUnit: normalizeDimensionUnit(parsed.settings.dimensionUnit),
           collectionCurrency: normalizeCollectionCurrency(
             parsed.settings.collectionCurrency,
@@ -525,6 +528,10 @@ function handle(request: Request, body: Record<string, unknown>) {
           ),
           inbox: false,
         },
+        themeStyle: normalizeThemeStyle(
+          body.themeStyle,
+          db.settings.themeStyle,
+        ),
         dimensionUnit: normalizeDimensionUnit(
           body.dimensionUnit,
           db.settings.dimensionUnit,

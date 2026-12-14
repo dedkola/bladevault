@@ -5,8 +5,8 @@ import type { MarketSummaryMap } from '@/lib/market-status'
 import type { CollectionDisplay } from '@/lib/settings-shared'
 
 /**
- * Collection helpers shared by the Lumen-palette layouts (Atrium, Ledger and
- * Shelf). They read the same URL filters as the Modern collection, so links
+ * Collection helpers shared by the Lumen-palette layouts (Atrium and
+ * Ledger). They read the same URL filters as the Modern collection, so links
  * such as `/collection?brand=…` or `?view=pinned` keep working in every style.
  */
 
@@ -328,31 +328,6 @@ export function countAddedThisMonth(knives: Knife[], now = new Date()): number {
       added.getMonth() === now.getMonth()
     )
   }).length
-}
-
-/** Additions per calendar month, oldest first, ending with `now`'s month. */
-export function countAddedByMonth(
-  knives: Knife[],
-  months: number,
-  now = new Date(),
-): { label: string; count: number }[] {
-  return Array.from({ length: months }, (_, index) => {
-    const date = new Date(
-      now.getFullYear(),
-      now.getMonth() - (months - 1 - index),
-      1,
-    )
-    return {
-      label: date.toLocaleDateString('en-US', { month: 'short' }),
-      count: knives.filter((knife) => {
-        const added = new Date(knife.addedAt)
-        return (
-          added.getFullYear() === date.getFullYear() &&
-          added.getMonth() === date.getMonth()
-        )
-      }).length,
-    }
-  })
 }
 
 export function formatShortDate(value: string, withYear = false): string {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Knife } from '@/lib/data'
 import {
-  countAddedByMonth,
   countAddedThisMonth,
   countFacet,
   filterLumenKnives,
@@ -261,9 +260,5 @@ describe('counts', () => {
     ])
     const now = new Date('2026-11-12T12:00:00')
     expect(countAddedThisMonth(knives, now)).toBe(2)
-    expect(countAddedByMonth(knives, 2, now)).toEqual([
-      { label: 'Oct', count: 1 },
-      { label: 'Nov', count: 2 },
-    ])
   })
 })
