@@ -668,6 +668,8 @@ html[data-theme-variant='ledger'].dark
 }
 
 [data-ledger-head] [data-ledger-button='primary'] {
+  --add-split-ring: var(--ledger-cover-ink);
+
   border-color: var(--ledger-brass);
   background: var(--ledger-brass);
   color: #1c1a10;
@@ -759,7 +761,7 @@ html[data-theme-variant='ledger']
 
 /* Narrower desktops: the vault status keeps its dot, and Settings and the
  * New knife key cap step aside so the tabs and actions fit on one line. */
-@media (max-width: 1535px) {
+@media (max-width: 1570px) {
   [data-ledger-vault] {
     justify-content: center;
     width: 30px;
@@ -776,9 +778,25 @@ html[data-theme-variant='ledger']
   }
 }
 
-@media (max-width: 1279px) {
+@media (max-width: 1439px) {
   [data-ledger-head] {
     gap: 14px;
+  }
+
+  /* The tabs give way and scroll, so Add knife never leaves the window. The
+     end padding lets the last tab scroll clear of the fade. */
+  [data-ledger-tabs] {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-right: 28px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: 4px 28px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+
+  [data-ledger-head-right] {
+    flex: none;
   }
 
   [data-ledger-tabs] a {
@@ -843,12 +861,6 @@ html[data-theme-variant='ledger']
     right: 12px;
     left: auto;
     width: min(380px, calc(100vw - 24px));
-  }
-}
-
-@media (max-width: 900px) {
-  [data-ledger-import] {
-    display: none;
   }
 }
 
@@ -1860,13 +1872,7 @@ html[data-theme-variant='ledger'] [role='dialog'] {
     height: 40px;
     margin: 6px -12px 0;
     padding: 0 28px 0 4px;
-    overflow-x: auto;
     border-top: 1px solid var(--ledger-line);
-    scrollbar-width: none;
-    scroll-padding-inline: 4px 28px;
-    /* Fade the cut-off tab so the row reads as scrollable; the end padding
-       lets the last tab scroll clear of the fade. */
-    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
 
   [data-ledger-wide-only] {
@@ -1874,8 +1880,7 @@ html[data-theme-variant='ledger'] [role='dialog'] {
   }
 
   [data-ledger-head-right] [data-ledger-button] {
-    width: 30px;
-    padding: 0;
+    --add-split-pad: 0 8px;
   }
 
   [data-ledger-tabs] a {

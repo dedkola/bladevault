@@ -10,7 +10,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { Menu } from '@base-ui/react/menu'
-import { Bookmark, ChevronDown, Heart, Pin, Plus } from 'lucide-react'
+import { Bookmark, ChevronDown, Heart, Pin } from 'lucide-react'
 import Image from '@/components/vault-image'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { useKnives } from '@/components/providers/knives-provider'
@@ -18,6 +18,8 @@ import { useCare } from '@/components/providers/care-provider'
 import { useMarketFilter } from '@/components/providers/market-provider'
 import { useSmartCollections } from '@/components/providers/smart-collections-provider'
 import { GlobalKnifeSearch } from '@/components/global-knife-search'
+import { AddKnifeSplit } from '@/components/add-knife-split'
+import { useCurrentTabInView } from '@/hooks/use-current-tab-in-view'
 import { WorkspaceFooter } from '@/components/workspace-footer'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
 import { matchesCollection } from '@/lib/smart-collections'
@@ -37,6 +39,7 @@ const links = [
 
 export function AlloyShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const navRef = useCurrentTabInView(pathname)
   const wishlist = useWishlistNavCounts()
   const params = useSearchParams()
   const { collectionKnives: knives } = useKnives()
@@ -65,7 +68,7 @@ export function AlloyShell({ children }: { children: React.ReactNode }) {
           <b>BladeVault</b>
           <span>Alloy</span>
         </Link>
-        <nav aria-label="Main navigation" data-alloy-nav>
+        <nav ref={navRef} aria-label="Main navigation" data-alloy-nav>
           {links
             .filter(
               ({ href }) =>
@@ -112,10 +115,7 @@ export function AlloyShell({ children }: { children: React.ReactNode }) {
               <GlobalKnifeSearch embedded />
             </div>
           )}
-          <Link href="/add" data-alloy-add aria-label="Add knife">
-            <Plus />
-            <span>Add knife</span>
-          </Link>
+          <AddKnifeSplit data-alloy-add />
         </div>
       </header>
 

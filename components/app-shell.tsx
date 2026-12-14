@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
 import Image from '@/components/vault-image'
 import { usePathname } from 'next/navigation'
-import { Plus } from 'lucide-react'
+import { AddKnifeSplit } from '@/components/add-knife-split'
 import { SidebarShell } from '@/components/sidebar-shell'
 import { AlloyShell } from '@/components/alloy-shell'
 import { AtriumShell } from '@/components/atrium/atrium-shell'
@@ -80,10 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {pathname === '/studio' && (
             <span id="studio-header-actions" ref={setHeaderActions} />
           )}
-          <Link href="/add" data-workspace-add>
-            <Plus />
-            Add knife
-          </Link>
+          <AddKnifeSplit data-workspace-add />
         </div>
       </header>
       <div data-workspace-body>

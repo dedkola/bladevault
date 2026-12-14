@@ -3,8 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Plus } from 'lucide-react'
-import { BatchScrapeDialog } from '@/components/batch-scrape-dialog'
+import { AddKnifeSplit } from '@/components/add-knife-split'
 import { BrandMark } from '@/components/brand-mark'
 import { WorkspaceFooter } from '@/components/workspace-footer'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
@@ -32,7 +31,6 @@ function BenchFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { onCollection, openKnife } = useBenchWorkspace()
   const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null)
-  const [isImportOpen, setIsImportOpen] = useState(false)
 
   return (
     <div
@@ -67,17 +65,7 @@ function BenchFrame({ children }: { children: React.ReactNode }) {
           {pathname === '/studio' && (
             <span id="studio-header-actions" ref={setHeaderActions} />
           )}
-          <button
-            type="button"
-            data-bench-import
-            onClick={() => setIsImportOpen(true)}
-          >
-            Import
-          </button>
-          <Link href="/add" data-bench-add>
-            <Plus aria-hidden="true" />
-            <span>Add knife</span>
-          </Link>
+          <AddKnifeSplit data-bench-add />
         </div>
       </header>
       <div data-workspace-body>
@@ -89,7 +77,6 @@ function BenchFrame({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <WorkspaceFooter />
-      <BatchScrapeDialog open={isImportOpen} onOpenChange={setIsImportOpen} />
     </div>
   )
 }

@@ -279,7 +279,6 @@ html[data-theme-variant] [data-workspace-crumb] {
 @media (min-width: 768px) {
   html[data-theme-variant] [data-workspace-actions] > [data-workspace-add] {
     height: 32px;
-    padding-inline: 14px;
     font-weight: 600;
   }
 }
@@ -1730,7 +1729,7 @@ html[data-theme-variant]
 }
 
 /* Desktop: same height as the Add knife pill. Phones keep 34px, where the
- * Add button is a 34px round icon too. */
+ * Add button is 34px tall too. */
 @media (min-width: 768px) {
   html[data-theme-variant]
     [data-workspace-actions]
@@ -2239,16 +2238,12 @@ html[data-theme-variant] [data-compare-pill]:has(button:hover) {
   border-color: color-mix(in srgb, var(--destructive) 45%, transparent);
 }
 
-/* Phones: the header Add button is icon-only, round like its neighbours,
+/* Phones: the header Add button is icon-only, as tall as its neighbours,
  * and the search trigger matches. */
 @media (max-width: 767px) {
   html[data-theme-variant] [data-workspace-actions] > [data-workspace-add] {
-    width: 34px;
     height: 34px;
     min-height: 34px;
-    padding: 0;
-    gap: 0;
-    font-size: 0;
   }
 
   html[data-theme-variant] [data-workspace-actions] > [data-workspace-add] svg {
@@ -2636,6 +2631,11 @@ html[data-theme-variant='espresso']
 /* The footer stays on the cream page, not the sidebar colour. */
 html[data-theme-variant='espresso'] [data-workspace-footer] {
   background: var(--background);
+}
+
+html[data-theme-variant='espresso'] [data-workspace-add] {
+  --add-split-ring: currentColor;
+  --add-split-ring-offset: -4px;
 }
 
 /* Main action: espresso with amber type. */

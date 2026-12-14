@@ -2399,9 +2399,7 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   stroke-width: 1.6;
 }
 [data-workspace-actions] > [data-workspace-add] {
-  width: auto;
-  gap: 6px;
-  padding-inline: 15px;
+  height: 34px;
   border-radius: 999px;
   background: var(--primary);
   color: var(--primary-foreground);
@@ -2750,11 +2748,11 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
     right: 62px;
     z-index: 40;
   }
-  [data-workspace-actions] > [data-workspace-add] {
-    width: 34px;
-    padding-inline: 0;
-    gap: 0;
-    font-size: 0;
+  [data-workspace-add] {
+    --add-split-pad: 0 9px;
+  }
+  [data-workspace-add] [data-add-split-main] > span {
+    display: none;
   }
   [data-workspace-search] {
     position: fixed;

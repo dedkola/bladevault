@@ -1111,13 +1111,8 @@ html[data-theme-variant='atrium']
     display: inline;
   }
 
-  [data-atrium-actions] [data-atrium-import] {
-    display: none;
-  }
-
   [data-atrium-actions] [data-atrium-button='primary'] {
-    width: 36px;
-    padding: 0;
+    --add-split-pad: 0 9px;
   }
 
   [data-atrium-actions] [data-atrium-button='primary'] span {

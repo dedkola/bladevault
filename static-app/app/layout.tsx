@@ -10,6 +10,7 @@ import '@/app/lumen-shells.css'
 import '@/app/atrium.css'
 import '@/app/ledger.css'
 import '@/app/bench.css'
+import '@/app/add-knife-split.css'
 import './styles.css'
 
 const sans = Geist({ subsets: ['latin'], variable: '--font-sans' })

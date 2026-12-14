@@ -135,7 +135,7 @@ export function AddKnifeForm() {
     if (forWishlist) setForm((prev) => ({ ...prev, wishlistOnly: true }))
   }
 
-  // The sidebar's Add menu links here with ?start=batch or ?start=manual.
+  // The Add knife menu links here with ?start=batch or ?start=manual.
   // Open that flow once, then drop the parameter so the menu works again.
   if (startMode !== handledStartMode) {
     setHandledStartMode(startMode)
