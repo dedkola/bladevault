@@ -83,6 +83,10 @@ describe('Add knife scrape controls', () => {
 
   afterEach(() => {
     cleanup()
+    // jsdom schedules its next rendering frame on one shared setTimeout. Run a
+    // frame queued under fake timers, or later requestAnimationFrame calls in
+    // this file never fire.
+    if (vi.isFakeTimers()) vi.runOnlyPendingTimers()
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
