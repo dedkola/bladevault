@@ -128,6 +128,58 @@ html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   background-color: var(--bladevault-surface-soft);
 }
 
+/* The two rules above replace the shadow Button draws its focus ring with,
+ * so these buttons get an outline. */
+html:not([data-theme-style='modern'], [data-theme-style='alloy'])
+  [data-slot='button']:is(.border-border, .bg-primary):focus-visible {
+  outline: 2px solid var(--bladevault-title);
+  outline-offset: 2px;
+}
+
+/* Keyboard focus in light mode: --ring is too light to see as a ring on the
+ * cream page, and it cannot be darker because it also fills ::selection.
+ * Rings take the gold title ink instead. Left out are the controls that
+ * already pick a ring color of their own, and the open comparison's olive
+ * sidebar row, where the gold reads better than the ink. */
+html:not([data-theme-style='modern'], [data-theme-style='alloy'], .dark)
+  :focus-visible:not(
+    [data-add-split] > *,
+    [data-folder-tabs] > *,
+    [data-wishlist-brand-tab][aria-selected='true'],
+    [data-comparison-navigation][data-selected] > *
+  ),
+html:not([data-theme-style='modern'], [data-theme-style='alloy'], .dark)
+  label:has(> input:focus-visible) {
+  outline-color: var(--bladevault-title);
+}
+
+/* The same for rings drawn by a utility class. The photo viewer is black and
+ * keeps its gold ones. */
+html:not([data-theme-style='modern'], [data-theme-style='alloy'], .dark)
+  [class*='focus-visible:ring-']:focus-visible:not(
+    [aria-invalid='true'],
+    [data-gallery-lightbox] *,
+    [data-comparison-navigation][data-selected] > *
+  ) {
+  --tw-ring-color: var(--bladevault-title);
+}
+
+/* And for the border that some of them also color with --ring. */
+html:not([data-theme-style='modern'], [data-theme-style='alloy'], .dark)
+  [class*='focus-visible:border-ring']:focus-visible:not(
+    [aria-invalid='true'],
+    [data-gallery-lightbox] *,
+    [data-comparison-navigation][data-selected] > *
+  ) {
+  border-color: var(--bladevault-title);
+}
+
+html:not([data-theme-style='modern'], [data-theme-style='alloy'], .dark)
+  [class*='focus-within:border-ring']:focus-within {
+  border-color: var(--bladevault-title);
+  --tw-ring-color: color-mix(in srgb, var(--bladevault-title) 35%, transparent);
+}
+
 /* Inputs */
 html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   :is([data-slot='input'], [data-slot='select-trigger']) {
@@ -202,6 +254,14 @@ html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   box-shadow:
     0 0 0 2px var(--sidebar),
     0 0 0 5px rgb(200 156 61 / 55%);
+}
+
+/* Pale gold is under 3:1 on the light sidebar: the ring takes the title ink. */
+html:not([data-theme-style='modern'], [data-theme-style='alloy'], .dark)
+  [data-sidebar-add-split]:has(:focus-visible) {
+  box-shadow:
+    0 0 0 2px var(--sidebar),
+    0 0 0 4px var(--bladevault-title);
 }
 
 html:not([data-theme-style='modern'], [data-theme-style='alloy'])
@@ -712,13 +772,14 @@ html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   }
 }
 
-/* Table view: the selected row uses the hover background plus a gold edge. */
+/* Table view: the selected row uses the hover background plus a gold edge.
+ * The edge goes through --tw-shadow so the row's focus ring still draws. */
 html:not([data-theme-style='modern'], [data-theme-style='alloy'])
   [data-collection-table]
   tbody
   tr[aria-current='true'] {
+  --tw-shadow: inset 2px 0 0 var(--bladevault-gold);
   background-color: var(--bladevault-surface-soft);
-  box-shadow: inset 2px 0 0 var(--bladevault-gold);
 }
 
 /* Every knife photo frame uses the Studio stage: a soft beige light with the

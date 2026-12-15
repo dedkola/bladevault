@@ -295,8 +295,11 @@ html[data-theme-variant='ledger']
   transform: translateY(-200%);
 }
 
+/* It opens over the green cover, so the ring takes the header's brass. */
 [data-ledger-skip]:focus-visible {
   transform: none;
+  outline: 2px solid var(--ledger-brass);
+  outline-offset: 2px;
 }
 
 /* The header is the book's cloth cover: deep green with cream type and a

@@ -121,8 +121,9 @@ html[data-theme-variant='atrium']
     background 0.15s;
 }
 
+/* Orange on white is under 3:1, so the focus border takes the text accent. */
 [data-atrium-search]:focus-within {
-  border-color: var(--atrium-accent);
+  border-color: var(--gl-text);
   background: #ffffff;
   box-shadow: 0 0 0 3px rgb(246 130 31 / 12%);
 }
@@ -606,7 +607,9 @@ html[data-theme-variant='atrium']:has([data-atrium-tray][data-open])
   cursor: pointer;
 }
 
-[data-atrium-tile-open]:focus-visible {
+/* Inside the tile, which clips anything outside it. The extra attribute
+ * outweighs the shared 2px offset above. */
+[data-atrium-tile] [data-atrium-tile-open]:focus-visible {
   outline-offset: -2px;
   border-radius: var(--atrium-radius);
 }
@@ -1072,6 +1075,14 @@ html[data-theme-variant='atrium']
     grid-template-rows: auto minmax(0, 1fr);
   }
 
+  /* The footer sits on the window's bottom edge, below the page, which
+   * covers anything above it: rings go inside its buttons. */
+  html[data-theme-variant='atrium']
+    [data-workspace-footer]
+    :is(a, button):focus-visible {
+    outline-offset: -2px;
+  }
+
   html[data-theme-variant='atrium'] [data-undo-toast] {
     bottom: 102px;
   }
@@ -1150,10 +1161,13 @@ html[data-theme-variant='atrium']
     gap: 20px;
   }
 
+  /* The 4px top padding keeps the chips' focus rings clear of the
+   * scrolling row's edge. */
   [data-atrium-filters] {
     flex-wrap: nowrap;
     margin-inline: -16px;
-    padding: 0 16px 4px;
+    margin-top: -4px;
+    padding: 4px 16px;
     overflow-x: auto;
     scrollbar-width: none;
   }
