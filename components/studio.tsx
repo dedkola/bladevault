@@ -40,6 +40,7 @@ import { getApiErrorMessage, readJsonResponse } from '@/lib/api-response'
 import { formatDimension, formatWeight } from '@/lib/measurements'
 import { getImageUrl, type Knife } from '@/lib/data'
 import { groupKnifeFamilies } from '@/lib/knife-families'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { createStudioLayout } from '@/lib/studio'
 import { matchesCollection } from '@/lib/smart-collections'
 import { cn } from '@/lib/utils'
@@ -694,6 +695,7 @@ export function StudioView() {
               className={cn(styles.segmented, styles.filters)}
               role="group"
               aria-label="Filter collection"
+              onFocus={revealFocusedItem}
             >
               {[
                 ...(['all', 'folding', 'fixed', 'pinned'] as const).map(

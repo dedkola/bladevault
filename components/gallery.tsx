@@ -9,6 +9,7 @@ import {
 import { getSafeExternalUrl } from '@/lib/external-url'
 import { usesArrowKeys } from '@/lib/keyboard-targets'
 import { useEffect, useRef, useState } from 'react'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { cn } from '@/lib/utils'
 import { getImageUrl } from '@/lib/data'
 import {
@@ -217,6 +218,7 @@ export function Gallery({
           <div
             ref={thumbnailStripRef}
             data-gallery-strip
+            onFocus={revealFocusedItem}
             className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0"
           >
             {images.map((img, idx) => (

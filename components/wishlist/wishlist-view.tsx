@@ -61,6 +61,7 @@ import { getImageUrl, type Knife } from '@/lib/data'
 import { getSafeExternalUrl } from '@/lib/external-url'
 import { type KnifeMarketSummary } from '@/lib/market-status'
 import { parseStoredPrice, toMinorUnits } from '@/lib/price-monitor/money'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import {
   WISHLIST_DEAL_LABELS,
   WISHLIST_DEALS,
@@ -822,6 +823,7 @@ function BrandTabs({
       role="tablist"
       aria-label="Filter wishlist by brand"
       data-wishlist-brand-tabs
+      onFocus={revealFocusedItem}
     >
       {tabs.map((tab) => (
         <button

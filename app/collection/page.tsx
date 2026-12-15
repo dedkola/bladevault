@@ -95,6 +95,7 @@ import {
   getCollectionColumns,
   sortKnivesByColumn,
 } from '@/lib/collection-columns'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { cn } from '@/lib/utils'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -1145,6 +1146,7 @@ function CollectionContent() {
             ref={scopesRef}
             aria-label="Collection type"
             data-modern-collection-scopes
+            onFocus={revealFocusedItem}
           >
             {(
               [

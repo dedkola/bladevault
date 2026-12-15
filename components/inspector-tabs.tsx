@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { KnifePricePanel } from '@/components/price-drops/knife-price-panel'
 import { formatDimension, formatWeight } from '@/lib/measurements'
 import { formatCollectionPrice } from '@/lib/lumen-collection'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import { markdownToPlainText } from '@/lib/note-markdown'
 import { useVaultExternalChangeKey } from '@/lib/use-vault-external-change'
@@ -357,7 +358,12 @@ export function InspectorTabs({
 
   return (
     <>
-      <div data-inspector-tabs role="tablist" aria-label="Knife information">
+      <div
+        data-inspector-tabs
+        role="tablist"
+        aria-label="Knife information"
+        onFocus={revealFocusedItem}
+      >
         {tabs.map((value) => (
           <button
             key={value}

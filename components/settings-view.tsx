@@ -140,6 +140,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { cn } from '@/lib/utils'
 import pkg from '@/package.json'
 import { useDesktopUpdates } from '@/hooks/use-desktop-updates'
@@ -2177,6 +2178,7 @@ export default function SettingsView() {
           <aside className="flex w-full shrink-0 border-b border-border xl:w-52 xl:flex-col xl:border-b-0">
             <nav
               data-settings-rail
+              onFocus={revealFocusedItem}
               className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto py-2 xl:min-h-0 xl:flex-col xl:overflow-x-hidden xl:overflow-y-auto xl:py-0"
             >
               {tabs.map((tab) => {

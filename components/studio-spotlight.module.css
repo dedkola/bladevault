@@ -292,6 +292,10 @@
   color: #231f18;
 }
 
+:global(html[data-theme-style='alloy'].dark) .action:focus-visible {
+  --ring: var(--studio-stage-ink);
+}
+
 :global(html[data-theme-style='alloy'].dark) .identity p {
   color: #595348;
 }
