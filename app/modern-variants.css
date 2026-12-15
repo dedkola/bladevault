@@ -851,12 +851,13 @@ html[data-theme-variant] [data-sidebar-count] {
   font-weight: 500;
 }
 
-/* Tables: selected row matches the active nav tint. */
+/* Tables: selected row matches the active nav tint. The edge goes through
+ * --tw-shadow so the row's focus ring still draws next to it. */
 html[data-theme-variant]
   [data-modern-collection-table]
   tr[aria-current='true'] {
+  --tw-shadow: inset 2px 0 0 var(--primary);
   background: var(--vv-soft);
-  box-shadow: inset 2px 0 0 var(--primary);
 }
 
 /* Photo areas: a softly lit plate. */

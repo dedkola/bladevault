@@ -332,6 +332,13 @@ html[data-theme-variant] [data-sidebar-nav] > a > svg {
   opacity: 0.8;
 }
 
+/* The rows touch, and the current one is positioned, so it would paint over
+ * the ring of the row next to it: the focused row comes to the front. */
+html[data-theme-variant] [data-sidebar-nav] a:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
 /* Counts read as data, not pills. */
 html[data-theme-variant][data-theme-variant]
   [data-sidebar]
@@ -829,9 +836,13 @@ html[data-theme-variant] [data-forge-card-open] {
   cursor: pointer;
 }
 
+/* The card clips anything outside it, so the ring sits inside: an accent
+ * line between two bands of card color, which reads on a pale photo, a dark
+ * photo and the card body alike. */
 html[data-theme-variant] [data-forge-card-open]:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline: 2px solid var(--gl-text);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px var(--card);
 }
 
 html[data-theme-variant] [data-forge-pin],
@@ -918,14 +929,6 @@ html[data-theme-variant] [data-forge-compare][data-on] {
   border-color: transparent;
   background: var(--vv-soft);
   color: var(--bladevault-title);
-}
-
-html[data-theme-variant] [data-forge-pin]:focus-visible,
-html[data-theme-variant] [data-forge-wish]:focus-visible,
-html[data-theme-variant] [data-forge-compare]:focus-visible {
-  opacity: 1;
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
 }
 
 html[data-theme-variant] [data-forge-pin]:disabled,
@@ -1902,6 +1905,22 @@ html[data-theme-variant]
   box-shadow: 0 0 0 3px var(--vv-soft);
 }
 
+/* On the pale pages of Field, Espresso and the Lumen palette the accent
+ * border falls under 3:1, so it takes the accent text color. */
+html:is(
+    [data-theme-variant='field'],
+    [data-theme-variant='espresso'],
+    [data-theme-palette='lumen']
+  )
+  :is(
+    input[data-slot='input'],
+    textarea[data-slot='textarea'],
+    [data-slot='select-trigger'],
+    select
+  ):focus-visible {
+  border-color: var(--gl-text);
+}
+
 html[data-theme-variant]
   :is(
     [role='menuitem'],
@@ -1946,6 +1965,19 @@ html[data-theme-variant]
   background: transparent;
   box-shadow: var(--gl-selected);
   color: var(--gl-text);
+}
+
+/* Keyboard focus: the card-open ring's accent line with a card-color halo,
+ * so it reads on the photo. After the hover and lit rules above, with as much
+ * weight as the hover one, so neither glow replaces the halo. */
+html[data-theme-variant]
+  :is([data-forge-compare], [data-forge-pin], [data-forge-wish]):not(
+    :disabled
+  ):focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--gl-text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--card);
 }
 
 html[data-theme-variant] [data-inspector-actions] > * {
@@ -2320,29 +2352,54 @@ html[data-theme-variant]
   color: var(--gl-text);
 }
 
-/* Field and Espresso: --ring is too light to see as a focus ring on their
- * pale pages, and it cannot be darker because it also fills ::selection. Focus
- * rings take the accent text color instead. Left out are the controls that
- * already pick a ring color of their own. */
-html:is([data-theme-variant='field'], [data-theme-variant='espresso'])
+/* Field, Espresso and the Lumen palette (Lumen, Atrium, Bench): --ring is too
+ * light to see as a focus ring on their pale pages, and it cannot be darker
+ * because it also fills ::selection. Focus rings take the accent text color
+ * instead. Left out are the controls that already pick a ring color of their
+ * own. */
+html:is(
+    [data-theme-variant='field'],
+    [data-theme-variant='espresso'],
+    [data-theme-palette='lumen']
+  )
   :focus-visible:not(
     [data-add-split] > *,
     [data-folder-tabs] > *,
     [data-wishlist-brand-tab][aria-selected='true']
   ),
-html:is([data-theme-variant='field'], [data-theme-variant='espresso'])
+html:is(
+    [data-theme-variant='field'],
+    [data-theme-variant='espresso'],
+    [data-theme-palette='lumen']
+  )
   label:has(> input:focus-visible) {
   outline-color: var(--gl-text);
 }
 
 /* The same for rings drawn by a utility class. The photo viewer is black and
  * keeps its gold ones. */
-html:is([data-theme-variant='field'], [data-theme-variant='espresso'])
+html:is(
+    [data-theme-variant='field'],
+    [data-theme-variant='espresso'],
+    [data-theme-palette='lumen']
+  )
   [class*='focus-visible:ring-']:focus-visible:not(
     [aria-invalid='true'],
     [data-gallery-lightbox] *
   ) {
   --tw-ring-color: var(--gl-text);
+}
+
+/* And for fields that ring their wrapper, such as the product link on Add
+ * knife. */
+html:is(
+    [data-theme-variant='field'],
+    [data-theme-variant='espresso'],
+    [data-theme-palette='lumen']
+  )
+  [class*='focus-within:border-ring']:focus-within {
+  border-color: var(--gl-text);
+  --tw-ring-color: color-mix(in srgb, var(--gl-text) 35%, transparent);
 }
 
 /* The folder field is wide enough to show most of the path, like the
@@ -2556,10 +2613,16 @@ html[data-theme-palette='lumen']
   transform: none;
 }
 
+/* The focus border takes the accent text color: orange on white is under
+ * 3:1. The same goes for the frame of the collection search. */
 html[data-theme-palette='lumen'] .group\/button:focus-visible,
 html[data-theme-palette='lumen'] input[data-slot='input']:focus-visible {
-  border-color: var(--primary);
+  border-color: var(--gl-text);
   box-shadow: 0 0 0 3px var(--flat-focus);
+}
+
+html[data-theme-palette='lumen'] [data-collection-chip-filter]:focus-within {
+  border-color: var(--gl-text);
 }
 
 /* Sidebar: grey fill on the current row, lighter grey on hover. */
@@ -2809,6 +2872,15 @@ html[data-theme-variant='phosphor'] input[data-slot='input']:focus-visible {
     0 0 10px -2px rgb(255 176 0 / 45%);
 }
 
+/* The collection view buttons replace the ring above with their own state
+ * styles, so in Lumen and Phosphor they get an outline. */
+html:is([data-theme-palette='lumen'], [data-theme-variant='phosphor'])
+  [data-collection-view-toggle]
+  > button:focus-visible {
+  outline: 2px solid var(--gl-text);
+  outline-offset: 2px;
+}
+
 /* Sidebar: solid amber block for the current row, faint wash on hover. */
 html[data-theme-variant='phosphor'][data-theme-variant][data-theme-variant]
   [data-sidebar]
@@ -2854,6 +2926,28 @@ html[data-theme-variant='phosphor']
   [data-sidebar]
   a[aria-current='page']::before {
   display: none;
+}
+
+/* The rows touch, and the current one is a block of the ring's own amber, so
+ * a ring outside a row would merge with it. Rings sit inside the rows; on the
+ * amber block the ring is dark and a band of amber keeps it off the dark
+ * sidebar. */
+html[data-theme-variant='phosphor'] [data-sidebar-nav] a:focus-visible {
+  outline: 2px solid var(--gl-text);
+  outline-offset: -2px;
+}
+
+html[data-theme-variant='phosphor']
+  [data-sidebar-nav]
+  :is(
+    a[aria-current='page'],
+    [data-comparison-navigation][data-selected]:not(
+        :has(+ div > a[aria-current='page'])
+      )
+      > :is(a, button)
+  ):focus-visible {
+  outline: 2px solid #0d0b08;
+  outline-offset: -4px;
 }
 
 /* Photo count badge: amber on a dark chip, readable on the dark title row

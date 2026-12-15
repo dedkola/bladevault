@@ -313,8 +313,10 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy']) .page-title {
 }
 
 @layer base {
+  /* Full --ring, not half: links with no focus style of their own fell
+   * under 3:1 on the page with the browser outline at half strength. */
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
@@ -2509,6 +2511,11 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   z-index: 20;
   flex: 0 0 auto;
   min-height: 34px;
+}
+/* Classic and Alloy scroll the whole page under their sticky footer: Tab
+ * stops scroll into view above it, ring included. */
+html:not([data-theme-style='modern']) {
+  scroll-padding-bottom: 56px;
 }
 [data-workspace-footer] {
   display: flex;

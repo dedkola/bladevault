@@ -246,11 +246,12 @@ html[data-theme-variant='bench'] [data-bench-brand] [data-brand-mark] {
   opacity: 1;
 }
 
+/* Orange on white is under 3:1, so the focus border takes the text accent. */
 [data-lumen-shell='bench']
   [data-bench-sidebar]
   [data-bench-search]
   > input:focus-visible {
-  border-color: var(--primary);
+  border-color: var(--gl-text);
   outline: none;
   box-shadow: 0 0 0 3px rgb(246 130 31 / 16%);
 }
@@ -571,8 +572,15 @@ html[data-theme-variant='bench'] [data-bench-brand] [data-brand-mark] {
   box-shadow: none;
 }
 
+/* In the accent text color: orange on white is under 3:1. */
 .bench-divider:focus-visible > span:first-child {
   width: 3px;
+  background: var(--gl-text);
+}
+
+.bench-divider:focus-visible > span:last-child {
+  border-color: var(--gl-text);
+  color: var(--gl-text);
 }
 
 [data-resizing] > .bench-divider > span:first-child {

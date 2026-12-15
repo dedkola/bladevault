@@ -226,6 +226,11 @@ html[data-theme-style='alloy'] [data-alloy-shell] {
 .alloy-skip-link:focus {
   top: 10px;
 }
+/* It opens over the dark header bar, so the ring takes the header's gold. */
+.alloy-skip-link:focus-visible {
+  outline: 2px solid var(--alloy-gold);
+  outline-offset: 2px;
+}
 
 [data-alloy-header] {
   position: relative;
@@ -265,14 +270,16 @@ html[data-theme-style='alloy'] [data-alloy-shell] {
 [data-alloy-nav] {
   display: flex;
   align-self: stretch;
-  gap: 25px;
+  gap: 21px;
 }
+/* 4px inline padding leaves room for the focus ring, which sits inside the
+ * link; the gaps are 4px smaller to keep the old spacing. */
 [data-alloy-nav] a {
   position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
-  padding-inline: 2px;
+  padding-inline: 4px;
   color: var(--alloy-panel-muted);
   font-size: 12px;
   white-space: nowrap;
@@ -283,9 +290,9 @@ html[data-theme-style='alloy'] [data-alloy-shell] {
 }
 [data-alloy-nav] a[aria-current='page']::after {
   position: absolute;
-  right: 0;
+  right: 2px;
   bottom: 0;
-  left: 0;
+  left: 2px;
   height: 3px;
   background: var(--alloy-gold);
   content: '';
@@ -494,6 +501,11 @@ html[data-theme-style='alloy'] [data-alloy-shell] [data-workspace-footer] {
 .alloy-library-menu :is(a, button):focus-visible {
   outline: 2px solid var(--alloy-gold);
   outline-offset: 4px;
+}
+/* The links fill the header bar from top to bottom, so a ring outside them
+ * is cut by its edges: it goes inside. */
+[data-alloy-nav] a:focus-visible {
+  outline-offset: -2px;
 }
 
 /* The real Collection retains its filters, custom table, and family inspector. */
@@ -1014,7 +1026,7 @@ html[data-theme-style='alloy'] [data-knife-edit-layout] [data-photo-stage] img {
     gap: 25px;
   }
   [data-alloy-nav] {
-    gap: 18px;
+    gap: 14px;
   }
   [data-alloy-brand] > span {
     display: none;
@@ -1053,9 +1065,6 @@ html[data-theme-style='alloy'] [data-knife-edit-layout] [data-photo-stage] img {
     scroll-padding-inline: 4px 28px;
     mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
-  [data-alloy-nav] a:focus-visible {
-    outline-offset: -2px;
-  }
   [data-alloy-utilities] {
     flex: none;
   }
@@ -1065,7 +1074,7 @@ html[data-theme-style='alloy'] [data-knife-edit-layout] [data-photo-stage] img {
     gap: 20px;
   }
   [data-alloy-nav] {
-    gap: 15px;
+    gap: 11px;
   }
   [data-alloy-utilities] > [data-alloy-add] {
     --add-split-pad: 0 9px;
@@ -1131,7 +1140,7 @@ html[data-theme-style='alloy'] [data-knife-edit-layout] [data-photo-stage] img {
   [data-alloy-nav] {
     order: 3;
     justify-content: space-between;
-    gap: 6px;
+    gap: 2px;
     width: 100%;
     min-width: 0;
     height: 45px;
@@ -1160,6 +1169,10 @@ html[data-theme-style='alloy'] [data-knife-edit-layout] [data-photo-stage] img {
   }
   [data-alloy-library] > :is(a, button) {
     flex-shrink: 0;
+  }
+  /* The row scrolls, which cuts anything above or below it. */
+  [data-alloy-library] :is(a, button):focus-visible {
+    outline-offset: 0;
   }
   html[data-theme-style='alloy'] [data-alloy-collection] {
     padding-top: 25px;
