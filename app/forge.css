@@ -2320,9 +2320,29 @@ html[data-theme-variant]
   color: var(--gl-text);
 }
 
-html[data-theme-variant] [data-settings-rail] > button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/* Field and Espresso: --ring is too light to see as a focus ring on their
+ * pale pages, and it cannot be darker because it also fills ::selection. Focus
+ * rings take the accent text color instead. Left out are the controls that
+ * already pick a ring color of their own. */
+html:is([data-theme-variant='field'], [data-theme-variant='espresso'])
+  :focus-visible:not(
+    [data-add-split] > *,
+    [data-folder-tabs] > *,
+    [data-wishlist-brand-tab][aria-selected='true']
+  ),
+html:is([data-theme-variant='field'], [data-theme-variant='espresso'])
+  label:has(> input:focus-visible) {
+  outline-color: var(--gl-text);
+}
+
+/* The same for rings drawn by a utility class. The photo viewer is black and
+ * keeps its gold ones. */
+html:is([data-theme-variant='field'], [data-theme-variant='espresso'])
+  [class*='focus-visible:ring-']:focus-visible:not(
+    [aria-invalid='true'],
+    [data-gallery-lightbox] *
+  ) {
+  --tw-ring-color: var(--gl-text);
 }
 
 /* The folder field is wide enough to show most of the path, like the
@@ -2661,6 +2681,20 @@ html[data-theme-variant='espresso'] [data-workspace-footer] {
 html[data-theme-variant='espresso'] [data-workspace-add] {
   --add-split-ring: currentColor;
   --add-split-ring-offset: -4px;
+}
+
+/* Phones: the header sits on the dark roast bar, so its focus rings take the
+ * sidebar's amber. */
+@media (max-width: 767px) {
+  html[data-theme-variant='espresso']
+    :is(
+      [data-mobile-navigation-bar],
+      [data-workspace-actions],
+      [data-global-knife-search][data-state='closed']
+    )
+    :focus-visible {
+    --gl-text: #fbbf24;
+  }
 }
 
 /* Main action: espresso with amber type. */

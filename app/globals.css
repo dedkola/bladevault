@@ -2116,6 +2116,8 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   border: 0;
   border-radius: 0;
   background: var(--card);
+  /* Clear of the pinned first column when Tab scrolls a knife into view. */
+  scroll-padding-left: 158px;
 }
 [data-modern-compare] [data-comparison-matrix] [data-slot='table'] {
   width: auto;
@@ -2781,6 +2783,11 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   [data-global-knife-search][data-embedded] > div:first-child > button {
     justify-content: center;
     padding-inline: 0;
+  }
+  /* Round styles clip this field to a circle: the focus ring follows it. */
+  [data-global-knife-search][data-embedded] > div:first-child,
+  [data-global-knife-search][data-embedded] > div:first-child > button {
+    border-radius: inherit;
   }
   [data-global-knife-search][data-embedded] > div:first-child > button kbd {
     display: none;

@@ -31,6 +31,7 @@ import { getKnifeFamilyKey } from '@/lib/knife-families'
 import { formatCollectionPrice } from '@/lib/lumen-collection'
 import { formatDimension, formatWeight } from '@/lib/measurements'
 import { formatMoney } from '@/lib/price-monitor/money'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 
 /** Family cards shown before "Show all". */
@@ -248,7 +249,13 @@ function BenchThumbs({
       strip.scrollLeft = end - strip.clientWidth
   }, [current])
   return (
-    <div ref={stripRef} data-bench-thumbs role="group" aria-label="Photos">
+    <div
+      ref={stripRef}
+      data-bench-thumbs
+      role="group"
+      aria-label="Photos"
+      onFocus={revealFocusedItem}
+    >
       {knife.images.map((path, index) => (
         <button
           key={`${path}-${index}`}

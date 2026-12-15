@@ -395,8 +395,15 @@
   cursor: pointer;
 }
 
-.openTile:focus-visible {
+:is(.root, .focus) .openTile:focus-visible {
   outline-offset: -4px;
+}
+
+/* The photo area stays pale in dark mode, where a bright ring would not show:
+   draw it in that area's ink (--gl-text is the Field and Espresso ring). */
+:global(.dark) .tile button:focus-visible {
+  --ring: var(--studio-stage-ink);
+  --gl-text: var(--studio-stage-ink);
 }
 
 .tileActions {
@@ -834,6 +841,11 @@
 .focus :is(button, a):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
+}
+
+/* The scrolling filter row cuts off a wider ring: this one fits its padding. */
+.root .filters button:focus-visible {
+  outline-offset: 0;
 }
 
 .skeleton {

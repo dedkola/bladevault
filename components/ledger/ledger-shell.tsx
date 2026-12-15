@@ -17,6 +17,7 @@ import { WorkspaceFooter } from '@/components/workspace-footer'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 
 const tabs = [
@@ -95,7 +96,12 @@ export function LedgerShell({ children }: { children: React.ReactNode }) {
             <small>Ledger</small>
           </span>
         </Link>
-        <nav ref={navRef} aria-label="Main navigation" data-ledger-tabs>
+        <nav
+          ref={navRef}
+          aria-label="Main navigation"
+          data-ledger-tabs
+          onFocus={revealFocusedItem}
+        >
           {tabs
             .filter(
               ({ href }) =>

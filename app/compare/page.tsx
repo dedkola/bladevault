@@ -1,5 +1,6 @@
 'use client'
 
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { isModernThemeFamily } from '@/lib/settings-shared'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { useSearchParams } from 'next/navigation'
@@ -101,12 +102,14 @@ function HorizontalScrollArea({
       <div
         ref={viewportRef}
         className={cn(
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          // Keeps an item that Tab scrolls into view clear of the fade.
+          'scroll-pr-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
           viewportClassName,
         )}
         role="region"
         aria-label={label}
         tabIndex={0}
+        onFocus={revealFocusedItem}
       >
         {children}
       </div>
@@ -744,7 +747,11 @@ export default function ComparePage() {
 
       {isModern && !comparisonsLoading && !comparisonsError && (
         <div data-alloy-compare-tabs-row={themeStyle === 'alloy' || undefined}>
-          <nav data-compare-tabs aria-label="Saved comparisons">
+          <nav
+            data-compare-tabs
+            aria-label="Saved comparisons"
+            onFocus={revealFocusedItem}
+          >
             {lists.map((list) => (
               <Link
                 key={list.id}
@@ -1115,7 +1122,7 @@ export default function ComparePage() {
                 <HorizontalScrollArea
                   label="Comparison matrix"
                   className="rounded-xl"
-                  viewportClassName="max-h-[72vh] overflow-auto rounded-xl border border-[var(--bladevault-line)]/80 bg-[color:var(--bladevault-surface-soft)]/30"
+                  viewportClassName="max-h-[72vh] scroll-pl-[120px] overflow-auto rounded-xl border border-[var(--bladevault-line)]/80 bg-[color:var(--bladevault-surface-soft)]/30 sm:scroll-pl-[184px] xl:scroll-pl-[216px]"
                 >
                   <Table
                     className="w-auto xl:w-full"

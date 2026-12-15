@@ -12,6 +12,7 @@ import type {
   AgentNote,
   AgentRun,
 } from '@/lib/price-monitor/agent'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import type { PriceAgentMode } from '@/lib/settings-shared'
 import { cn } from '@/lib/utils'
 import { useKnives } from '@/components/providers/knives-provider'
@@ -1042,7 +1043,8 @@ export function AgentActivity({
           <div
             role="group"
             aria-label="Supervisor runs, newest first"
-            className="flex snap-x gap-2 overflow-x-auto border-b border-[var(--bladevault-line)]/60 px-4 py-3"
+            onFocus={revealFocusedItem}
+            className="flex snap-x scroll-px-4 gap-2 overflow-x-auto border-b border-[var(--bladevault-line)]/60 px-4 py-3"
           >
             {runs.map((item) => (
               <RunTile

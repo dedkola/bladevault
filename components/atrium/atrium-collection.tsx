@@ -28,6 +28,7 @@ import type { Knife } from '@/lib/data'
 import { getSafeExternalUrl } from '@/lib/external-url'
 import { isEditableKeyTarget, usesArrowKeys } from '@/lib/keyboard-targets'
 import { formatDimension, formatWeight } from '@/lib/measurements'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import type { CollectionDisplay } from '@/lib/settings-shared'
 import {
   countAddedThisMonth,
@@ -133,7 +134,12 @@ export function AtriumCollection() {
         </dl>
       </section>
 
-      <div data-atrium-filters role="toolbar" aria-label="Collection filters">
+      <div
+        data-atrium-filters
+        role="toolbar"
+        aria-label="Collection filters"
+        onFocus={revealFocusedItem}
+      >
         <button
           type="button"
           data-atrium-chip
@@ -630,6 +636,7 @@ function AtriumSheet({
                     data-atrium-thumbs
                     role="group"
                     aria-label="Photos"
+                    onFocus={revealFocusedItem}
                   >
                     {images.map((path, index) => (
                       <button

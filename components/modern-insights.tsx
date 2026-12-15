@@ -31,6 +31,7 @@ import {
 import { getImageUrl, type Knife, type KnifeActivityEvent } from '@/lib/data'
 import { groupKnifeFamilies } from '@/lib/knife-families'
 import { buildCatalogueSeries } from '@/lib/modern-insights'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { cn } from '@/lib/utils'
 import styles from './modern-insights.module.css'
 
@@ -194,6 +195,7 @@ function Bars({
       role="region"
       aria-label={`${label}; scroll to see all ranges`}
       tabIndex={0}
+      onFocus={revealFocusedItem}
     >
       <div
         role="group"

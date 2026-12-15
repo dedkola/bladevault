@@ -15,6 +15,7 @@ import {
   formatStatsMeasurement,
   type MeasurementKey,
 } from '@/lib/collection-stats'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 
 export function MeasurementDetail({
   initialTab,
@@ -75,6 +76,7 @@ export function MeasurementDetail({
                   role="region"
                   aria-label={`${measurement.label} chart; scroll to see all ranges`}
                   tabIndex={0}
+                  onFocus={revealFocusedItem}
                 >
                   <div
                     className="id-histogram"

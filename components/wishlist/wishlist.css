@@ -196,6 +196,10 @@
   outline: 2px solid var(--ring, var(--primary));
   outline-offset: 2px;
 }
+/* Tabbing scrolls the page only as far as the control: keep its ring in view. */
+[data-wishlist] :focus-visible {
+  scroll-margin-block: 8px;
+}
 
 /* knife name and badges */
 [data-wishlist] [data-wishlist-name] {
@@ -242,6 +246,11 @@
   border-radius: 3px;
   outline: 2px solid var(--ring, var(--primary));
   outline-offset: 2px;
+}
+/* This line cuts long text short; leave room for the ring around it. */
+[data-wishlist] [data-wishlist-sub]:has(> [data-wishlist-stores]) {
+  overflow: clip;
+  overflow-clip-margin: 4px;
 }
 [data-wishlist-pills] {
   display: flex;
@@ -501,6 +510,15 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
 [data-wishlist-brand-tab][aria-selected='true'] [data-wishlist-sub] {
   color: inherit;
   opacity: 0.7;
+}
+/* The scrolling row would cut off a ring drawn outside a tab. Inside the
+   selected tab it takes the label's color, to show on the solid fill. */
+[data-wishlist] [data-wishlist-brand-tab]:focus-visible {
+  outline-offset: -2px;
+}
+[data-wishlist] [data-wishlist-brand-tab][aria-selected='true']:focus-visible {
+  outline-color: var(--background);
+  outline-offset: -4px;
 }
 [data-wishlist-group='sale'] {
   --wl-dot: var(--wl-sale);

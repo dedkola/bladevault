@@ -22,6 +22,7 @@ import { AddKnifeSplit } from '@/components/add-knife-split'
 import { useCurrentTabInView } from '@/hooks/use-current-tab-in-view'
 import { WorkspaceFooter } from '@/components/workspace-footer'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { matchesCollection } from '@/lib/smart-collections'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 
@@ -68,7 +69,12 @@ export function AlloyShell({ children }: { children: React.ReactNode }) {
           <b>BladeVault</b>
           <span>Alloy</span>
         </Link>
-        <nav ref={navRef} aria-label="Main navigation" data-alloy-nav>
+        <nav
+          ref={navRef}
+          aria-label="Main navigation"
+          data-alloy-nav
+          onFocus={revealFocusedItem}
+        >
           {links
             .filter(
               ({ href }) =>
@@ -119,7 +125,7 @@ export function AlloyShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <div data-alloy-library>
+      <div data-alloy-library onFocus={revealFocusedItem}>
         <span data-alloy-library-label>Personal archive</span>
         <Link
           href="/collection"

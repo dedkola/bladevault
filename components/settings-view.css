@@ -17,6 +17,17 @@
 
 .settings-content {
   container: settings-content / inline-size;
+  /* Room for the focus rings at the edges, which this scroller would cut off.
+     The negative margin keeps the column where it was. */
+  margin-inline: -6px;
+  padding-inline: 8px;
+  scroll-padding-block: 8px;
+}
+
+/* The rail scrolls, so it would cut off a ring drawn outside a button. */
+[data-settings-rail] > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 
 /* -------------------------------------------------------------- column --- */

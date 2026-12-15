@@ -80,6 +80,7 @@ import {
   type PriceNotificationAction,
   type PriceNotificationView,
 } from '@/lib/price-monitor/notifications'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { CARE_TRACK_NAMES, CARE_TRACK_PAST } from '@/lib/settings-shared'
 import { cn } from '@/lib/utils'
 import {
@@ -2005,6 +2006,7 @@ export function CareInboxView() {
       <div
         role="tablist"
         aria-label="Message type"
+        onFocus={revealFocusedItem}
         className="relative mb-3 flex gap-1 overflow-x-auto border-b border-border"
       >
         {filterTabs.map((tab) => {

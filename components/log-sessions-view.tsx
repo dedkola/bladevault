@@ -25,6 +25,7 @@ import { useKnives } from '@/components/providers/knives-provider'
 import type { AuditLogEvent, KnifeNote, MaintenanceEvent } from '@/lib/data'
 import { getApiErrorMessage, readJsonResponse } from '@/lib/api-response'
 import { buildHistoryStory } from '@/lib/history-story'
+import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import type { TimeFormat } from '@/lib/settings-shared'
 import { getHourCycle } from '@/lib/time-format'
 import { formatKnifeName } from '@/lib/timeline'
@@ -894,6 +895,7 @@ export function LogSessionsView({
               <div
                 className="flex flex-wrap gap-x-2 sm:gap-x-5"
                 aria-label="Filter history event type"
+                onFocus={revealFocusedItem}
               >
                 {(isCareLog
                   ? (['all', 'created', 'updated', 'deleted'] as const)
