@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 
-# The Playwright 1.66.0 image ships Node 26.x, matching .nvmrc. Fail the build
-# if the image moves to a different Node major so the mismatch is deliberate.
+# The Playwright 1.66.0 image ships Node 26.x, matching .nvmrc, and the browsers
+# of Playwright 1.66.0, matching the playwright package (checked in the runner
+# stage). Fail the build if the image moves to a different Node major so the
+# mismatch is deliberate.
 FROM mcr.microsoft.com/playwright:v1.66.0-noble AS base
 
 RUN node --version && npm --version && \
@@ -59,6 +61,12 @@ COPY --from=builder /app/.next/static ./.next/static
 # dynamically at runtime (notably browsers.json). Copy the full package so
 # Chromium can launch in the runner image.
 COPY --from=builder /app/node_modules/playwright-core ./node_modules/playwright-core
+
+# The image only ships the browsers of its own Playwright version, so the
+# `playwright` package in package.json must use the same version as the FROM
+# tag above. Launch Chromium once so a mismatch fails the build instead of
+# every price check at runtime.
+RUN node -e "require('playwright-core').chromium.launch().then((browser) => browser.close()).catch((error) => { console.error('Chromium could not start: the playwright package version must match the Playwright image tag.', error.message); process.exit(1) })"
 
 # xvfb provides a virtual framebuffer so the interactive headed browser can run
 # in a container without a real display.
