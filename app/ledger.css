@@ -431,6 +431,12 @@ html[data-theme-variant='ledger']
   text-align: center;
 }
 
+/* Unread Inbox messages: the same red as the footer bell's count. */
+[data-ledger-tabs] small[data-unread] {
+  background: var(--color-red-600, #dc2626);
+  color: #fff;
+}
+
 [data-ledger-head-right] {
   display: flex;
   align-items: center;
@@ -764,7 +770,7 @@ html[data-theme-variant='ledger']
 
 /* Narrower desktops: the vault status keeps its dot, and Settings and the
  * New knife key cap step aside so the tabs and actions fit on one line. */
-@media (max-width: 1570px) {
+@media (max-width: 1639px) {
   [data-ledger-vault] {
     justify-content: center;
     width: 30px;
@@ -781,7 +787,7 @@ html[data-theme-variant='ledger']
   }
 }
 
-@media (max-width: 1439px) {
+@media (max-width: 1519px) {
   [data-ledger-head] {
     gap: 14px;
   }

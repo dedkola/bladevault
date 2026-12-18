@@ -368,6 +368,12 @@ html[data-theme-variant='atrium']:has([data-atrium-tray][data-open])
   line-height: 16px;
 }
 
+/* Unread Inbox messages: the same red as the footer bell's count. */
+[data-atrium-dock-count][data-unread] {
+  background: var(--color-red-600, #dc2626);
+  color: #fff;
+}
+
 /* Wishlist on-sale count: mirrors the total at the icon's other corner. */
 [data-atrium-dock] [data-wishlist-sale-count] {
   position: absolute;
@@ -1070,6 +1076,32 @@ html[data-theme-variant='atrium']
 
 /* Narrow screens ---------------------------------------------------- */
 
+/* Icon-only dock cells once the labelled tabs no longer fit the window; the
+   label stays as the accessible name. */
+@media (max-width: 979px) {
+  [data-atrium-dock] a {
+    width: 50px;
+    padding: 13px 0;
+  }
+
+  [data-atrium-dock] a > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  [data-atrium-dock-count] {
+    right: 6px;
+  }
+
+  [data-atrium-dock] [data-wishlist-sale-count] {
+    left: 6px;
+  }
+}
+
 @media (max-width: 767px) {
   html[data-theme-variant='atrium'] [data-lumen-shell='atrium'] {
     grid-template-rows: auto minmax(0, 1fr);
@@ -1211,29 +1243,6 @@ html[data-theme-variant='atrium']
   [data-atrium-dock] {
     bottom: 46px;
     max-width: calc(100vw - 16px);
-  }
-
-  /* Icon-only cells on phones; the label stays as the accessible name. */
-  [data-atrium-dock] a {
-    width: 50px;
-    padding: 13px 0;
-  }
-
-  [data-atrium-dock] a > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  [data-atrium-dock-count] {
-    right: 6px;
-  }
-
-  [data-atrium-dock] [data-wishlist-sale-count] {
-    left: 6px;
   }
 
   [data-atrium-dock-extra] {

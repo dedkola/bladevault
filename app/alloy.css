@@ -311,6 +311,12 @@ html[data-theme-style='alloy'] [data-alloy-shell] {
   font-size: 10px;
   color: #f4eddf;
 }
+
+/* Unread Inbox messages: the same red as the footer bell's count. */
+[data-alloy-nav-count][data-unread] {
+  background: var(--color-red-600, #dc2626);
+  color: #fff;
+}
 [data-alloy-utilities] {
   display: flex;
   align-items: center;
@@ -1056,7 +1062,7 @@ html[data-theme-style='alloy'] [data-knife-edit-layout] [data-photo-stage] img {
 }
 /* The links give way and scroll, so Add knife never leaves the window. The
  * end padding lets the last link scroll clear of the fade. */
-@media (min-width: 768px) and (max-width: 1100px) {
+@media (min-width: 768px) and (max-width: 1240px) {
   [data-alloy-nav] {
     min-width: 0;
     padding-right: 28px;

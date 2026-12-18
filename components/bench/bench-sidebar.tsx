@@ -43,8 +43,9 @@ import { formatMoney } from '@/lib/price-monitor/money'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 
 const sections = [
-  { href: '/collection', label: 'Collection', icon: Library },
   { href: '/insights', label: 'Insights', icon: LayoutDashboard },
+  { href: '/inbox', label: 'Inbox', icon: Mail },
+  { href: '/collection', label: 'Collection', icon: Library },
   { href: '/studio', label: 'Studio', icon: GalleryVertical },
   { href: '/compare', label: 'Compare', icon: CompareIcon },
   { href: '/wishlist', label: 'Wishlist', icon: Heart },
@@ -52,7 +53,6 @@ const sections = [
   { href: '/chat', label: 'Chat', icon: MessageSquare },
   { href: '/maintenance', label: 'Maintenance', icon: Wrench },
   { href: '/logs', label: 'History', icon: History },
-  { href: '/inbox', label: 'Inbox', icon: Mail },
 ] as const
 /** Pages that need the server, which the static app does not have. */
 const SERVER_ONLY: readonly string[] = ['/wishlist', '/price-drops', '/chat']
