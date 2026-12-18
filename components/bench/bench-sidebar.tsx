@@ -9,6 +9,7 @@ import {
   History,
   LayoutDashboard,
   Library,
+  Mail,
   MessageSquare,
   Pin,
   Search,
@@ -19,6 +20,7 @@ import {
 import { CompareIcon } from '@/components/icons/compare-icon'
 import { OPEN_GLOBAL_SEARCH_EVENT } from '@/components/global-knife-search'
 import { KnifePhoto } from '@/components/lumen/knife-photo'
+import { useCareInbox } from '@/components/providers/care-inbox-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useMarket } from '@/components/providers/market-provider'
@@ -50,6 +52,7 @@ const sections = [
   { href: '/chat', label: 'Chat', icon: MessageSquare },
   { href: '/maintenance', label: 'Maintenance', icon: Wrench },
   { href: '/logs', label: 'History', icon: History },
+  { href: '/inbox', label: 'Inbox', icon: Mail },
 ] as const
 /** Pages that need the server, which the static app does not have. */
 const SERVER_ONLY: readonly string[] = ['/wishlist', '/price-drops', '/chat']
@@ -61,18 +64,22 @@ export function BenchSections() {
   const { active } = useComparisons()
   const compareCount = active?.ids.length ?? 0
   const wishlist = useWishlistNavCounts()
+  const { visible: inboxVisible, unreadCount: inboxUnread } = useCareInbox()
   return (
     <nav aria-label="Main navigation" data-bench-sections>
       {sections
         .filter(({ href }) => !SERVER_ONLY.includes(href) || hasServerRuntime())
+        .filter(({ href }) => href !== '/inbox' || inboxVisible)
         .map(({ href, label, icon: Icon }) => {
           const selected = pathname === href || pathname.startsWith(href + '/')
           const detail =
             href === '/compare' && compareCount > 0
               ? `${compareCount} in comparison`
-              : href === '/wishlist' && wishlist.total > 0
-                ? wishlistCountLabel(wishlist.total, wishlist.onSale)
-                : null
+              : href === '/inbox' && inboxUnread > 0
+                ? `${inboxUnread} unread`
+                : href === '/wishlist' && wishlist.total > 0
+                  ? wishlistCountLabel(wishlist.total, wishlist.onSale)
+                  : null
           const text = detail ? `${label}, ${detail}` : label
           return (
             <Link
@@ -85,6 +92,11 @@ export function BenchSections() {
               <Icon aria-hidden="true" />
               {href === '/compare' && compareCount > 0 && (
                 <small aria-hidden="true">{formatNavCount(compareCount)}</small>
+              )}
+              {href === '/inbox' && inboxUnread > 0 && (
+                <small aria-hidden="true" data-bench-unread>
+                  {inboxUnread > 9 ? '9+' : inboxUnread}
+                </small>
               )}
             </Link>
           )
