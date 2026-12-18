@@ -68,6 +68,41 @@ describe('normalizeCardFields', () => {
   })
 })
 
+// Every style id that has shipped on main. Saved settings may still hold any
+// of them, so never remove one; add new styles here when they ship.
+const SHIPPED_THEME_STYLE_IDS = [
+  'classic',
+  'modern',
+  'alloy',
+  'forge',
+  'titanium',
+  'field',
+  'lumen',
+  'espresso',
+  'phosphor',
+  'atrium',
+  'ledger',
+  'bench',
+  'amber',
+]
+
+describe('shipped style ids', () => {
+  it('lists every current style', () => {
+    expect(SHIPPED_THEME_STYLE_IDS).toEqual(
+      expect.arrayContaining([...THEME_STYLES]),
+    )
+  })
+
+  it.each(SHIPPED_THEME_STYLE_IDS)(
+    'maps %s to a current style on purpose, not through the fallback',
+    (id) => {
+      const style = normalizeThemeStyle(id, 'classic')
+      expect(THEME_STYLES).toContain(style)
+      expect(normalizeThemeStyle(id, 'modern')).toBe(style)
+    },
+  )
+})
+
 describe('normalizeThemeStyle', () => {
   it('keeps supported theme styles and falls back to the default', () => {
     expect(normalizeThemeStyle('modern')).toBe('modern')

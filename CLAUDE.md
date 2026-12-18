@@ -17,8 +17,14 @@ Permission rules and the `.claude/hooks/guard.mjs` hook enforce these; `AGENTS.m
 - Commit as the maintainer: an AI git identity, AI `Co-Authored-By` or "Generated with" lines, and session links in commits or PR text are blocked.
 - `git reset --hard`, `git clean`, and a `git checkout` or `git restore` that discards working-tree changes ask the user first.
 - `gh pr create` asks the user first when the diff needs `theme-reviewer` or `vault-safety-reviewer` and that reviewer has not run in the session.
-- The real vault is read-only: HTTP writes to port `3000`, `sqlite3` writes to a vault database (read with `-readonly`), and deleting or moving a vault folder outside temp folders are blocked.
+- The real vault is read-only: HTTP writes to port `3000`, `sqlite3` writes to a vault database (read with `-readonly`), and deleting or moving a vault folder (or a `bladevault.sqlite` outside temp folders) are blocked.
 - BladeVault MCP writes ask the user first: `apply: true` calls, `update_knife`, `add_maintenance_event`, `request_price_check`, and any tool not known to be read-only.
+
+## Checked in CI
+
+- The PR policy workflow (`scripts/check-pr-policy.cjs`) fails a PR without exactly one category label or a release note, with an AI identity or AI credit, or that adds an ignored file or another package manager's lockfile; scraper changes without a scrape test or fixture only warn.
+- ESLint blocks `../` imports in `app/`, `components/`, `lib/`, `cli/` and `static-app/`, and filesystem or SQLite imports in `components/` and `static-app/`.
+- Unit tests check `.root` on attribute-only CSS Module selectors, Electron's `webPreferences`, that every shipped style id still normalizes, that API routes the proxy skips guard themselves, and the guard hook's decisions.
 
 ## Dev Server & Live Preview
 

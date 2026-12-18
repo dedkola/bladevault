@@ -597,12 +597,15 @@ function checkSqlite(args, context) {
   if (!database) return null
 
   const databasePath = resolvePath(database, context.dir)
-  if (isTempPath(databasePath)) return null
-  const roots = protectedRoots(context.dir)
-  const isVault =
-    /^bladevault\.sqlite/.test(path.basename(databasePath)) ||
-    roots.some((root) => isInside(databasePath, root))
-  if (!isVault) return null
+  // A vault folder is protected wherever it is. Outside one, a
+  // bladevault.sqlite in a temp folder is a disposable QA copy.
+  const inVaultFolder = protectedRoots(context.dir).some((root) =>
+    isInside(databasePath, root),
+  )
+  const strayVaultFile =
+    !isTempPath(databasePath) &&
+    /^bladevault\.sqlite/.test(path.basename(databasePath))
+  if (!inVaultFolder && !strayVaultFile) return null
 
   // SQL can come from the arguments, a heredoc or a `<` redirect.
   const redirected = args.some((arg) => arg.startsWith('<'))
@@ -625,27 +628,22 @@ function checkRemove(name, args, dir) {
   const roots = protectedRoots(dir)
   for (const target of targets) {
     const resolved = resolvePath(target, dir)
-    if (isTempPath(resolved)) continue
-    if (/^bladevault\.sqlite/.test(path.basename(resolved)))
-      return deny(REASON.realVaultFiles)
-
-    // A glob is compared by the part before its first wildcard.
-    const glob = resolved.search(/[*?[]/)
-    if (glob !== -1) {
-      const prefix = resolved.slice(0, glob)
-      if (
-        roots.some(
-          (root) => root.startsWith(prefix) || prefix.startsWith(`${root}/`),
-        )
-      ) {
-        return deny(REASON.realVaultFiles)
-      }
-      continue
-    }
 
     // Deleting a vault folder, anything in it, or a folder that contains it.
+    // A glob is compared by the part before its first wildcard.
+    const glob = resolved.search(/[*?[]/)
+    const prefix = glob === -1 ? null : resolved.slice(0, glob)
+    const hitsVaultFolder = roots.some((root) =>
+      prefix === null
+        ? isInside(resolved, root) || isInside(root, resolved)
+        : root.startsWith(prefix) || prefix.startsWith(`${root}/`),
+    )
+    if (hitsVaultFolder) return deny(REASON.realVaultFiles)
+
+    // Outside vault folders, temp folders hold disposable QA vaults.
     if (
-      roots.some((root) => isInside(resolved, root) || isInside(root, resolved))
+      !isTempPath(resolved) &&
+      /^bladevault\.sqlite/.test(path.basename(resolved))
     ) {
       return deny(REASON.realVaultFiles)
     }
