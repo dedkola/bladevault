@@ -16,12 +16,14 @@ import { useCurrentTabInView } from '@/hooks/use-current-tab-in-view'
 import { WorkspaceFooter } from '@/components/workspace-footer'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
 import { useKnives } from '@/components/providers/knives-provider'
+import { useCareInbox } from '@/components/providers/care-inbox-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 
 const tabs = [
   { href: '/insights', label: 'Insights' },
+  { href: '/inbox', label: 'Inbox' },
   { href: '/collection', label: 'Collection' },
   { href: '/studio', label: 'Studio' },
   { href: '/compare', label: 'Compare' },
@@ -62,6 +64,7 @@ export function LedgerShell({ children }: { children: React.ReactNode }) {
   const showSearch = pathname !== '/collection' && pathname !== '/studio'
   const compareCount = active?.ids.length ?? 0
   const wishlist = useWishlistNavCounts()
+  const inbox = useCareInbox()
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
@@ -110,6 +113,7 @@ export function LedgerShell({ children }: { children: React.ReactNode }) {
                   href !== '/chat') ||
                 hasServerRuntime(),
             )
+            .filter(({ href }) => href !== '/inbox' || inbox.visible)
             .map(({ href, label }) => {
               const selected =
                 pathname === href || pathname.startsWith(href + '/')
@@ -120,6 +124,16 @@ export function LedgerShell({ children }: { children: React.ReactNode }) {
                   aria-current={selected ? 'page' : undefined}
                 >
                   {label}
+                  {href === '/inbox' && inbox.unreadCount > 0 && (
+                    <>
+                      <span className="sr-only">
+                        {inbox.unreadCount} unread
+                      </span>
+                      <small data-unread aria-hidden="true">
+                        {inbox.unreadCount > 9 ? '9+' : inbox.unreadCount}
+                      </small>
+                    </>
+                  )}
                   {href === '/wishlist' && wishlist.total > 0 && (
                     <>
                       <span className="sr-only">

@@ -11,7 +11,7 @@ import { getThemeFamily, hasFixedColorMode } from '@/lib/settings-shared'
 
 /**
  * Workspace shortcuts at the right end of the shared footer in every style:
- * price monitoring quick controls, the Inbox bell, Cloud backup, Settings and,
+ * the Inbox bell, price monitoring quick controls, Cloud backup, Settings and,
  * for styles that offer both modes, the light/dark toggle.
  */
 export function FooterActions() {
@@ -25,8 +25,8 @@ export function FooterActions() {
 
   return (
     <div data-workspace-footer-actions>
-      <PriceMonitoringQuickMenu />
       <CareInboxBell data-footer-action="" popupSide="top" popupAlign="end" />
+      <PriceMonitoringQuickMenu />
 
       <Link
         href="/settings?tab=backup"

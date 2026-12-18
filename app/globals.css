@@ -2543,7 +2543,8 @@ html:not([data-theme-style='modern']) {
 [data-workspace-footer] button:where(:not([data-footer-action])) svg {
   display: none;
 }
-/* Inbox, Cloud backup and Settings close the footer's right-hand group. */
+/* Inbox, price monitoring, Cloud backup and Settings close the footer's
+ * right-hand group. */
 [data-workspace-footer] [data-workspace-footer-actions] {
   display: flex;
   align-items: center;

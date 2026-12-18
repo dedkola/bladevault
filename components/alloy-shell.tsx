@@ -12,6 +12,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { Menu } from '@base-ui/react/menu'
 import { Bookmark, ChevronDown, Heart, Pin } from 'lucide-react'
 import Image from '@/components/vault-image'
+import { useCareInbox } from '@/components/providers/care-inbox-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useCare } from '@/components/providers/care-provider'
@@ -28,6 +29,7 @@ import { hasServerRuntime } from '@/lib/runtime-capabilities'
 
 const links = [
   { href: '/collection', label: 'Collection' },
+  { href: '/inbox', label: 'Inbox' },
   { href: '/studio', label: 'Studio' },
   { href: '/insights', label: 'Insights' },
   { href: '/compare', label: 'Compare' },
@@ -42,6 +44,7 @@ export function AlloyShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const navRef = useCurrentTabInView(pathname)
   const wishlist = useWishlistNavCounts()
+  const inbox = useCareInbox()
   const params = useSearchParams()
   const { collectionKnives: knives } = useKnives()
   const { reminders: careReminders, statusById: careStatusById } = useCare()
@@ -83,6 +86,7 @@ export function AlloyShell({ children }: { children: React.ReactNode }) {
                   href !== '/chat') ||
                 hasServerRuntime(),
             )
+            .filter(({ href }) => href !== '/inbox' || inbox.visible)
             .map(({ href, label }) => {
               const selected =
                 pathname === href || pathname.startsWith(href + '/')
@@ -93,6 +97,16 @@ export function AlloyShell({ children }: { children: React.ReactNode }) {
                   aria-current={selected ? 'page' : undefined}
                 >
                   {label}
+                  {href === '/inbox' && inbox.unreadCount > 0 && (
+                    <>
+                      <span className="sr-only">
+                        {inbox.unreadCount} unread
+                      </span>
+                      <span data-alloy-nav-count data-unread aria-hidden="true">
+                        {inbox.unreadCount > 9 ? '9+' : inbox.unreadCount}
+                      </span>
+                    </>
+                  )}
                   {href === '/wishlist' && wishlist.total > 0 && (
                     <>
                       <span className="sr-only">
