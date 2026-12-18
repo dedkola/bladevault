@@ -26,10 +26,50 @@
       "mcp__bladevault-docker__get_price_history",
       "mcp__bladevault__list_price_watches"
     ],
-    "ask": ["Bash(gh pr merge *)"],
-    "deny": ["Read(./.env)", "Read(./.env.local)"]
+    "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(git push)",
+      "Bash(git push *)",
+      "Bash(gh pr create)",
+      "Bash(gh pr create *)",
+      "Bash(npm run deploy:static*)",
+      "Bash(wrangler deploy*)",
+      "Bash(npx wrangler deploy*)",
+      "Bash(npm publish*)",
+      "Bash(gh release create *)",
+      "Bash(gh run watch*)",
+      "Bash(gh pr checks *--watch*)",
+      "Bash(npm test)",
+      "Bash(npm run test)",
+      "Bash(npx vitest)",
+      "Bash(npx vitest run)",
+      "Bash(npm run test:e2e*)",
+      "Bash(npx playwright test)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Bash(yarn)",
+      "Bash(yarn *)",
+      "Bash(pnpm)",
+      "Bash(pnpm *)",
+      "Bash(bun)",
+      "Bash(bun *)",
+      "Bash(bunx *)"
+    ]
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__bladevault__.*|mcp__bladevault-docker__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard.mjs"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit",
