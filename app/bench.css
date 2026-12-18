@@ -211,6 +211,12 @@ html[data-theme-variant='bench'] [data-bench-brand] [data-brand-mark] {
   text-align: center;
 }
 
+/* Unread Inbox messages: the same red as the footer bell's count. */
+[data-bench-sections] small[data-bench-unread] {
+  background: var(--color-red-600, #dc2626);
+  color: #fff;
+}
+
 [data-bench-find] {
   flex: none;
   padding: 8px 12px 0;
