@@ -13,8 +13,11 @@ import {
 import { readDigestData } from '@/lib/price-monitor/digest'
 import { checkPriceSource } from '@/lib/price-monitor/engine'
 import {
+  BROWSER_OUTAGE_MAX_MS,
   RESUME_WARMUP_MS,
+  browserOutageUntil,
   monitorHoldMs,
+  noteBrowserLaunchFailure,
   notePowerSuspend,
   resetPowerState,
 } from '@/lib/price-monitor/power'
@@ -173,6 +176,87 @@ describe('local network outages', () => {
     const summary = await checkPriceSource(other.id, { trigger: 'manual' })
     expect(summary).toEqual({ status: 'deferred', reason: 'offline' })
     expect(sourceState(other.id)).toMatchObject({ consecutive_failures: 0 })
+  })
+})
+
+describe('monitoring browser that cannot start', () => {
+  const url = 'https://vosteed.example/p/raccoon'
+
+  /** Like checkViaBrowser: a failed launch starts the browser outage. */
+  function browserDown() {
+    mocks.browser.mockImplementation(async () => {
+      noteBrowserLaunchFailure()
+      throw new ScrapeError('browser')
+    })
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  it('defers a scheduled check until the retry without counting it', async () => {
+    const source = await createKnife(url)
+    browserDown()
+    const summary = await checkPriceSource(source.id, { trigger: 'scheduled' })
+    expect(summary).toEqual({ status: 'deferred', reason: 'browser' })
+    const state = sourceState(source.id)
+    expect(state).toMatchObject({
+      status: source.status,
+      consecutive_failures: 0,
+    })
+    expect(Date.parse(String(state.next_check_at))).toBe(browserOutageUntil())
+    // Nothing reaches the check log, the daily rollup or the store's state.
+    expect(rows('SELECT id FROM price_check_log')).toEqual([])
+    expect(rows('SELECT day FROM price_monitor_daily')).toEqual([])
+    expect(rows('SELECT lane_key FROM price_host_state')).toEqual([])
+    // Checks that do not need the browser keep running.
+    expect(monitorHoldMs()).toBe(0)
+  })
+
+  it('still fails Check now, so the person who asked sees why', async () => {
+    const source = await createKnife(url)
+    browserDown()
+    const summary = await checkPriceSource(source.id, { trigger: 'manual' })
+    expect(summary).toMatchObject({
+      status: 'done',
+      outcome: 'failed',
+      errorCode: 'browser',
+    })
+    expect(sourceState(source.id)).toMatchObject({
+      status: 'failed',
+      consecutive_failures: 1,
+    })
+  })
+
+  it('reads a page over HTTP while the browser is down', async () => {
+    const source = await createKnife(url)
+    noteBrowserLaunchFailure()
+    getLocalDb()
+      .prepare("UPDATE price_sources SET fetch_override = 'http' WHERE id = ?")
+      .run(source.id)
+    const offer: ExtractedOffer = {
+      amount: 129,
+      currency: 'USD',
+      availability: 'in_stock',
+      method: 'jsonld',
+    }
+    mocks.http.mockResolvedValueOnce(page(offer, url))
+    const summary = await checkPriceSource(source.id, { trigger: 'scheduled' })
+    expect(summary).toMatchObject({ status: 'done', outcome: 'ok' })
+    expect(mocks.browser).not.toHaveBeenCalled()
+  })
+
+  it('counts failures again once the browser has been down too long', async () => {
+    const source = await createKnife(url)
+    noteBrowserLaunchFailure(Date.now() - BROWSER_OUTAGE_MAX_MS)
+    browserDown()
+    const summary = await checkPriceSource(source.id, { trigger: 'scheduled' })
+    expect(summary).toMatchObject({
+      status: 'done',
+      outcome: 'failed',
+      errorCode: 'browser',
+    })
+    expect(sourceState(source.id)).toMatchObject({ consecutive_failures: 1 })
   })
 })
 

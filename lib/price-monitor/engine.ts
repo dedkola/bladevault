@@ -63,6 +63,7 @@ import { nextScheduledCheckAt } from '@/lib/price-monitor/schedule'
 import { readPriceAiKey } from '@/lib/price-monitor/secrets'
 import { aiNotReached } from '@/lib/price-monitor/ai-client'
 import {
+  browserOutageUntil,
   clockMark,
   noteNetworkSuccess,
   settleNetworkFailure,
@@ -975,10 +976,11 @@ export type LaneOutcomeKind =
 export type CheckSummary =
   | { status: 'skipped'; reason: 'missing' | 'read_only' }
   /**
-   * The computer slept or was offline during the check: nothing counts
-   * against the store, and the source runs again after the hold.
+   * The computer slept, was offline or could not start the monitoring
+   * browser during the check: nothing counts against the store, and the
+   * source runs again after the hold.
    */
-  | { status: 'deferred'; reason: 'suspended' | 'offline' }
+  | { status: 'deferred'; reason: 'suspended' | 'offline' | 'browser' }
   | {
       status: 'done'
       outcome: CheckOutcomeKind
@@ -1796,19 +1798,31 @@ export async function checkPriceSource(
     if (error instanceof Error && error.name === 'VaultAccessError') throw error
     const failure = toScrapeError(error)
     const status = upstreamStatus(error)
-    // Sleep or a local outage is not the store's fault: no failure, no
-    // streak, no circuit, no AI; the source runs again after the hold.
+    // Sleep, a local outage or a monitoring browser that cannot start is not
+    // the store's fault: no failure, no streak, no circuit, no AI; the
+    // source runs again after the hold. Check now still fails, so the
+    // person who asked sees why (and a kept request cannot loop).
+    const browserRetryAt =
+      failure.code === 'browser' && options.trigger !== 'manual'
+        ? browserOutageUntil()
+        : null
     const deferral = sleptSince(mark)
       ? 'suspended'
       : status === null &&
           failure.code === 'network' &&
           (await settleNetworkFailure(source.lane_key, options.signal))
         ? 'offline'
-        : null
+        : browserRetryAt !== null
+          ? 'browser'
+          : null
     if (deferral) {
+      const deferUntil = Math.max(
+        Date.now() + DEFER_CHECK_MS,
+        deferral === 'browser' ? (browserRetryAt ?? 0) : 0,
+      )
       await deferSourceCheck(source.id, generation, {
         status: source.status,
-        nextCheckAt: new Date(Date.now() + DEFER_CHECK_MS).toISOString(),
+        nextCheckAt: new Date(deferUntil).toISOString(),
       })
       return { status: 'deferred', reason: deferral }
     }

@@ -18,6 +18,13 @@ import os from 'node:os'
  * failing DNS, means this computer is offline: those checks are deferred
  * instead of counted against the stores.
  *
+ * In Docker, a monitoring browser that cannot start (a Playwright image
+ * whose browsers do not match the playwright package) is the image's
+ * problem, not the stores': scheduled checks that need it wait and try it
+ * again every BROWSER_RETRY_MS, while checks over plain HTTP keep running.
+ * After BROWSER_OUTAGE_MAX_MS its failures count again, so a browser that
+ * never comes back shows up on the sources. fetch.ts reports launches.
+ *
  * State lives on globalThis so Next dev module reloads share it.
  */
 
@@ -34,6 +41,10 @@ export const OUTAGE_WINDOW_MS = 2 * 60_000
 export const OUTAGE_HOLD_MS = 2 * 60_000
 /** A failing check waits this long for others failing at the same time. */
 export const OUTAGE_SETTLE_MS = 1_500
+/** After the monitoring browser fails to start, it is tried again this late. */
+export const BROWSER_RETRY_MS = 10 * 60_000
+/** A browser down this long counts against the stores again. */
+export const BROWSER_OUTAGE_MAX_MS = 12 * 60 * 60_000
 
 /** Last system sleep and wake (epoch ms), or null when unknown. */
 export type SystemSleepTimes = { sleepAt: number; wakeAt: number }
@@ -83,6 +94,12 @@ type PowerState = {
   /** Lane key → time of its latest network failure. */
   networkFailures: Map<string, number>
   aiDnsFailureAt: number | null
+  /** When the monitoring browser first failed to start; null while it works. */
+  browserDownSince: number | null
+  /** Browser checks do not launch it again before this time. */
+  browserRetryAt: number
+  /** This outage already logged that its failures count again. */
+  browserMaxLogged: boolean
   watch: ReturnType<typeof setInterval> | null
   lastWall: number
   lastMono: number
@@ -116,6 +133,9 @@ function freshState(): PowerState {
     outageUntil: 0,
     networkFailures: new Map(),
     aiDnsFailureAt: null,
+    browserDownSince: null,
+    browserRetryAt: 0,
+    browserMaxLogged: false,
     watch: null,
     lastWall: Date.now(),
     lastMono: performance.now(),
@@ -340,4 +360,55 @@ export async function settleNetworkFailure(
       signal?.addEventListener('abort', done, { once: true })
     })
   return isLocalOutage(laneKey)
+}
+
+const minutes = (ms: number) => `${Math.round(ms / 60_000)} minutes`
+const hours = (ms: number) => `${Math.round(ms / 3_600_000)} hours`
+
+/**
+ * The monitoring browser could not start: checks that need it do not
+ * launch it again for BROWSER_RETRY_MS. Logged once per outage, so Docker
+ * logs and the desktop server.log name the cause.
+ */
+export function noteBrowserLaunchFailure(now = Date.now()): void {
+  const current = state()
+  if (current.browserDownSince === null) {
+    current.browserDownSince = now
+    current.browserMaxLogged = false
+    console.error(
+      `[bladevault-server] Price checks: the monitoring browser could not start. Checks that need it wait and try again every ${minutes(BROWSER_RETRY_MS)}; after ${hours(BROWSER_OUTAGE_MAX_MS)} they count as store failures again.`,
+    )
+  } else if (
+    !current.browserMaxLogged &&
+    now - current.browserDownSince >= BROWSER_OUTAGE_MAX_MS
+  ) {
+    current.browserMaxLogged = true
+    console.error(
+      `[bladevault-server] Price checks: the monitoring browser has not started for ${hours(BROWSER_OUTAGE_MAX_MS)}. Checks that need it count as store failures again.`,
+    )
+  }
+  current.browserRetryAt = now + BROWSER_RETRY_MS
+}
+
+/** The monitoring browser rendered a page: the outage, if any, is over. */
+export function noteBrowserStarted(): void {
+  const current = state()
+  if (current.browserDownSince === null) return
+  current.browserDownSince = null
+  current.browserRetryAt = 0
+  console.info(
+    '[bladevault-server] Price checks: the monitoring browser started again.',
+  )
+}
+
+/**
+ * While the monitoring browser cannot start: when checks may launch it
+ * again (in the past once that time came). Null when it works, or when it
+ * has been down for BROWSER_OUTAGE_MAX_MS and its failures count again.
+ */
+export function browserOutageUntil(now = Date.now()): number | null {
+  const current = state()
+  if (current.browserDownSince === null) return null
+  if (now - current.browserDownSince >= BROWSER_OUTAGE_MAX_MS) return null
+  return current.browserRetryAt
 }

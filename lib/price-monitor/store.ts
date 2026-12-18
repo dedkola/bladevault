@@ -874,10 +874,11 @@ export async function markSourceChecking(
 }
 
 /**
- * A check the computer's sleep or a local network outage cut short: the
- * source gets its previous status back and runs again at `nextCheckAt`.
- * No check log row, rollup, failure count, store state or AI pause: the
- * store did nothing wrong. A Check now request stays queued.
+ * A check the computer's sleep, a local network outage or a monitoring
+ * browser that could not start cut short: the source gets its previous
+ * status back and runs again at `nextCheckAt`. No check log row, rollup,
+ * failure count, store state or AI pause: the store did nothing wrong. A
+ * Check now request stays queued.
  */
 export async function deferSourceCheck(
   sourceId: number,
