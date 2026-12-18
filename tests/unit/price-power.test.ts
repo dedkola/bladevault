@@ -1,14 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  BROWSER_OUTAGE_MAX_MS,
+  BROWSER_RETRY_MS,
   CLOCK_JUMP_MS,
   OUTAGE_HOLD_MS,
   OUTAGE_WINDOW_MS,
   RESUME_WARMUP_MS,
+  browserOutageUntil,
   checkClockJump,
   clockMark,
   isLocalOutage,
   monitorHoldMs,
   noteAiNetworkFailure,
+  noteBrowserLaunchFailure,
+  noteBrowserStarted,
   noteNetworkFailure,
   noteNetworkSuccess,
   notePowerResume,
@@ -175,5 +180,45 @@ describe('local network outages', () => {
     noteAiNetworkFailure('getaddrinfo ENOTFOUND opencode.ai', NOW)
     noteNetworkSuccess(NOW - 1)
     expect(isLocalOutage('vosteed.com', NOW)).toBe(true)
+  })
+})
+
+describe('monitoring browser that cannot start', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+  })
+
+  it('waits for the retry, without holding the other checks', () => {
+    expect(browserOutageUntil(NOW)).toBeNull()
+    noteBrowserLaunchFailure(NOW)
+    expect(browserOutageUntil(NOW)).toBe(NOW + BROWSER_RETRY_MS)
+    // Checks over plain HTTP keep running.
+    expect(monitorHoldMs(NOW)).toBe(0)
+    noteBrowserLaunchFailure(NOW + BROWSER_RETRY_MS)
+    expect(browserOutageUntil(NOW + BROWSER_RETRY_MS)).toBe(
+      NOW + 2 * BROWSER_RETRY_MS,
+    )
+    expect(console.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('ends the outage once the browser renders a page', () => {
+    noteBrowserLaunchFailure(NOW)
+    noteBrowserStarted()
+    expect(browserOutageUntil(NOW)).toBeNull()
+    expect(console.info).toHaveBeenCalledTimes(1)
+    noteBrowserStarted()
+    expect(console.info).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops waiting after the longest outage, so failures count again', () => {
+    noteBrowserLaunchFailure(NOW)
+    const later = NOW + BROWSER_OUTAGE_MAX_MS
+    noteBrowserLaunchFailure(later)
+    expect(browserOutageUntil(later - 1)).toBe(later + BROWSER_RETRY_MS)
+    expect(browserOutageUntil(later)).toBeNull()
+    noteBrowserLaunchFailure(later + BROWSER_RETRY_MS)
+    // Logged when it started and once when it passed the limit.
+    expect(console.error).toHaveBeenCalledTimes(2)
   })
 })

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   checkViaBrowser,
   checkViaHttp,
@@ -7,6 +7,12 @@ import {
   visibleBrowserWindowAvailable,
   upstreamStatus,
 } from '@/lib/price-monitor/fetch'
+import {
+  BROWSER_RETRY_MS,
+  browserOutageUntil,
+  noteBrowserLaunchFailure,
+  resetPowerState,
+} from '@/lib/price-monitor/power'
 import { createScrapeOperation } from '@/lib/scrape-operation'
 import { ScrapeError } from '@/lib/scrape-errors'
 
@@ -42,6 +48,7 @@ function response(body: string, status = 200, url = '') {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  resetPowerState()
 })
 
 describe('offersMatch', () => {
@@ -264,6 +271,74 @@ describe('checkViaBrowser', () => {
     })
     expect(offersMatch(check.offer, check.serverOffer)).toBe(true)
     expect(check.storageState).toEqual({ cookies: [], origins: [] })
+  })
+
+  describe('when the Docker image cannot start its browser', () => {
+    beforeEach(() => {
+      vi.stubEnv('BLADEVAULT_DOCKER_RUNTIME', '1')
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(console, 'info').mockImplementation(() => {})
+    })
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    it('does not launch it again before the retry', async () => {
+      mocks.fetchRenderedHtml.mockRejectedValue(new ScrapeError('browser'))
+      const operation = createScrapeOperation()
+      for (const url of ['https://shop.example/a', 'https://shop.example/b'])
+        await expect(checkViaBrowser(url, operation, {})).rejects.toMatchObject(
+          { code: 'browser' },
+        )
+      operation.dispose()
+      expect(mocks.fetchRenderedHtml).toHaveBeenCalledTimes(1)
+      expect(browserOutageUntil()).toBeGreaterThan(Date.now())
+      expect(console.error).toHaveBeenCalledTimes(1)
+    })
+
+    it('tries it again at the retry and ends the outage when it renders', async () => {
+      noteBrowserLaunchFailure(Date.now() - BROWSER_RETRY_MS - 1)
+      mocks.fetchRenderedHtml.mockResolvedValue({
+        html: productHtml('80.00'),
+        serverHtml: null,
+        finalUrl: 'https://shop.example/p',
+      })
+      const operation = createScrapeOperation()
+      const check = await checkViaBrowser(
+        'https://shop.example/p',
+        operation,
+        {},
+      )
+      operation.dispose()
+      expect(check.offer).toMatchObject({ amount: 80 })
+      expect(browserOutageUntil()).toBeNull()
+    })
+
+    it('leaves the outage to headless launches', async () => {
+      mocks.fetchRenderedHtml.mockRejectedValue(new ScrapeError('browser'))
+      const operation = createScrapeOperation()
+      await expect(
+        checkViaBrowser('https://shop.example/p', operation, {
+          headless: false,
+        }),
+      ).rejects.toMatchObject({ code: 'browser' })
+      operation.dispose()
+      expect(browserOutageUntil()).toBeNull()
+    })
+  })
+
+  it('outside Docker, fails each check on a missing browser as before', async () => {
+    vi.stubEnv('BLADEVAULT_DOCKER_RUNTIME', '')
+    mocks.fetchRenderedHtml.mockRejectedValue(new ScrapeError('browser'))
+    const operation = createScrapeOperation()
+    for (const url of ['https://shop.example/a', 'https://shop.example/b'])
+      await expect(checkViaBrowser(url, operation, {})).rejects.toMatchObject({
+        code: 'browser',
+      })
+    operation.dispose()
+    vi.unstubAllEnvs()
+    expect(mocks.fetchRenderedHtml).toHaveBeenCalledTimes(2)
+    expect(browserOutageUntil()).toBeNull()
   })
 })
 

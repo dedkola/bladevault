@@ -5,7 +5,7 @@ import {
   isShopifyProductPage,
   networkBlockError,
 } from '@/lib/scrape'
-import { ScrapeError } from '@/lib/scrape-errors'
+import { ScrapeError, toScrapeError } from '@/lib/scrape-errors'
 import {
   extractOffer,
   extractShopifyOffer,
@@ -20,6 +20,11 @@ import type {
 } from '@/lib/scrape-playwright'
 import { fetchExternalUrl } from '@/lib/url-validation'
 import { normalizeCurrencyCode } from '@/lib/price-monitor/money'
+import {
+  browserOutageUntil,
+  noteBrowserLaunchFailure,
+  noteBrowserStarted,
+} from '@/lib/price-monitor/power'
 import {
   getShopifyCartJsUrl,
   regionCookieHeader,
@@ -182,17 +187,35 @@ export async function checkViaBrowser(
     interact?: RenderOptions['interact']
   },
 ): Promise<BrowserPageCheck> {
+  // The Docker image ships its browser, so a failed launch there is a broken
+  // image, not the store (power.ts). Elsewhere a missing Chrome or Edge is
+  // the person's to fix and fails each check as before. Only a headless
+  // launch counts: a headed one can fail on the virtual display alone.
+  // While a launch failed recently, checks wait for the retry instead of
+  // each launching it.
+  const tracked =
+    options.headless !== false && process.env.BLADEVAULT_DOCKER_RUNTIME === '1'
+  const retryAt = tracked ? browserOutageUntil() : null
+  if (retryAt !== null && Date.now() < retryAt) throw new ScrapeError('browser')
   const { fetchRenderedHtml } = await import('@/lib/scrape-playwright')
-  const page: RenderedPage = await fetchRenderedHtml(url, operation, {
-    screenshot: false,
-    light: true,
-    captureServerHtml: true,
-    captureStorageState: true,
-    storageState: withRegionCookies(url, options.storageState),
-    headless: options.headless,
-    budgetMs: options.budgetMs,
-    interact: options.interact,
-  })
+  let page: RenderedPage
+  try {
+    page = await fetchRenderedHtml(url, operation, {
+      screenshot: false,
+      light: true,
+      captureServerHtml: true,
+      captureStorageState: true,
+      storageState: withRegionCookies(url, options.storageState),
+      headless: options.headless,
+      budgetMs: options.budgetMs,
+      interact: options.interact,
+    })
+  } catch (error) {
+    if (tracked && toScrapeError(error).code === 'browser')
+      noteBrowserLaunchFailure()
+    throw error
+  }
+  noteBrowserStarted()
   return {
     offer: extractOfferFromHtml(page.html, page.finalUrl),
     serverOffer: page.serverHtml
