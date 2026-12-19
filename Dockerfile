@@ -76,7 +76,14 @@ RUN apt-get update && \
   rm -rf /var/lib/apt/lists/*
 
 # npm is needed only in the build stages; the runtime starts directly with node.
-RUN rm -rf /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx
+# The Playwright image installs Node from the nodejs.org archive into /usr/local.
+# Fail the build if npm is still on the PATH, so a base image that moves Node
+# cannot bring npm and its vulnerable bundled packages back unnoticed.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx && \
+  if command -v npm || command -v npx; then \
+  echo 'npm is still in the runtime image: update the paths removed above.' >&2; \
+  exit 1; \
+  fi
 
 RUN mkdir -p /app/data
 RUN mkdir -p /app/.next/cache/images
