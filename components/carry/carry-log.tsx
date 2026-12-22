@@ -362,7 +362,8 @@ function CarryRankings({ summary }: { summary: CarrySummary<Knife> }) {
       )}
       {ranking === 'cost' && (
         <p className={styles.note}>
-          Saved price ÷ carries. Knives without a price are left out.
+          Price paid ÷ carries, or the regular price when no price paid is
+          saved. Knives without a price are left out.
         </p>
       )}
       {ranking === 'resting' && never.length > 0 && (
