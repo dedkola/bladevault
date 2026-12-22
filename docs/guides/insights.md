@@ -12,6 +12,7 @@ Insights summarize your collection: the makers you collect, the materials and si
 - **Materials and dimensions** — blade steels, handle materials, and size ranges across the collection.
 - **Data completeness** — missing fields, measurements that cannot be interpreted, and inconsistent labels.
 - **Activity** — additions, edits, and maintenance over time.
+- **Carry log** — which knives you carried, day by day.
 
 ## Explore an insight
 
@@ -32,6 +33,21 @@ Insights summarize your collection: the makers you collect, the materials and si
    ![The Back to insights link on a detail page](../images/insights-back-to-insights.png)
 
 The matching records explain the count or distribution you selected. Missing values and inconsistent labels can affect those summaries, so check the records before drawing conclusions.
+
+## Log what you carry
+
+Open a knife and select **Carry today**. The button changes to **Carrying today**; select it again to undo. The arrow beside it opens a calendar where you can add or remove any past day. You can carry several knives on one day, and each counts once. Sold knives and knives that are only on your Wishlist don't have the button.
+
+The knife's **Identity** details show how many times you carried it and when you last did. In [Studio](studio.md), **Knife of the day** has the same button.
+
+**Carry log** on Insights brings the days together:
+
+- The calendar shows a photo of the knife you carried each day, with **+1** when there was more than one. Select a day to see their names.
+- **Most carried** ranks knives by number of carries.
+- **Cost per carry** divides a knife's saved price by its carries, lowest first. Knives without a price are left out.
+- **Resting** lists knives you have carried before but not for 90 days or more. Knives without any carry are counted separately; select **Show them** to list them.
+
+Carries are part of your vault: backups include them, and deleting a knife deletes its carries. They don't appear in History.
 
 ## Improve the underlying records
 

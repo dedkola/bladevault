@@ -1,0 +1,350 @@
+/* Carry log on Insights. Modern styles set --insight-line and the
+ * --modern-font-* sizes; Alloy and Classic use the fallbacks. */
+.root {
+  --carry-line: var(--insight-line, var(--border));
+  --carry-soft: var(--insight-soft, var(--muted));
+  --carry-text: var(--modern-font-body, 13px);
+  --carry-small: var(--modern-font-secondary, 12px);
+  container-type: inline-size;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--carry-line);
+  border-radius: 12px;
+}
+.facts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 11px 14px;
+}
+.facts > div:nth-child(even) {
+  border-left: 1px solid var(--carry-line);
+}
+.facts > div:nth-child(n + 3) {
+  border-top: 1px solid var(--carry-line);
+}
+.facts dt {
+  color: var(--muted-foreground);
+  font-size: var(--carry-small);
+}
+.facts dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.columns {
+  display: grid;
+  gap: 24px 26px;
+  margin-top: 18px;
+}
+.columns > div {
+  min-width: 0;
+}
+
+.monthHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+.monthHeader h3 {
+  margin: 0;
+  font-size: var(--carry-text);
+  font-weight: 600;
+}
+.monthHeader > div {
+  display: flex;
+  gap: 4px;
+}
+.monthHeader button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--carry-line);
+  border-radius: 8px;
+}
+.monthHeader button:hover:not(:disabled) {
+  background: var(--accent);
+}
+.monthHeader button:disabled {
+  opacity: 0.35;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.weekday {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  text-align: center;
+}
+.day,
+.future {
+  position: relative;
+  aspect-ratio: 1.12;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--carry-line);
+  border-radius: 9px;
+}
+.day {
+  background: var(--carry-soft);
+  cursor: pointer;
+}
+.day:hover {
+  border-color: var(--muted-foreground);
+}
+.day[aria-pressed='true'] {
+  border-color: var(--bladevault-title);
+  box-shadow: inset 0 0 0 1px var(--bladevault-title);
+}
+.future {
+  border-style: dashed;
+  opacity: 0.5;
+}
+.dayNumber {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  z-index: 1;
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.dayPhoto {
+  position: absolute;
+  inset: 11px 2px 2px;
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+}
+/* Shrink the image box to the photo itself, so its own corners are rounded
+ * whatever its shape. next/image sets the size inline. */
+.dayPhoto img {
+  position: static !important;
+  width: auto !important;
+  max-width: 100%;
+  height: auto !important;
+  max-height: 100%;
+  border-radius: 5px;
+}
+.dayMore {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 1;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+.readout {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--carry-soft);
+  color: var(--muted-foreground);
+  font-size: var(--carry-small);
+  line-height: 1.5;
+}
+.readout strong,
+.readout a {
+  color: var(--foreground);
+}
+.readout strong {
+  font-weight: 600;
+}
+.readout a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* "range" in the name gives this the Modern variants' segmented control look,
+ * like the other switch on Insights (see segmented-highlight.tsx). */
+.rangeTabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 8px;
+  padding: 3px;
+  border: 1px solid var(--carry-line);
+  border-radius: 9px;
+  background: var(--carry-soft);
+}
+.rangeTabs button {
+  flex: 1 1 auto;
+  min-height: 28px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-size: var(--carry-small);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.rangeTabs button:hover {
+  color: var(--foreground);
+}
+.rangeTabs button[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list[data-scroll] {
+  max-height: 460px;
+  overflow-y: auto;
+}
+.list > li + li {
+  border-top: 1px solid var(--carry-line);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px 8px 0;
+}
+.row:hover .identity strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.thumb {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 38px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--carry-soft);
+  color: var(--muted-foreground);
+}
+.identity {
+  flex: 1;
+  min-width: 0;
+}
+.identity strong {
+  display: block;
+  overflow: hidden;
+  font-size: var(--carry-text);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--carry-small);
+}
+/* A shared width keeps every meter track the same length, so bars compare. */
+.value {
+  flex-shrink: 0;
+  min-width: 84px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.value strong {
+  font-size: var(--carry-text);
+  font-weight: 600;
+}
+.meter,
+.meter > span {
+  display: block;
+  height: 5px;
+  border-radius: 4px;
+}
+.meter {
+  margin-top: 6px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+.meter > span {
+  min-width: 2px;
+  background: var(--bv-chart-1);
+}
+
+.note {
+  margin: 8px 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--modern-font-secondary, 12px);
+  line-height: 1.6;
+}
+.textButton {
+  padding: 4px 0;
+  color: var(--foreground);
+  font-size: var(--carry-small);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.root button:focus-visible,
+.root a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* The day grid is tight, so its focus ring stays inside the cell. */
+.root .day:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Smallest phones: one row of rankings, since the variants slide a single
+ * highlight, and a badge that leaves the day number readable. */
+@container (max-width: 300px) {
+  .rangeTabs {
+    gap: 0;
+  }
+  .rangeTabs button {
+    padding-inline: 2px !important;
+    font-size: 11px !important;
+  }
+  .dayMore {
+    top: auto;
+    right: 1px;
+    bottom: 1px;
+    padding: 0 3px;
+    font-size: 8px;
+    line-height: 12px;
+  }
+}
+@container (min-width: 620px) {
+  .facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .facts > div:nth-child(n + 2) {
+    border-top: 0;
+    border-left: 1px solid var(--carry-line);
+  }
+}
+@container (min-width: 760px) {
+  .columns {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .calendar {
+    gap: 5px;
+  }
+  .dayPhoto {
+    inset: 16px 3px 3px;
+  }
+}

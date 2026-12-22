@@ -30,6 +30,7 @@ import {
   LEGACY_COMPARISON_ID,
   type Comparison,
 } from '@/lib/comparisons'
+import { canCarry, parseCarryChange, type CarryEntry } from '@/lib/carry'
 import type { SmartCollection } from '@/lib/smart-collections'
 import {
   buildLatestByKnife,
@@ -77,6 +78,7 @@ type State = {
   activity: KnifeActivityEvent[]
   maintenance: Record<string, MaintenanceEvent[]>
   notes: Record<string, KnifeNote[]>
+  carry: CarryEntry[]
   careNotifications: CareNotification[]
   /** Unlocks for this session; initializedAt is set by the first evaluation. */
   achievements: { unlocks: AchievementUnlock[]; initializedAt: string | null }
@@ -108,6 +110,7 @@ function emptyState(): State {
     activity: [],
     maintenance: {},
     notes: {},
+    carry: [],
     careNotifications: [],
     achievements: { unlocks: [], initializedAt: null },
   }
@@ -142,6 +145,7 @@ function getState(): State {
         ...parsed,
         // Sessions saved before notes existed have no notes map.
         notes: parsed.notes ?? {},
+        carry: parsed.carry ?? [],
         careNotifications: Array.isArray(parsed.careNotifications)
           ? parsed.careNotifications
           : [],
@@ -414,6 +418,29 @@ function handle(request: Request, body: Record<string, unknown>) {
             right.id - left.id,
         ),
     })
+  if (path === '/api/carry' && method === 'GET')
+    return json({ entries: db.carry })
+  if (path === '/api/carry' && method === 'POST') {
+    try {
+      const change = parseCarryChange(body)
+      const knife = readSessionKnife(change.knifeId)
+      if (!knife) return json({ error: 'Knife not found' }, 404)
+      if (change.carried && !canCarry(knife))
+        throw new Error('Only a knife you own can be logged as carried')
+      db.carry = db.carry.filter(
+        (entry) => entry.knifeId !== change.knifeId || entry.day !== change.day,
+      )
+      if (change.carried)
+        db.carry.push({ knifeId: change.knifeId, day: change.day })
+      save()
+      return json(change)
+    } catch (error) {
+      return json(
+        { error: error instanceof Error ? error.message : 'Invalid body' },
+        400,
+      )
+    }
+  }
   if (path === '/api/achievements') return handleAchievements(db, method, body)
   // The static build runs no backups, so it has no system messages.
   if (path === '/api/system-messages') return json({ messages: [] })
@@ -662,6 +689,7 @@ function handle(request: Request, body: Record<string, unknown>) {
       })
       delete db.maintenance[knife.id]
       delete db.notes[knife.id]
+      db.carry = db.carry.filter((entry) => entry.knifeId !== knife.id)
       db.careNotifications = db.careNotifications.filter(
         (row) => row.knifeId !== knife.id,
       )

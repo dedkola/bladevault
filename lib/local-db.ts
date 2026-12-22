@@ -23,7 +23,7 @@ function joinProjectPath(...segments: string[]): string {
 
 const LEGACY_DATA_DIR = joinProjectPath('data')
 
-export const LOCAL_DB_SCHEMA_VERSION = 22
+export const LOCAL_DB_SCHEMA_VERSION = 23
 
 function joinRuntimePath(basePath: string, ...segments: string[]): string {
   return path.join(/* turbopackIgnore: true */ basePath, ...segments)
@@ -722,6 +722,19 @@ function migrateSchema(database: Database.Database) {
       )
     }
   }
+
+  // One row per knife and local calendar day, so a day cannot count twice.
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS carry_days (
+      knife_id TEXT NOT NULL,
+      day TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (knife_id, day),
+      FOREIGN KEY (knife_id) REFERENCES knives(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS carry_days_day_idx ON carry_days (day);
+  `)
 
   if (!tables.some((t) => t.name === 'care_notifications')) {
     database.exec(`

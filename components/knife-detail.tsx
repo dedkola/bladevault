@@ -29,6 +29,7 @@ import { KnifePricePanel } from '@/components/price-drops/knife-price-panel'
 import { KnifeHistoryPanel } from '@/components/knife-history-panel'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import { CompareIcon } from '@/components/icons/compare-icon'
+import { CarriedDetail, CarryActions } from '@/components/carry/carry-actions'
 import { useKnives } from '@/components/providers/knives-provider'
 import { Knife, KnifeUpdates } from '@/lib/data'
 import {
@@ -589,6 +590,7 @@ export default function KnifeDetail({
         breadcrumbs={knifeBreadcrumbs}
         actions={
           <>
+            <CarryActions knife={knife} />
             <Button
               variant="outline"
               size="sm"
@@ -818,6 +820,9 @@ export default function KnifeDetail({
                     {identityRows.map(({ label, value }) => (
                       <DetailRow key={label} label={label} value={value} />
                     ))}
+                    <CarriedDetail knife={knife}>
+                      {(value) => <DetailRow label="Carried" value={value} />}
+                    </CarriedDetail>
                   </dl>
                 </DetailSection>
 
