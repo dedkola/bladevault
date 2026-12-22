@@ -4,7 +4,7 @@
 # of Playwright 1.66.0, matching the playwright package (checked in the runner
 # stage). Fail the build if the image moves to a different Node major so the
 # mismatch is deliberate.
-FROM mcr.microsoft.com/playwright:v1.66.0-noble AS base
+FROM mcr.microsoft.com/playwright:v1.66.1-noble AS base
 
 RUN node --version && npm --version && \
   node -e "const major = process.versions.node.split('.')[0]; if (major !== '26') process.exit(1)"
