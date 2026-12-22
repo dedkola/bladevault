@@ -19,7 +19,10 @@ import {
   type HistoryItem,
   type ViewEvent,
 } from '@/components/history-timeline'
-import { dayPickerClassNames } from '@/components/ui/date-input'
+import {
+  dayPickerClassNames,
+  selectedDayClassName,
+} from '@/components/ui/date-input'
 import { Input } from '@/components/ui/input'
 import { useKnives } from '@/components/providers/knives-provider'
 import type { AuditLogEvent, KnifeNote, MaintenanceEvent } from '@/lib/data'
@@ -54,16 +57,13 @@ const rangePickerClassNames = {
   [UI.Root]: 'relative text-foreground',
   [UI.Months]: 'flex gap-4',
   [SelectionState.selected]: 'bg-transparent',
-  [SelectionState.range_start]:
-    'range-start [&>button]:bg-[var(--bladevault-gold)] [&>button]:text-[var(--bladevault-olive)] [&>button:hover]:bg-[var(--bladevault-gold)]',
+  [SelectionState.range_start]: `range-start ${selectedDayClassName}`,
   [SelectionState.range_middle]:
     'range-middle [&>button]:rounded-none [&>button]:bg-[var(--bladevault-gold)]/15 [&>button:hover]:bg-[var(--bladevault-gold)]/25',
-  [SelectionState.range_end]:
-    'range-end [&>button]:bg-[var(--bladevault-gold)] [&>button]:text-[var(--bladevault-olive)] [&>button:hover]:bg-[var(--bladevault-gold)]',
+  [SelectionState.range_end]: `range-end ${selectedDayClassName}`,
 }
 
-const pendingRangeClassName =
-  'range-pending [&>button]:bg-[var(--bladevault-gold)] [&>button]:text-[var(--bladevault-olive)] [&>button:hover]:bg-[var(--bladevault-gold)]'
+const pendingRangeClassName = `range-pending ${selectedDayClassName}`
 
 function formatEventTime(
   occurredAt: string,

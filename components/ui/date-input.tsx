@@ -15,6 +15,12 @@ import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+// A picked day, also used for the ends of a range. The fill stays the same on
+// hover, since --primary-hover makes the number too faint in Classic dark.
+// Lumen's white on orange is also too faint, so its number stays dark.
+export const selectedDayClassName =
+  '[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [html[data-theme-palette=lumen]_&>button]:text-foreground'
+
 export const dayPickerClassNames: Partial<ClassNames> = {
   [UI.Root]: 'text-foreground',
   [UI.Months]: 'flex',
@@ -37,9 +43,13 @@ export const dayPickerClassNames: Partial<ClassNames> = {
   [UI.DayButton]:
     'inline-flex size-9 items-center justify-center rounded-md text-sm text-foreground transition-colors hover:bg-[var(--bladevault-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-40',
   [DayFlag.outside]: 'text-muted-foreground/50',
-  [DayFlag.today]: 'font-semibold text-[var(--bladevault-title)]',
-  [SelectionState.selected]:
-    'bg-[var(--bladevault-gold)] text-[var(--bladevault-olive)] hover:bg-[var(--bladevault-title)] hover:text-[var(--bladevault-olive)]',
+  // Today and selected land on the day cell, but the number is in its button,
+  // which has its own color, so both style the button. A selected today keeps
+  // the selected color, and hover uses the plain color because the title color
+  // is too faint on the hover fill in Lumen and Espresso.
+  [DayFlag.today]:
+    'font-semibold [&:not([data-selected])>button]:text-[var(--bladevault-title)] [&:not([data-selected])>button:hover]:text-foreground',
+  [SelectionState.selected]: selectedDayClassName,
 }
 
 type DateInputProps = Omit<React.ComponentProps<'input'>, 'type'>
