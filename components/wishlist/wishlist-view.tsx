@@ -48,6 +48,7 @@ import { useMarket } from '@/components/providers/market-provider'
 import { useWishlist } from '@/components/providers/wishlist-provider'
 import { MarkBoughtDialog } from '@/components/wishlist/mark-bought-dialog'
 import { PlannedPurchaseHint } from '@/components/wishlist/planned-purchase-hint'
+import { WishlistNewsStrip } from '@/components/wishlist/wishlist-news'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -1152,6 +1153,7 @@ export function WishlistView() {
           />
         ) : (
           <>
+            <WishlistNewsStrip knives={visibleRows.map((row) => row.knife)} />
             <Summary rows={visibleRows} currency={currency} />
             <BestDeals rows={visibleRows} />
             <DealGroups

@@ -1,0 +1,177 @@
+/* "New since …" strip on the Wishlist. Colors are the page's own signals
+   (wishlist.css), so every style and light/dark mode applies. */
+[data-wishlist-news] {
+  margin-bottom: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 0.625rem) + 4px);
+  background: var(--card);
+  color: var(--card-foreground);
+  font-variant-numeric: tabular-nums;
+}
+[data-wishlist-news-head] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 10px 16px;
+}
+[data-wishlist-news-head] h2 {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
+}
+[data-wishlist-news-sub] {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 17px;
+}
+/* A quiet dotted link, like "3 of 6 stores" in rows. */
+[data-wishlist-news-link] {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 20px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+[data-wishlist-news-link]:hover {
+  color: var(--foreground);
+  text-decoration-style: solid;
+}
+
+/* Each tile draws its right and bottom line; the strip clips the outer ones. */
+[data-wishlist-news-tiles] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 -1px -1px 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+[data-wishlist-news-tiles] > li {
+  min-width: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+[data-wishlist-news-tile] {
+  --wl-news: var(--wl-neutral);
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  height: 100%;
+  padding: 11px 16px;
+}
+[data-wishlist-news-tile='drop'] {
+  --wl-news: var(--wl-sale);
+}
+[data-wishlist-news-tile='back'] {
+  --wl-news: var(--wl-stock);
+}
+[data-wishlist-news-tile='rise'],
+[data-wishlist-news-tile='out'] {
+  --wl-news: var(--wl-up);
+}
+/* Classic's sale gold is too pale for small text on a light card. */
+html[data-theme-style='classic']:not(.dark) [data-wishlist-news-tile='drop'] {
+  --wl-news: var(--bladevault-title);
+}
+/* Not --muted: it equals --card in some dark styles. */
+[data-wishlist-news-tile]:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--card));
+}
+[data-wishlist-news-tile]:hover :is([data-wishlist-news-sub], s) {
+  color: color-mix(in srgb, var(--muted-foreground) 80%, var(--foreground));
+}
+/* The strip clips its corners, so rings go inside. */
+[data-wishlist] [data-wishlist-news-tile]:focus-visible,
+[data-wishlist] [data-wishlist-news-more]:focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
+  outline-offset: -2px;
+}
+[data-wishlist-news-name],
+[data-wishlist-news-tile] [data-wishlist-news-sub] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-wishlist-news-name] {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 19px;
+}
+[data-wishlist-news-price] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 7px;
+  font-size: 14px;
+  line-height: 20px;
+}
+[data-wishlist-news-price] b {
+  font-weight: 700;
+}
+[data-wishlist-news-price] s {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+[data-wishlist-news-move] {
+  color: color-mix(in srgb, var(--wl-news) 85%, var(--foreground));
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+[data-wishlist-news-more] {
+  display: none;
+  width: 100%;
+  padding: 8px 16px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+}
+[data-wishlist-news-more]:hover {
+  color: var(--foreground);
+}
+
+/* Tiles before "Show N more": 8 wide, 4 medium, 3 narrow (TILE_LIMITS).
+   Four tiles in a line still fit name and prices at 1041px. */
+@container wishlist (width > 1040px) {
+  [data-wishlist-news-tiles]:not([data-all]) > li:nth-child(n + 9) {
+    display: none;
+  }
+  [data-wishlist-news-more='wide'] {
+    display: block;
+  }
+}
+@container wishlist (width <= 1040px) {
+  [data-wishlist-news-tiles] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container wishlist (640px < width <= 1040px) {
+  [data-wishlist-news-tiles]:not([data-all]) > li:nth-child(n + 5) {
+    display: none;
+  }
+  [data-wishlist-news-more='medium'] {
+    display: block;
+  }
+}
+@container wishlist (width <= 640px) {
+  [data-wishlist-news-tiles] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-wishlist-news-tiles]:not([data-all]) > li:nth-child(n + 4) {
+    display: none;
+  }
+  [data-wishlist-news-more='narrow'] {
+    display: block;
+  }
+  [data-wishlist-news-link] {
+    margin-left: 0;
+  }
+}
