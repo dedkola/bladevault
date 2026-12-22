@@ -21,6 +21,7 @@ import {
   type EligibilitySettings,
 } from '@/lib/price-monitor/eligibility'
 import { recordNewStoreEvent } from '@/lib/price-monitor/new-store'
+import { readPriceSightings } from '@/lib/price-monitor/price-seen'
 import {
   ATTENTION_STATUS_LIST,
   FOCUS_MIN_EVERY_HOURS,
@@ -454,6 +455,7 @@ export function buildPriceWatchView(
   const outOfStockSince = readOutOfStockSince(database)
   const missingPages = readMissingPageSourceIds(database)
   const now = Date.now()
+  const sightings = readPriceSightings(database, { knifeIds: [knife.id], now })
   const withHints = (source: SourceRow): PriceSourceView => {
     const since =
       source.last_availability === 'out_of_stock'
@@ -468,6 +470,7 @@ export function buildPriceWatchView(
         now,
       }),
       ...(found.has(source.id) ? { foundByAi: true } : {}),
+      ...(sightings.get(source.id)?.goneSince ? { priceGone: true } : {}),
       ...(source.status === 'needs_review'
         ? {
             review: buildSourceReview(

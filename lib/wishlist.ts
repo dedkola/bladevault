@@ -6,7 +6,7 @@
  */
 import { z } from 'zod'
 import type { KnifeMarketSummary } from '@/lib/market-status'
-import type { KnifeStoreEntry } from '@/lib/price-monitor/shared'
+import { OLD_PRICE_MS, type KnifeStoreEntry } from '@/lib/price-monitor/shared'
 
 export const WISHLIST_REFRESH_EVENT = 'bladevault:wishlist-refresh'
 
@@ -323,18 +323,25 @@ export type WishlistStorePrice = {
   label: string
   url: string
   priceMinor: number
+  currency: string
+  /** When the store's page last showed this price. */
+  seenAt: string | null
+  /** Check now has not reached the store yet. */
+  queued: boolean
 }
 
-/**
- * Stores selling the knife now in `currency`, cheapest first: enabled
- * listings with a price that are not out of stock (the same sources the
- * market summary's best price comes from).
- */
-export function wishlistStorePrices(
+/** Whether a store price was last seen over three days ago. */
+export function isOldPrice(seenAt: string | null, now: number): boolean {
+  return seenAt !== null && now - Date.parse(seenAt) > OLD_PRICE_MS
+}
+
+/** In-stock listings with a price in `currency` (null: any), cheapest first. */
+function listedPrices(
   entries: readonly KnifeStoreEntry[] | undefined,
   currency: string | null,
+  gone: boolean,
 ): WishlistStorePrice[] {
-  if (!entries || !currency) return []
+  if (!entries) return []
   const prices: WishlistStorePrice[] = []
   for (const entry of entries) {
     const source = entry.source
@@ -342,8 +349,10 @@ export function wishlistStorePrices(
       entry.state !== 'listed' ||
       !source?.enabled ||
       source.priceMinor === null ||
-      source.currency !== currency ||
-      source.availability === 'out_of_stock'
+      !source.currency ||
+      (currency !== null && source.currency !== currency) ||
+      source.availability === 'out_of_stock' ||
+      source.priceGone !== gone
     )
       continue
     prices.push({
@@ -351,9 +360,39 @@ export function wishlistStorePrices(
       label: entry.label,
       url: source.url,
       priceMinor: source.priceMinor,
+      currency: source.currency,
+      seenAt: source.priceSeenAt,
+      queued: source.queued,
     })
   }
   return prices.sort(
-    (a, b) => a.priceMinor - b.priceMinor || a.label.localeCompare(b.label),
+    (a, b) =>
+      a.priceMinor - b.priceMinor ||
+      (b.seenAt ?? '').localeCompare(a.seenAt ?? '') ||
+      a.label.localeCompare(b.label),
   )
+}
+
+/**
+ * Stores selling the knife now in `currency`, cheapest first and, at the
+ * same price, the one seen last first: enabled listings with a price that
+ * are not out of stock (the same sources the market summary's best price
+ * comes from).
+ */
+export function wishlistStorePrices(
+  entries: readonly KnifeStoreEntry[] | undefined,
+  currency: string | null,
+): WishlistStorePrice[] {
+  return currency ? listedPrices(entries, currency, false) : []
+}
+
+/**
+ * Stores whose page no longer shows the price it had, cheapest first. Pass
+ * null while no store shows a price: there is no currency to go by then.
+ */
+export function wishlistGonePrices(
+  entries: readonly KnifeStoreEntry[] | undefined,
+  currency: string | null,
+): WishlistStorePrice[] {
+  return listedPrices(entries, currency, true)
 }

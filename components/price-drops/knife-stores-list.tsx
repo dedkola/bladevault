@@ -43,6 +43,11 @@ export function knifeStoresLabel(entries: readonly KnifeStoreEntry[]): string {
   return `${listed} of ${total} stores`
 }
 
+function priceText(minor: number, currency: string, gone: boolean): string {
+  const price = money(minor, currency)
+  return gone ? `no price now · was ${price}` : price
+}
+
 function statusText(entry: KnifeStoreEntry, now: number): string {
   switch (entry.state) {
     case 'listed': {
@@ -51,7 +56,7 @@ function statusText(entry: KnifeStoreEntry, now: number): string {
       if (!source.enabled) return 'paused'
       if (source.availability === 'out_of_stock') return 'out of stock'
       if (source.priceMinor !== null && source.currency)
-        return money(source.priceMinor, source.currency)
+        return priceText(source.priceMinor, source.currency, source.priceGone)
       if (source.status === 'pending') return 'first check pending'
       return 'no price yet'
     }
@@ -82,7 +87,7 @@ function variantPrice(variant: KnifeStoreVariant): string | null {
   if (!live.enabled) return 'paused'
   if (live.availability === 'out_of_stock') return 'out of stock'
   if (live.priceMinor !== null && live.currency)
-    return money(live.priceMinor, live.currency)
+    return priceText(live.priceMinor, live.currency, live.priceGone)
   return variant.price
 }
 

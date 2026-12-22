@@ -857,7 +857,9 @@ function BestStores({
       <span data-price-note>
         {lead.result === 'out_of_stock'
           ? 'No store has it in stock'
-          : 'No store price yet'}
+          : lead.priceMinor !== null
+            ? 'No current store price'
+            : 'No store price yet'}
       </span>
     )
   const best = stores[0].priceMinor!

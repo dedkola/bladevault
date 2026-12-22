@@ -3,6 +3,10 @@ import { aiConfigured } from '@/lib/price-monitor/ai'
 import type { DiscoveryStatus } from '@/lib/price-monitor/discovery-store'
 import { DISCOVERY_STORES } from '@/lib/price-monitor/discovery-stores'
 import {
+  readPriceSightings,
+  type PriceSighting,
+} from '@/lib/price-monitor/price-seen'
+import {
   type Availability,
   type KnifeStoreEntry,
   type KnifeStoreState,
@@ -36,6 +40,7 @@ type SourceRow = {
   last_price_minor: number | null
   last_currency: string | null
   last_availability: Availability | null
+  priority: number
 }
 
 type SearchRow = {
@@ -86,24 +91,28 @@ export function laneLabel(laneKey: string, storeName: string | null): string {
 function sourceRank(source: {
   enabled: boolean
   priceMinor: number | null
+  priceGone: boolean
   availability: Availability | null
 }): number {
   if (!source.enabled) return 3
-  if (source.priceMinor === null) return 2
+  if (source.priceMinor === null || source.priceGone) return 2
   return source.availability === 'out_of_stock' ? 1 : 0
 }
 
-const rowRank = (row: SourceRow) =>
-  sourceRank({
-    enabled: row.enabled === 1,
-    priceMinor: row.last_price_minor,
-    availability: row.last_availability,
-  })
-
-function bestSource(rows: SourceRow[]): SourceRow {
+function bestSource(
+  rows: SourceRow[],
+  sightings: ReadonlyMap<number, PriceSighting>,
+): SourceRow {
+  const rank = (row: SourceRow) =>
+    sourceRank({
+      enabled: row.enabled === 1,
+      priceMinor: row.last_price_minor,
+      priceGone: Boolean(sightings.get(row.id)?.goneSince),
+      availability: row.last_availability,
+    })
   return [...rows].sort(
     (a, b) =>
-      rowRank(a) - rowRank(b) ||
+      rank(a) - rank(b) ||
       (a.last_price_minor ?? Infinity) - (b.last_price_minor ?? Infinity) ||
       a.id - b.id,
   )[0]
@@ -146,12 +155,13 @@ export function readKnifeStores(
     .prepare(
       `SELECT id, knife_id, url, normalized_url, variant_search, lane_key,
               store_name, status, enabled, last_price_minor,
-              last_currency, last_availability
+              last_currency, last_availability, priority
        FROM price_sources
        WHERE removed_at IS NULL
          AND knife_id IN (SELECT value FROM json_each(?))`,
     )
     .all(ids) as SourceRow[]
+  const sightings = readPriceSightings(database, { knifeIds: [...knifeIds] })
   const stores = searchedStores(settings)
   const searches = stores.length
     ? (database
@@ -205,6 +215,7 @@ export function readKnifeStores(
               currency: monitored.last_currency,
               availability: monitored.last_availability,
               enabled: monitored.enabled === 1,
+              priceGone: Boolean(sightings.get(monitored.id)?.goneSince),
             },
           }
         : {}),
@@ -223,7 +234,8 @@ export function readKnifeStores(
     const lanes = sourcesBy.get(knifeId) ?? new Map<string, SourceRow[]>()
     const entries: KnifeStoreEntry[] = []
     for (const [laneKey, rows] of lanes) {
-      const best = bestSource(rows)
+      const best = bestSource(rows, sightings)
+      const sighting = sightings.get(best.id)
       entries.push({
         laneKey,
         label: laneLabel(laneKey, best.store_name),
@@ -236,6 +248,10 @@ export function readKnifeStores(
           currency: best.last_currency,
           availability: best.last_availability,
           enabled: best.enabled === 1,
+          priceSeenAt: sighting?.seenAt ?? null,
+          priceGone: Boolean(sighting?.goneSince),
+          // Check now is priority 2 until the check is recorded.
+          queued: rows.some((row) => row.priority >= 2),
         },
         variants: [],
         detail: null,

@@ -10,6 +10,10 @@ import {
   type AttentionVerdict,
 } from '@/lib/price-monitor/attention-filter'
 import { parseStoredPrice, toMinorUnits } from '@/lib/price-monitor/money'
+import {
+  readPriceSightings,
+  type PriceSighting,
+} from '@/lib/price-monitor/price-seen'
 import { withMonitorScope } from '@/lib/price-monitor/scope'
 import {
   classifyPriceMoves,
@@ -584,12 +588,14 @@ function mostCommon(values: string[]): string | null {
 function readMarket(
   list: readonly SourceRow[],
   soldOut: (source: SourceRow) => boolean,
+  sightings: ReadonlyMap<number, PriceSighting>,
 ) {
   const priced = list.filter(
     (source) =>
       source.last_price_minor !== null &&
       source.last_currency &&
-      source.last_availability !== 'out_of_stock',
+      source.last_availability !== 'out_of_stock' &&
+      !sightings.get(source.id)?.goneSince,
   )
   const currency = mostCommon(priced.map((s) => s.last_currency!))
   const inCurrency = priced.filter((s) => s.last_currency === currency)
@@ -649,6 +655,7 @@ export function buildUnmonitoredKnives(
   const sourcesByKnife = groupSourcesByKnife(
     database.prepare(SOURCE_SQL).all() as SourceRow[],
   )
+  const sightings = readPriceSightings(database)
   const result: UnmonitoredKnife[] = []
   for (const [knifeId, knife] of readKnives(database, { everyKnife: true })) {
     const sources = sourcesByKnife.get(knifeId) ?? []
@@ -673,7 +680,7 @@ export function buildUnmonitoredKnives(
             : sources.length
               ? 'paused'
               : 'no_link',
-      ...readMarket(sources, soldOut),
+      ...readMarket(sources, soldOut, sightings),
     })
   }
   return result
@@ -691,6 +698,7 @@ export function buildKnifeSummaries(
   const sources = database.prepare(SOURCE_SQL).all() as SourceRow[]
   const monitored = monitoredKnifeIds(database, sources, knives, settings)
   const { soldOut } = stockRules(settings)
+  const sightings = readPriceSightings(database)
   const lastChangeByKnife = new Map(
     (
       database
@@ -708,7 +716,7 @@ export function buildKnifeSummaries(
   return [...groupSourcesByKnife(sources)]
     .map(([knifeId, list]): KnifeSummary => {
       const knife = knives.get(knifeId)
-      const market = readMarket(list, soldOut)
+      const market = readMarket(list, soldOut, sightings)
       return {
         knife: knifeRef(knife, knifeId),
         monitored: monitored.has(knifeId),
@@ -1120,7 +1128,10 @@ export type KnifeHistoryStats = {
   highest: PriceExtreme | null
   /** First recorded reading of any source, removed ones included. */
   trackingSince: string | null
-  /** Lowest current in-stock price among active sources. */
+  /**
+   * Lowest current in-stock price among active sources. A price its page no
+   * longer shows does not count (price-monitor/price-seen).
+   */
   bestNow: {
     priceMinor: number
     sourceId: number
@@ -1200,8 +1211,10 @@ function readExtreme(
 function buildHistoryStats(
   database: Database.Database,
   knife: KnifeRow,
+  now: number,
 ): KnifeHistoryStats {
-  const current = database
+  const sightings = readPriceSightings(database, { knifeIds: [knife.id], now })
+  const offers = database
     .prepare(
       `SELECT id, store_name, url, last_price_minor, last_currency,
               last_availability
@@ -1219,6 +1232,9 @@ function buildHistoryStats(
     last_currency: string
     last_availability: Availability | null
   }>
+  const current = offers.filter(
+    (source) => !sightings.get(source.id)?.goneSince,
+  )
   const currency =
     mostCommon(current.map((source) => source.last_currency)) ??
     mostCommon(
@@ -1373,7 +1389,7 @@ export function buildKnifeHistory(
       .all(knifeId, startIso, startIso) as EventRow[]
   ).map((row) => toEvent(row, knives))
 
-  const stats = buildHistoryStats(database, knife)
+  const stats = buildHistoryStats(database, knife, now)
   const since = stats.trackingSince
   const paid = parseStoredPrice(storedPrice(knife.specs))
   return {

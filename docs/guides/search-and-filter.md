@@ -63,14 +63,15 @@ To reuse a search and filters later, click **Save smart collection**. See [Creat
 
 ![The sort menu beside the Gallery and Compact view buttons and the Select button](../images/search-and-filter-sort.png)
 
-## Find a model number with global search
+## Find a knife with global search
 
 1. Open **Insights**, a knife record, or another page that shows **Find a knife** at the top.
 2. Click **Find a knife**, or press `/` while outside a text field.
-3. Type a model name, or enter `/model A4301` to search only model numbers. Replace `A4301` with all or part of the number you need.
-4. Select a result to open its record.
+3. Type any part of a name, brand, steel, or model number. Several words narrow the list, such as `vosteed s35vn`. Knives whose name matches come first, and a match on the steel or model number is shown beside the name.
+4. To search only model numbers, enter `/model A4301`. Replace `A4301` with all or part of the number you need.
+5. Select a result to open its record.
 
-Global search and the inline search on the **Compare** page support `/model`. The collection's own search box uses model names; choose its **Model Number** filter to find a saved number there. The separate **Add knives** dialog on Compare searches names, brands, model numbers, and blade materials as plain text. See [Compare knives](compare.md).
+Global search and the inline search on the **Compare** page support `/model`; the inline search on **Compare** otherwise matches model names. The collection's own search box uses model names; choose its **Model Number** filter to find a saved number there. The separate **Add knives** dialog on Compare searches names, brands, model numbers, and blade materials as plain text. See [Compare knives](compare.md).
 
 ![Find a knife in model-number mode, with the matching records listed](../images/search-and-filter-global-search.png)
 

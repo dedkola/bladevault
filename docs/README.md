@@ -31,7 +31,7 @@
 - **Catalog** — keep specifications, pricing, provenance, links, and local photos for every knife. Paste a retailer link to import product details, with an interactive browser, the desktop BladeVault browser, or a saved page as fallbacks for bot-protected sites.
 - **Take notes** — add dated personal notes to any knife with Markdown formatting; they also appear in the knife's History.
 - **Organize** — search, filter, pin, and bulk-edit records; add custom text, number, and date fields, and choose what appears on collection cards and pinned items. Switch between card and table views; in Modern-layout styles, choose, reorder, and resize table columns.
-- **Browse** — save filters as Smart Collections that update with your records, or browse variants together in Model families. Global search understands model names and `/model A4301` for model numbers.
+- **Browse** — save filters as Smart Collections that update with your records, or browse variants together in Model families. Global search finds names, brands, steels, and model numbers; `/model A4301` searches only model numbers.
 - **Showcase** — open Studio for a photo-first wall of your collection, filtered by folding, fixed, pinned, or any Smart Collection, with search, focus mode, and a self-playing split-flap showcase. Select any knife for a quick look with its full photo gallery.
 - **Compare** — create named shortlists, add a knife to several lists, show only the differences, and print or export comparisons as PDF.
 - **Wishlist** — keep a list of knives you plan to buy, grouped by deal, with the best store price against the regular price and a 90-day range.

@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import { getLocalDb } from '@/lib/local-db'
 import { readKnifeStores } from '@/lib/price-monitor/knife-stores'
 import { parseStoredPrice } from '@/lib/price-monitor/money'
+import { readPriceSightings } from '@/lib/price-monitor/price-seen'
 import { getSettings } from '@/lib/settings'
 import { setWishlistKnivesPlanned } from '@/lib/storage/local'
 import { withVaultWriteSync } from '@/lib/vault-access'
@@ -130,11 +131,15 @@ function chartReadings(
  *
  * Charts are built from the item's regular price, so they use its currency
  * (`regularCurrency`) whenever a store's latest in-stock reading is in it.
+ *
+ * A price its page no longer shows (`goneSince`, by source id) leaves the
+ * daily best price from then on; the line keeps it.
  */
 function trendFromSnapshots(
   rows: readonly SnapshotRow[],
   now: number,
-  regularCurrency: string | null = null,
+  regularCurrency: string | null,
+  goneSince: ReadonlyMap<number, string>,
 ): WishlistTrend | null {
   const listed = rows.filter((row) => row.price_minor !== null && row.currency)
   if (!listed.length) return null
@@ -175,9 +180,11 @@ function trendFromSnapshots(
     bySource.set(row.source_id, list)
   }
   /** Best in-stock price across the stores as of `end` (an ISO time). */
-  const bestAt = (end: string) => {
+  const bestAt = (end: string, gone?: ReadonlyMap<number, string>) => {
     let best: number | null = null
-    for (const list of bySource.values()) {
+    for (const [source, list] of bySource) {
+      const since = gone?.get(source)
+      if (since && end >= since) continue
       let latest: SnapshotRow | undefined
       for (const row of list) {
         if (row.observed_at > end) break
@@ -193,7 +200,7 @@ function trendFromSnapshots(
   }
   const daily: Array<number | null> = []
   for (let day = WISHLIST_TREND_DAYS - 1; day >= 0; day--)
-    daily.push(bestAt(new Date(now - day * DAY_MS).toISOString()))
+    daily.push(bestAt(new Date(now - day * DAY_MS).toISOString(), goneSince))
 
   // The chart starts when tracking began, or 30 days ago if earlier, and
   // steps at every snapshot after that where the best price changed.
@@ -226,6 +233,17 @@ function trendFromSnapshots(
 
 const SNAPSHOT_COLUMNS =
   's.knife_id, s.source_id, s.price_minor, s.currency, s.availability, s.observed_at'
+
+/** Since when each page no longer shows its price, by source id. */
+function readGonePrices(
+  db: Database.Database,
+  options: { knifeIds?: string[]; now: number },
+): Map<number, string> {
+  const gone = new Map<number, string>()
+  for (const [sourceId, sighting] of readPriceSightings(db, options))
+    if (sighting.goneSince) gone.set(sourceId, sighting.goneSince)
+  return gone
+}
 
 /** Currency of each knife's stored regular price, when it has one. */
 function readRegularCurrencies(
@@ -266,11 +284,13 @@ export function buildWishlistTrends(
      ORDER BY s.observed_at, s.id`,
   )
   const regular = readRegularCurrencies(db, knifeIds)
+  const gone = readGonePrices(db, { knifeIds: [...knifeIds], now })
   for (const knifeId of knifeIds) {
     const trend = trendFromSnapshots(
       statement.all(knifeId, since) as SnapshotRow[],
       now,
-      regular.get(knifeId),
+      regular.get(knifeId) ?? null,
+      gone,
     )
     if (trend) trends[knifeId] = trend
   }
@@ -308,10 +328,16 @@ export function buildPriceTrends(
     add(bySource, row.source_id, row)
   }
   const regular = readRegularCurrencies(db, byKnife.keys())
+  const gone = readGonePrices(db, { now })
   const build = <K>(groups: Map<K, SnapshotRow[]>) => {
     const trends: Record<string, WishlistTrend> = {}
     for (const [key, list] of groups) {
-      const trend = trendFromSnapshots(list, now, regular.get(list[0].knife_id))
+      const trend = trendFromSnapshots(
+        list,
+        now,
+        regular.get(list[0].knife_id) ?? null,
+        gone,
+      )
       if (trend) trends[String(key)] = trend
     }
     return trends

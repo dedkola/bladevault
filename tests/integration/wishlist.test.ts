@@ -14,7 +14,7 @@ import {
   mutateWishlist,
 } from '@/lib/wishlist-storage'
 import * as route from '@/app/api/wishlist/route'
-import { insertSource } from '@/lib/price-monitor/store'
+import { insertSource, requestSourceChecks } from '@/lib/price-monitor/store'
 import { saveSettings } from '@/lib/settings'
 import { DEFAULT_PRICE_MONITORING } from '@/lib/settings-shared'
 
@@ -166,6 +166,41 @@ describe('wishlist stores per knife', () => {
       detail: 'No results.',
       search: { lastAt: now, nextAt: tomorrow },
     })
+  })
+
+  it('marks the stores a Check now still waits for', async () => {
+    mutateWishlist({ action: 'add', knifeIds: ['first'], lane: 'next' })
+    const db = getLocalDb()
+    for (const url of [
+      'https://vosteed.com/p/porcupine',
+      'https://www.bladehq.com/item/porcupine',
+    ])
+      insertSource(
+        db,
+        'first',
+        url,
+        'manual',
+        undefined,
+        new Date().toISOString(),
+      )
+    const queued = () =>
+      getWishlist().stores?.first?.map((entry) => [
+        entry.label,
+        entry.source?.queued,
+      ])
+    db.exec('UPDATE price_sources SET priority = 0')
+    expect(queued()).toEqual([
+      ['Blade HQ', false],
+      ['vosteed.com', false],
+    ])
+    const { id } = db
+      .prepare(`SELECT id FROM price_sources WHERE lane_key = 'bladehq.com'`)
+      .get() as { id: number }
+    await requestSourceChecks([id])
+    expect(queued()).toEqual([
+      ['Blade HQ', true],
+      ['vosteed.com', false],
+    ])
   })
 
   it('lists only store links while Other stores is off', () => {

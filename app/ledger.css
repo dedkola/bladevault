@@ -826,6 +826,14 @@ html[data-theme-variant='ledger']
   }
 }
 
+/* The field is narrow; the open panel needs room for names and specs. */
+[data-ledger-search]
+  [data-global-knife-search][data-embedded][data-state='open'] {
+  right: 0;
+  left: auto;
+  width: min(360px, calc(100vw - 24px));
+}
+
 /* Below that, search folds into an icon; open, it drops down as a full
  * field over the page instead of pushing the tabs aside. */
 @media (max-width: 1023px) {

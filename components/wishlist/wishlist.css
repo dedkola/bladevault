@@ -62,7 +62,7 @@
 /* One cell sized to the box: with an auto row the photo's height: 100%
  * resolves against its own height, so square photos overflow and the
  * bottom of the knife is clipped. */
-[data-wishlist] [data-wishlist-thumb] {
+:is([data-wishlist], [data-wishlist-owned]) [data-wishlist-thumb] {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
@@ -71,10 +71,17 @@
   border-radius: 10px;
   background: var(--muted);
 }
-[data-wishlist] [data-wishlist-thumb] img {
+:is([data-wishlist], [data-wishlist-owned]) [data-wishlist-thumb] img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+[data-wishlist-owned] [data-wishlist-thumb='xs'] {
+  width: 52px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
 }
 [data-wishlist] [data-wishlist-thumb='sm'] {
   width: 60px;
@@ -247,10 +254,44 @@
   outline: 2px solid var(--ring, var(--primary));
   outline-offset: 2px;
 }
-/* This line cuts long text short; leave room for the ring around it. */
-[data-wishlist] [data-wishlist-sub]:has(> [data-wishlist-stores]) {
-  overflow: clip;
-  overflow-clip-margin: 4px;
+/* What tells this version from the others of its model. */
+[data-wishlist] [data-wishlist-specs] {
+  display: block;
+  margin-top: 1px;
+  color: color-mix(in srgb, var(--foreground) 80%, var(--muted-foreground));
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+/* Prices last seen over three days ago. */
+[data-wishlist] [data-old] {
+  color: color-mix(in srgb, var(--wl-stock) 88%, var(--foreground));
+  font-weight: 600;
+}
+/* "You own 3": the owned versions, in a popup outside the page's element. */
+[data-wishlist-owned] {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 16px;
+}
+[data-wishlist-owned] a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline: -4px;
+  padding: 2px 4px;
+  border-radius: 7px;
+}
+[data-wishlist-owned] a:hover {
+  background: var(--accent);
+}
+[data-wishlist-owned] a:focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
 }
 [data-wishlist-pills] {
   display: flex;
@@ -273,10 +314,35 @@
   padding: 0;
   list-style: none;
 }
+[data-wishlist-stores-head] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 6px 2px;
+  color: var(--muted-foreground);
+}
+[data-wishlist] [data-wishlist-check] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-block: -3px;
+  padding-block: 3px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+[data-wishlist] [data-wishlist-check]:hover:not([aria-disabled]) {
+  color: var(--foreground);
+}
+[data-wishlist] [data-wishlist-check][aria-disabled] {
+  cursor: default;
+}
+/* Store, price, gap to the best, and the price's age. */
 [data-wishlist-best-stores] li > a,
 [data-wishlist-best-stores] li > span {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(52px, auto);
+  grid-template-columns: minmax(0, 1fr) auto minmax(52px, auto) 40px;
   gap: 10px;
   align-items: baseline;
   padding: 1px 6px;
@@ -305,6 +371,10 @@
   overflow: hidden;
   white-space: nowrap;
 }
+[data-wishlist-store-name] > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 [data-wishlist-store-name] svg {
   color: var(--muted-foreground);
 }
@@ -327,6 +397,26 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
 }
 [data-wishlist-best-stores] li[data-best] [data-wishlist-store-diff] {
   color: color-mix(in srgb, var(--wl-sale) 85%, var(--foreground));
+}
+[data-wishlist-store-age] {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+/* Grey text is too faint on the best store's tint. */
+[data-wishlist-best-stores]
+  li[data-best]
+  [data-wishlist-store-age]:not([data-old]) {
+  color: color-mix(in srgb, var(--muted-foreground) 60%, var(--foreground));
+}
+/* A page that no longer shows its price. */
+[data-wishlist-best-stores] li[data-gone] > * {
+  color: var(--muted-foreground);
+}
+[data-wishlist-best-stores] li[data-gone] > a:hover,
+[data-wishlist-best-stores] li[data-gone] > a:hover [data-wishlist-store-diff] {
+  color: var(--foreground);
 }
 [data-wishlist-best-stores] > [data-wishlist-stores] {
   justify-self: start;
@@ -541,8 +631,8 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
 [data-wishlist-row] {
   display: grid;
   grid-template-columns:
-    60px minmax(240px, 320px) 150px minmax(230px, 280px)
-    minmax(280px, 1fr);
+    60px minmax(240px, 310px) 150px minmax(270px, 310px)
+    minmax(260px, 1fr);
   gap: 20px;
   align-items: center;
   padding: 12px 16px;
@@ -552,7 +642,9 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
 [data-wishlist-row]:first-child {
   border-top: 0;
 }
-[data-wishlist-group='out'] [data-wishlist-row] > :nth-child(-n + 3) {
+[data-wishlist-group='out']
+  [data-wishlist-row]
+  > :is([data-wishlist-thumb], [data-wishlist-row-price]) {
   opacity: 0.65;
 }
 [data-wishlist-row-price] {
@@ -606,7 +698,7 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
    then stores and chart. */
 @container wishlist (max-width: 1180px) or (min-width: 2000px) {
   [data-wishlist-row] {
-    grid-template-columns: 60px minmax(220px, 270px) minmax(0, 1fr) 150px;
+    grid-template-columns: 60px minmax(240px, 310px) minmax(0, 1fr) 150px;
     row-gap: 10px;
   }
   [data-wishlist-row-info] {
@@ -678,6 +770,10 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
   [data-wishlist-row-price] {
     justify-items: start;
     text-align: left;
+  }
+  [data-wishlist-best-stores] li > a,
+  [data-wishlist-best-stores] li > span {
+    gap: 6px;
   }
 }
 

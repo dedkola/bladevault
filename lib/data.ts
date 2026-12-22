@@ -186,6 +186,58 @@ export function matchesGlobalKnifeSearch(knife: Knife, query: string): boolean {
   return matchesKnifeSearch(knife, parsedQuery.value)
 }
 
+/**
+ * Global search results. Every word has to be in the name, maker, model
+ * number or steel, so "vosteed m390" finds Vosteed knives in M390. Knives
+ * with the text in their name come first: a maker or steel that happens to
+ * contain it never pushes the model down.
+ */
+export function searchKnives(knives: readonly Knife[], query: string): Knife[] {
+  const { mode, value } = parseGlobalKnifeSearchQuery(query)
+  if (!value) return []
+  if (mode === 'model-number')
+    return knives.filter((knife) => matchesGlobalKnifeSearch(knife, query))
+
+  const words = value.toLowerCase().split(/\s+/)
+  const byName: Knife[] = []
+  const byDetails: Knife[] = []
+  for (const knife of knives) {
+    if (matchesKnifeSearch(knife, value)) {
+      byName.push(knife)
+      continue
+    }
+    const text = [
+      knife.name,
+      knife.brand,
+      knife.specs.modelNumber,
+      knife.specs.bladeMaterial,
+    ]
+      .join('\n')
+      .toLowerCase()
+    if (words.every((word) => text.includes(word))) byDetails.push(knife)
+  }
+  return [...byName, ...byDetails]
+}
+
+/**
+ * The model number or steel that put a knife in the results, to show beside
+ * its name; empty when the name says it.
+ */
+export function matchedKnifeSpec(knife: Knife, query: string): string {
+  const { mode, value } = parseGlobalKnifeSearchQuery(query)
+  if (mode === 'model-number') return knife.specs.modelNumber ?? ''
+  const name = knife.name.toLowerCase()
+  const words = value
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word && !name.includes(word))
+  return (
+    [knife.specs.modelNumber, knife.specs.bladeMaterial].find((spec) =>
+      words.some((word) => spec?.toLowerCase().includes(word)),
+    ) ?? ''
+  )
+}
+
 export type MaintenanceType =
   | 'cleaning'
   | 'lubrication'
