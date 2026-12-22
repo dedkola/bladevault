@@ -99,6 +99,39 @@ describe('summarizeCarry', () => {
     ).toBe(30)
   })
 
+  it('uses the price paid and falls back to the regular price', () => {
+    const priced = (id: string, price: string, pricePaid: string) => {
+      const base = knife(id, price)
+      return { ...base, specs: { ...base.specs, pricePaid } }
+    }
+    const { lowestCost } = summarizeCarry(
+      [
+        priced('discount', '$100', '$60'),
+        priced('bare', '100 EUR', '80'),
+        priced('blank', '$100', ' '),
+        priced('unreadable', '$100', 'gift'),
+        priced('paid-only', '', '$40'),
+      ],
+      ['discount', 'bare', 'blank', 'unreadable', 'paid-only'].flatMap(
+        (knifeId) => [
+          { knifeId, day: '2026-12-21' },
+          { knifeId, day: today },
+        ],
+      ),
+      today,
+    )
+    expect(
+      Object.fromEntries(lowestCost.map((item) => [item.knife.id, item.cost])),
+    ).toEqual({
+      'paid-only': { price: 40, perCarry: 20, currency: 'USD' },
+      discount: { price: 60, perCarry: 30, currency: 'USD' },
+      bare: { price: 80, perCarry: 40, currency: 'EUR' },
+      blank: { price: 100, perCarry: 50, currency: 'USD' },
+      unreadable: { price: 100, perCarry: 50, currency: 'USD' },
+    })
+    expect(lowestCost[0].knife.id).toBe('paid-only')
+  })
+
   it('rests a knife from day 90 and keeps never-carried knives apart', () => {
     expect(ids(summary.resting)).toEqual(['rested'])
     expect(summary.resting[0].daysSince).toBe(90)
