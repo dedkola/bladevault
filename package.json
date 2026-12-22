@@ -47,7 +47,7 @@
     "clean": "rm -rf .next"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "better-sqlite3": "^13.2.0",
     "cheerio": "^1.2.0",
