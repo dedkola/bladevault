@@ -1,6 +1,7 @@
 import type { Knife } from '@/lib/data'
 import { USD_RATES } from '@/lib/collection-value'
-import { parsePrice } from '@/lib/lumen-collection'
+import { parsePrice, type ParsedPrice } from '@/lib/lumen-collection'
+import { purchasePrice } from '@/lib/purchase'
 
 /** One knife carried on one calendar day. A knife counts once per day. */
 export type CarryEntry = {
@@ -78,12 +79,15 @@ export function carryAgo(days: number): string {
   return `${days} days ago`
 }
 
-/**
- * The price behind cost per carry. The one place to change when a knife can
- * record what was actually paid for it.
- */
-function carryPriceText(knife: Pick<Knife, 'specs'>): string {
-  return knife.specs.price ?? ''
+/** The price behind cost per carry: the price paid, or the regular price. */
+function carryPrice(
+  knife: Pick<Knife, 'specs'>,
+  collectionCurrency: string,
+): ParsedPrice | null {
+  return (
+    purchasePrice(knife, collectionCurrency) ??
+    parsePrice(knife.specs.price, collectionCurrency)
+  )
 }
 
 export type CarryCost = {
@@ -97,7 +101,7 @@ function carryCost(
   count: number,
   collectionCurrency: string,
 ): CarryCost | null {
-  const price = parsePrice(carryPriceText(knife), collectionCurrency)
+  const price = carryPrice(knife, collectionCurrency)
   if (!price || !(price.amount > 0)) return null
   return {
     price: price.amount,

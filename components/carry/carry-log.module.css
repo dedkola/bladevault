@@ -348,3 +348,10 @@
     inset: 16px 3px 3px;
   }
 }
+/* Large screens: the calendar stops growing with the page, so a month still
+ * fits on the screen, and the ranking takes the rest. */
+@container (min-width: 1300px) {
+  .columns {
+    grid-template-columns: clamp(720px, 36cqi, 960px) minmax(0, 1fr);
+  }
+}
