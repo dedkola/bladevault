@@ -32,6 +32,8 @@ To stop watching a knife you no longer care about, select **Stop monitoring** (t
 - **Everything, Wishlist first**: the Wishlist as above, then the rest of the collection.
 - **Wishlist + selected knives**: the Wishlist as above, plus knives you choose, for example knives you already own whose price you want to follow. Chosen knives are checked as often as the Wishlist; those not on the Wishlist notify only about a super sale or their own target price, like the rest of the collection below.
 
+A knife you bought in the last 30 days is checked as often as the Wishlist with every choice, when its price paid is recorded. See [Cheaper than you paid](#cheaper-than-you-paid).
+
 To stop all scheduled checks, turn off **Check prices automatically**. With **Everything, Wishlist first**:
 
 - At every store, Wishlist links come first, also before links of the rest of the collection that were never checked. The rest is checked at most once a day, when the store has no Wishlist link due (see [How checks are scheduled](#how-checks-are-scheduled)).
@@ -170,6 +172,17 @@ To stop out-of-stock alerts from any notification, select **Stop out-of-stock al
 **Minimum change** filters small price moves of knives in What to monitor: a price change notifies only when it moves by at least this percentage of the previous price. The default is 5%. The same threshold decides which moves count as a change on the Price Drops page (see [Small moves and fluctuating prices](#small-moves-and-fluctuating-prices)). Set it to 0 to be notified about every price change. Stock changes always notify when their switch is on.
 
 Knives outside What to monitor (see [Wishlist first, the rest of the collection once a day](#wishlist-first-the-rest-of-the-collection-once-a-day)) follow their own rule, set under **Settings → Notifications → Knives off the Wishlist**: they notify only about a super sale, marked **Super sale · 55% below regular** in the Inbox and titled **Super sale** in desktop notifications. Knives chosen in **Wishlist + selected knives** that are not on the Wishlist follow the same rule. The field is available while What to monitor is **Everything, Wishlist first** or **Wishlist + selected knives**.
+
+### Cheaper than you paid
+
+For 30 days after you buy a knife, while a return or a price match may still be possible, BladeVault tells you when a store sells it for less than you paid. The Inbox message is marked **Cheaper than you paid**, and the knife's page shows the store and the difference for as long as the price stays below yours.
+
+- It needs a **Price paid**, entered in **Bought it** or under **Ownership** when you edit the knife. The 30 days count from the day the knife joined your collection: the date in **Bought it**, or the day it was added. A knife moved from **Wishlist only** to **In my collection** in the edit form keeps its earlier added date, so use **Bought it** for a purchase.
+- The store must have the knife in stock, in the same currency, at least 3% below the price paid. **Minimum change** and the super-sale percentage do not apply.
+- The message comes with a price drop or a restock. A store that was already cheaper when you recorded the price paid shows on the knife's page only, until its price changes.
+- You get one message per knife, and another only when a price goes lower still.
+- **Price drops** and **Back in stock** must be on for their kind of change, and a muted knife or store stays quiet.
+- With **Wishlist only**, a knife covered only because you bought it sends no other price messages.
 
 ### Alerts for one knife
 

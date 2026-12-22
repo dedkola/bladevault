@@ -1091,6 +1091,7 @@ export function AddKnifeForm() {
 
   return (
     <div
+      data-page-gutter
       className={`flex flex-col w-full p-6 lg:p-8 ${
         hasScraped ? 'min-h-0 flex-1' : ''
       }`}

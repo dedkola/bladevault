@@ -7,7 +7,10 @@ import * as desktopRoute from '@/app/api/price-notifications/desktop/route'
 import { getLocalDb } from '@/lib/local-db'
 import { checkPriceSource } from '@/lib/price-monitor/engine'
 import { backfillNewStoreEvents } from '@/lib/price-monitor/new-store'
-import type { PriceNotificationView } from '@/lib/price-monitor/notifications'
+import {
+  isCheaperThanPaidAlert,
+  type PriceNotificationView,
+} from '@/lib/price-monitor/notifications'
 import type { PriceWatchView } from '@/lib/price-monitor/shared'
 import type { ExtractedOffer } from '@/lib/scrape-offer'
 import { getSettings, saveSettings } from '@/lib/settings'
@@ -346,6 +349,7 @@ describe('price notifications', () => {
     const [view] = await getNotifications()
     expect(view.context).toEqual({
       paidMinor: 12_900,
+      purchase: null,
       lowestMinor: 11_900,
       sourceMutedUntil: null,
       knifeMuted: false,
@@ -410,6 +414,117 @@ describe('price notifications', () => {
         (row) => row.dismissedAt || row.resolvedAt,
       ),
     ).toBe(true)
+  })
+})
+
+describe('a recent purchase', () => {
+  const DAY_MS = 86_400_000
+
+  /** Bought for $100 with a regular price of $129. */
+  async function buy(daysAgo: number, pricePaid = '$100') {
+    const knifeId = await createKnife()
+    getLocalDb()
+      .prepare(
+        `UPDATE knives SET added_at = ?,
+           specs = json_set(specs, '$.pricePaid', ?) WHERE id = ?`,
+      )
+      .run(
+        new Date(Date.now() - daysAgo * DAY_MS).toISOString(),
+        pricePaid,
+        knifeId,
+      )
+    return { knifeId, sourceId: await sourceIdFor(knifeId) }
+  }
+
+  function monitor(patch: Record<string, unknown> = {}) {
+    saveSettings({
+      priceMonitoring: {
+        ...getSettings().priceMonitoring,
+        scope: { kind: 'wishlist', knifeIds: [] },
+        ...patch,
+      },
+    })
+  }
+
+  it('warns once when a store goes below the price paid, then only lower', async () => {
+    // Far stricter than the drops below, and the knife is off the Wishlist.
+    monitor({ thresholds: { minPercent: 50 } })
+    const { sourceId } = await buy(5)
+
+    // 98 is under 3% below; 96 is far enough.
+    await check(sourceId, offer(100), offer(98))
+    expect(notificationRows()).toEqual([])
+    await check(sourceId, offer(96))
+    const [row] = await getNotifications()
+    expect(row).toMatchObject({
+      kind: 'drop',
+      superSale: false,
+      event: { priceMinor: 9600 },
+      context: { purchase: { minor: 10_000 } },
+    })
+    expect(isCheaperThanPaidAlert(row)).toBe(true)
+
+    // Up and back to the same price: already told.
+    await patch({ action: 'dismiss', ids: [row.id] })
+    await check(sourceId, offer(110), offer(96))
+    expect(notificationRows()).toHaveLength(1)
+    await check(sourceId, offer(90))
+    expect(notificationRows()).toHaveLength(2)
+  })
+
+  it('stays quiet after 30 days, when muted, and without a price paid', async () => {
+    monitor({ thresholds: { minPercent: 50 } })
+    const old = await buy(31)
+    await check(old.sourceId, offer(100), offer(80))
+    const unpaid = await buy(5, '')
+    await check(unpaid.sourceId, offer(100), offer(80))
+    const euro = await buy(5, '€100')
+    await check(euro.sourceId, offer(100), offer(80))
+    const muted = await buy(5)
+    getLocalDb()
+      .prepare('UPDATE price_sources SET notify_muted_until = ? WHERE id = ?')
+      .run(new Date(Date.now() + DAY_MS).toISOString(), muted.sourceId)
+    await check(muted.sourceId, offer(100), offer(80))
+    expect(notificationRows()).toEqual([])
+  })
+
+  it('reads an unmarked price paid in the collection currency', async () => {
+    monitor({ thresholds: { minPercent: 50 } })
+    saveSettings({ collectionCurrency: 'AUD' })
+    const { sourceId } = await buy(5, '$150')
+    // US$140 is not less than A$150.
+    await check(sourceId, offer(145), offer(140))
+    expect(notificationRows()).toEqual([])
+    await check(
+      sourceId,
+      { ...offer(150), currency: 'AUD' },
+      { ...offer(120), currency: 'AUD' },
+    )
+    expect(notificationRows()).toHaveLength(1)
+    const [row] = await getNotifications()
+    expect(row.context.purchase?.minor).toBe(15_000)
+  })
+
+  it('sends no other alerts for a knife covered only as a purchase', async () => {
+    monitor({
+      thresholds: { minPercent: 0 },
+      notify: {
+        drop: true,
+        increase: true,
+        outOfStock: true,
+        backInStock: true,
+      },
+    })
+    const { sourceId } = await buy(5)
+    await check(
+      sourceId,
+      offer(150),
+      offer(120),
+      offer(140),
+      offer(null, 'out_of_stock'),
+      offer(null, 'out_of_stock'),
+    )
+    expect(notificationRows()).toEqual([])
   })
 })
 

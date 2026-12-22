@@ -188,6 +188,23 @@
   --studio-min-row: 270px;
 }
 
+/* Large screens: more columns, so tiles stay smaller than their photos.
+   Focus mode sets its own columns further down. */
+@container (min-width: 2000px) {
+  .gallery {
+    --studio-columns: 5;
+  }
+  .gallery[data-size='large'] {
+    --studio-columns: 4;
+  }
+}
+
+@container (min-width: 3000px) {
+  .gallery {
+    --studio-columns: 6;
+  }
+}
+
 .tile {
   position: relative;
   min-width: 0;

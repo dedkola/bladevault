@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { PackageCheck, ShoppingBag, Trash2 } from 'lucide-react'
 import { useKnives } from '@/components/providers/knives-provider'
+import { useMarket } from '@/components/providers/market-provider'
 import { useWishlist } from '@/components/providers/wishlist-provider'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,7 +15,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { storeLabel } from '@/components/price-drops/price-format'
 import type { Knife } from '@/lib/data'
+import { parsePrice } from '@/lib/lumen-collection'
+import { formatMoney } from '@/lib/price-monitor/money'
+import {
+  displayPrice,
+  purchaseSaving,
+  purchaseSavingText,
+} from '@/lib/purchase'
+import { cn } from '@/lib/utils'
+import '@/components/price-drops/price-drops.css'
 
 /** Today as YYYY-MM-DD in the collector's own time zone. */
 function todayKey(): string {
@@ -42,13 +53,40 @@ export function MarkBoughtDialog({
   onOpenChange: (open: boolean) => void
   offerDelete?: boolean
 }) {
-  const { markKnifeBought, deleteKnife, updateKnife, showFeedback } =
-    useKnives()
+  const {
+    markKnifeBought,
+    deleteKnife,
+    updateKnife,
+    showFeedback,
+    collectionCurrency = 'USD',
+  } = useKnives()
+  const market = useMarket().byId.get(knife.id)
   const { mutate } = useWishlist()
-  const [price, setPrice] = useState(knife.specs.price ?? '')
+  // Until it is edited, the field follows the best price monitoring knows.
+  const [typedPrice, setPrice] = useState<string | null>(null)
   const [date, setDate] = useState(todayKey)
   const [saving, setSaving] = useState<'buy' | 'own' | 'delete' | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // Saved as text, so its currency must read the same in every locale.
+  const bestPrice =
+    market && !market.outOfStock && market.bestPriceMinor && market.currency
+      ? formatMoney(market.bestPriceMinor, market.currency, 'en-US')
+      : ''
+  const regularPrice = knife.specs.price?.trim() ?? ''
+  const price = typedPrice ?? bestPrice
+  const difference = purchaseSaving(
+    { specs: { price: regularPrice, pricePaid: price } },
+    collectionCurrency,
+  )
+  const suggestions = [
+    {
+      value: bestPrice,
+      note: market?.bestStore
+        ? `best price now, ${storeLabel(market.bestStore.name)}`
+        : 'best price now',
+    },
+    { value: regularPrice, note: 'regular' },
+  ].filter(({ value }) => parsePrice(value))
   const title = [knife.brand, knife.name].filter(Boolean).join(' ')
 
   const close = (next: boolean) => {
@@ -159,6 +197,87 @@ export function MarkBoughtDialog({
               onChange={(event) => setDate(event.target.value)}
             />
           </label>
+          {suggestions.length > 0 && (
+            <div
+              role="group"
+              aria-label="Suggested prices"
+              className="flex flex-wrap gap-1.5 sm:col-span-2"
+            >
+              {suggestions.map(({ value, note }) => {
+                const active = price.trim() === value
+                return (
+                  <Button
+                    key={note}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={active}
+                    onClick={() => setPrice(value)}
+                    className={cn(
+                      'h-auto! min-h-7 max-w-full shrink flex-wrap justify-start whitespace-normal rounded-full py-1 text-left',
+                      active &&
+                        'border-primary bg-primary/10 dark:border-primary dark:bg-primary/15',
+                    )}
+                  >
+                    <span className="tabular-nums">
+                      {displayPrice(value, collectionCurrency)}
+                    </span>
+                    <span
+                      className={cn(
+                        'text-xs font-normal',
+                        !active && 'text-muted-foreground',
+                      )}
+                    >
+                      {note}
+                    </span>
+                  </Button>
+                )
+              })}
+            </div>
+          )}
+          <dl
+            data-purchase-summary
+            className="grid gap-1 rounded-lg border border-[var(--bladevault-line)] bg-muted/30 px-3 py-2.5 text-sm sm:col-span-2"
+          >
+            {regularPrice && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">Regular price, kept</dt>
+                <dd className="tabular-nums">
+                  {displayPrice(regularPrice, collectionCurrency)}
+                </dd>
+              </div>
+            )}
+            <div
+              aria-live="polite"
+              aria-atomic="true"
+              className="flex justify-between gap-3"
+            >
+              <dt className="text-muted-foreground">
+                {difference && difference.minor < 0
+                  ? 'Above regular'
+                  : 'You saved'}
+              </dt>
+              <dd
+                data-purchase-saving={
+                  difference && difference.minor !== 0
+                    ? difference.minor > 0
+                      ? 'saved'
+                      : 'above'
+                    : undefined
+                }
+                className={cn('tabular-nums', difference && 'font-semibold')}
+              >
+                {difference
+                  ? purchaseSavingText(difference)
+                  : price.trim()
+                    ? 'Can’t compare'
+                    : 'Not recorded'}
+              </dd>
+            </div>
+          </dl>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Price of the knife itself, without tax and shipping.
+          </p>
           <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
         </form>
         <DialogFooter className="gap-2 sm:flex-wrap sm:justify-between">

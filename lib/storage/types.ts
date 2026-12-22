@@ -77,7 +77,7 @@ export type BulkKnifeUpdateItem = {
 export type MarkKnifeBoughtInput = {
   /** ISO date or date-time of the purchase; defaults to now. */
   purchasedAt?: string
-  /** Price paid, stored as the knife's price; left as is when empty. */
+  /** Price paid, stored next to the regular price; not recorded when empty. */
   price?: string
 }
 
@@ -105,8 +105,8 @@ export interface Storage {
   ): Promise<Knife[]>
   /**
    * Moves a wishlist-only knife into the collection: clears the flag, dates
-   * it to the purchase, optionally records the price paid, and takes it off
-   * the Wishlist. A knife already owned comes back unchanged.
+   * it to the purchase, optionally records the price paid (the regular price
+   * stays), and takes it off the Wishlist. A knife already owned comes back unchanged.
    */
   markKnifeBought(id: string, input?: MarkKnifeBoughtInput): Promise<Knife>
   deleteKnife(id: string): Promise<void>

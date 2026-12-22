@@ -2097,9 +2097,11 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   border-radius: 3px;
 }
 [data-modern-compare] [data-comparison-matrix] {
-  /* Keep knife columns at a steady size instead of stretching them when a
-     comparison holds only a couple of knives. */
-  --comparison-column-width: 250px;
+  /* Knife columns and photos grow with a window wider than 1920px, not with
+     the number of knives, so a comparison of two does not stretch across the
+     page. */
+  --comparison-column-width: clamp(250px, 250px + (100vw - 1920px) / 4, 440px);
+  --comparison-photo-height: clamp(92px, 92px + (100vw - 1920px) / 7, 180px);
   width: fit-content;
   max-width: 100%;
   padding: 0;
@@ -2179,7 +2181,7 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   background: transparent;
 }
 [data-modern-compare] [data-compare-image] {
-  height: 92px;
+  height: var(--comparison-photo-height);
   aspect-ratio: auto;
   border: 0;
   border-radius: 8px;
@@ -2712,6 +2714,30 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
 @media (max-width: 1150px) {
   [data-workspace-crumb] {
     display: none;
+  }
+}
+/* Fixed side widths keep the search in one place, centered over the page,
+   whatever the breadcrumb says. */
+@media (min-width: 1151px) {
+  [data-workspace-header] {
+    /* Fits the longest breadcrumb, Compare / Saved comparisons. */
+    --workspace-crumb-width: 204px;
+  }
+  [data-workspace-crumb] {
+    min-width: var(--workspace-crumb-width);
+  }
+  [data-workspace-header]:has([data-workspace-search])
+    [data-workspace-actions] {
+    justify-content: flex-end;
+    min-width: calc(var(--workspace-crumb-width) + 4px);
+  }
+}
+/* One side gutter for every page of the Modern layout, the same as Collection,
+   Compare and History use. Atrium, Ledger and Bench set their own. */
+@media (min-width: 1024px) {
+  [data-modern-shell]:not([data-lumen-shell])
+    :is([data-page-gutter], .insight-detail) {
+    padding-inline: clamp(18px, 2.7vw, 36px);
   }
 }
 @media (max-width: 900px) {

@@ -1163,7 +1163,7 @@ export default function ComparePage() {
                                     src={getImageUrl(knife.images[0])}
                                     alt={knife.name}
                                     fill
-                                    sizes="(min-width: 1280px) 288px, (max-width: 640px) 100vw, 200px"
+                                    sizes={`${isModern ? '(min-width: 1921px) 440px, ' : ''}(min-width: 1280px) 288px, (max-width: 640px) 100vw, 200px`}
                                     className="object-contain"
                                     referrerPolicy="no-referrer"
                                   />

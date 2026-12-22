@@ -1,5 +1,11 @@
 import type { Knife } from '@/lib/data'
 import { parsePrice } from '@/lib/lumen-collection'
+import {
+  formatMoney,
+  fromMinorUnits,
+  toMinorUnits,
+} from '@/lib/price-monitor/money'
+import { purchasePrice, purchaseSaving } from '@/lib/purchase'
 
 /**
  * Approximate value of one unit of each currency in US dollars. Prices are
@@ -152,4 +158,54 @@ export function describeCollectionValue(
     parts.push(`${value.skippedCount} in an unknown currency`)
   }
   return parts.join(' · ')
+}
+
+export type CollectionPurchases = {
+  currency: string
+  /** Knives with a price paid that could be added up. */
+  count: number
+  total: number
+  /** Regular prices minus prices paid, where both are comparable. */
+  saved: number
+}
+
+/**
+ * What was paid for the knives still in the collection, where recorded. As
+ * with the total, only a USD collection converts other currencies.
+ */
+export function summarizeCollectionPurchases(
+  knives: Pick<Knife, 'sold' | 'specs'>[],
+  currency: string = 'USD',
+): CollectionPurchases {
+  const summary = { currency, count: 0, total: 0, saved: 0 }
+  for (const knife of knives) {
+    if (knife.sold) continue
+    const paid = purchasePrice(knife, currency)
+    if (!paid) continue
+    const saving = purchaseSaving(knife, currency)
+    const paidIn = paid.currency
+    const rate =
+      paidIn === currency ? 1 : currency === 'USD' ? USD_RATES[paidIn] : 0
+    if (!rate) continue
+    summary.count += 1
+    summary.total += paid.amount * rate
+    if (saving) summary.saved += fromMinorUnits(saving.minor, paidIn) * rate
+  }
+  return summary
+}
+
+/** "Paid $140.24 for 2 knives, saved $28.75"; empty with nothing recorded. */
+export function describeCollectionPurchases(
+  purchases: CollectionPurchases,
+): string {
+  const { count, currency, saved, total } = purchases
+  if (!count) return ''
+  const money = (amount: number) =>
+    formatMoney(toMinorUnits(amount, currency), currency)
+  const paid = `Paid ${money(total)} for ${count} ${count === 1 ? 'knife' : 'knives'}`
+  const difference = toMinorUnits(Math.abs(saved), currency)
+  if (!difference) return paid
+  return saved > 0
+    ? `${paid}, saved ${money(saved)}`
+    : `${paid}, ${money(-saved)} above regular`
 }

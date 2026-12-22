@@ -665,6 +665,7 @@ export function StudioView() {
           headerTarget,
         )}
       <div
+        data-page-gutter
         className={styles.root}
         data-studio
         data-alloy-studio={themeStyle === 'alloy' || undefined}

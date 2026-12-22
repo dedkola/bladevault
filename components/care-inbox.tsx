@@ -72,6 +72,7 @@ import {
 } from '@/lib/system-messages'
 import {
   getPriceNotificationBox,
+  isCheaperThanPaidAlert,
   isPriceNotificationUnread,
   PRICE_SNOOZE_OPTIONS,
   PRICE_SOURCE_MUTE_OPTIONS,
@@ -85,10 +86,12 @@ import { CARE_TRACK_NAMES, CARE_TRACK_PAST } from '@/lib/settings-shared'
 import { cn } from '@/lib/utils'
 import {
   ChangePill,
+  CheaperThanPaidPill,
   SuperSalePill,
   KnifeThumb as PriceKnifeThumb,
 } from '@/components/price-drops/price-ui'
 import { money, storeLabel } from '@/components/price-drops/price-format'
+import { daysSincePurchase } from '@/lib/purchase'
 import '@/components/price-drops/price-drops.css'
 
 const DAY_MS = 86_400_000
@@ -1130,7 +1133,12 @@ function priceContextParts(row: PriceNotificationView, now: Date): string[] {
   const { event, context } = row
   const parts: string[] = []
   if (event.currency && event.priceMinor !== null) {
-    if (context.paidMinor !== null) {
+    if (context.purchase && isCheaperThanPaidAlert(row)) {
+      const days = daysSincePurchase(context.purchase.boughtAt, now)
+      parts.push(
+        `${money(context.purchase.minor - event.priceMinor, event.currency)} below the ${money(context.purchase.minor, event.currency)} you paid. Bought ${days === 0 ? 'today' : `${plural(days, 'day')} ago`}.`,
+      )
+    } else if (context.paidMinor !== null) {
       const diff = event.priceMinor - context.paidMinor
       parts.push(
         diff === 0
@@ -1254,8 +1262,13 @@ function PriceNotificationRow({
             </span>
           )}
           <ChangePill event={event} />
-          {notification.superSale && notification.kind === 'drop' && (
-            <SuperSalePill percentBelow={percentBelowRegular(notification)} />
+          {isCheaperThanPaidAlert(notification) ? (
+            <CheaperThanPaidPill />
+          ) : (
+            notification.superSale &&
+            notification.kind === 'drop' && (
+              <SuperSalePill percentBelow={percentBelowRegular(notification)} />
+            )
           )}
         </p>
         {!compact && (
@@ -2002,7 +2015,7 @@ export function CareInboxView() {
   }
 
   return (
-    <div data-care-inbox className="w-full max-w-3xl">
+    <div data-care-inbox className="w-full max-w-3xl min-[1921px]:mx-auto">
       <div
         role="tablist"
         aria-label="Message type"

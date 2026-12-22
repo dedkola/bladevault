@@ -2,7 +2,7 @@ import { withVaultMutationRequest } from '@/lib/vault-mutation-request'
 import { withUnproxiedVaultRequest } from '@/lib/vault-request-guard'
 import { NextResponse } from 'next/server'
 import { toKnifeListItem } from '@/lib/data'
-import { KnifeOwnershipError } from '@/lib/ownership'
+import { assertPricePaidOwnership, KnifeOwnershipError } from '@/lib/ownership'
 import { getStorage } from '@/lib/storage'
 import { dockerJsonResponse } from '@/lib/server-json-response'
 import { reportServerError } from '@/lib/server-error-log'
@@ -46,6 +46,11 @@ export async function POST(request: Request) {
         const imageUrls: string[] = Array.isArray(body.imageUrls)
           ? body.imageUrls
           : []
+        if (typeof body.specs?.pricePaid === 'string')
+          assertPricePaidOwnership({
+            wishlistOnly: body.wishlistOnly === true,
+            pricePaid: body.specs.pricePaid,
+          })
         const storage = getStorage()
         const knife = await storage.createKnife({
           name: body.name,
@@ -66,6 +71,9 @@ export async function POST(request: Request) {
             handleLength: body.specs?.handleLength ?? '',
             hardness: body.specs?.hardness ?? '',
             price: body.specs?.price ?? '',
+            ...(typeof body.specs?.pricePaid === 'string' && {
+              pricePaid: body.specs.pricePaid,
+            }),
             country: body.specs?.country ?? '',
           },
           customFields,

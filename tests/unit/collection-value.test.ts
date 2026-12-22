@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Knife } from '@/lib/data'
 import {
+  describeCollectionPurchases,
   describeCollectionValue,
+  summarizeCollectionPurchases,
   summarizeCollectionTotal,
   summarizeCollectionValueUsd,
   USD_RATES,
@@ -139,5 +141,48 @@ describe('summarizeCollectionTotal', () => {
       pricedCount: 2,
       otherCurrencyCount: 1,
     })
+  })
+})
+
+describe('summarizeCollectionPurchases', () => {
+  const bought = (price: string, pricePaid: string, sold = false) => {
+    const knife = priced(price, sold)
+    return { ...knife, specs: { ...knife.specs, pricePaid } }
+  }
+
+  it('adds up what was paid, and what was saved, for knives still owned', () => {
+    const purchases = summarizeCollectionPurchases([
+      bought('$79.00', '$59.25'),
+      bought('$89.99', '$80.99'),
+      bought('$100', '$10', true),
+      priced('$500'),
+    ])
+    expect(purchases.count).toBe(2)
+    expect(describeCollectionPurchases(purchases)).toBe(
+      'Paid $140.24 for 2 knives, saved $28.75',
+    )
+  })
+
+  it('says nothing without a price paid', () => {
+    expect(
+      describeCollectionPurchases(summarizeCollectionPurchases([priced('$5')])),
+    ).toBe('')
+  })
+
+  it('converts for a USD total only, like the total value', () => {
+    const knives = [bought('€100', '€80'), bought('$79', '$95')]
+    expect(summarizeCollectionPurchases(knives)).toMatchObject({
+      count: 2,
+      total: 80 * USD_RATES.EUR + 95,
+      saved: 20 * USD_RATES.EUR - 16,
+    })
+    expect(
+      describeCollectionPurchases(summarizeCollectionPurchases(knives, 'EUR')),
+    ).toBe('Paid €80.00 for 1 knife, saved €20.00')
+    expect(
+      describeCollectionPurchases(
+        summarizeCollectionPurchases([bought('$79', '$95')]),
+      ),
+    ).toBe('Paid $95.00 for 1 knife, $16.00 above regular')
   })
 })

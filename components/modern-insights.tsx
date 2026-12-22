@@ -1,7 +1,9 @@
 'use client'
 
 import {
+  describeCollectionPurchases,
   describeCollectionValue,
+  summarizeCollectionPurchases,
   summarizeCollectionTotal,
 } from '@/lib/collection-value'
 import { formatMoneyTotal } from '@/lib/lumen-collection'
@@ -115,12 +117,15 @@ function Metric({
   value,
   unit,
   detail,
+  note,
   href,
 }: {
   label: string
   value: ReactNode
   unit?: string
   detail: string
+  /** A second line, shown when there is something to say. */
+  note?: string
   href: string
 }) {
   return (
@@ -134,6 +139,7 @@ function Metric({
         {unit && <span> {unit}</span>}
       </div>
       <p>{detail}</p>
+      {note && <p>{note}</p>}
     </div>
   )
 }
@@ -351,6 +357,10 @@ export function ModernInsights() {
     () => summarizeCollectionTotal(knives, collectionCurrency),
     [knives, collectionCurrency],
   )
+  const purchases = useMemo(
+    () => summarizeCollectionPurchases(knives, collectionCurrency),
+    [knives, collectionCurrency],
+  )
   const valueText = formatMoneyTotal(value.total, value.currency).value
   const currentMonth = catalogue.points.at(-1)!
   const selectedMonth =
@@ -417,6 +427,7 @@ export function ModernInsights() {
               value={valueText}
               unit={value.currency}
               detail={describeCollectionValue(value)}
+              note={describeCollectionPurchases(purchases)}
               href="/collection"
             />
             <Metric

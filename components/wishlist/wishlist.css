@@ -569,8 +569,7 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
   min-width: 0;
 }
 /* Widths follow the page column, not the window, so the sidebar counts.
-   Deal cards put the photo on top; rows take two lines: name and price,
-   then stores and chart. */
+   Deal cards put the photo on top. */
 @container wishlist (max-width: 1180px) {
   [data-wishlist] [data-wishlist-deal] {
     grid-template-columns: minmax(0, 1fr);
@@ -586,6 +585,26 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
   [data-wishlist-deal] [data-wishlist-big] {
     font-size: 24px;
   }
+}
+/* Large pages: two knives side by side. */
+@container wishlist (min-width: 2000px) {
+  [data-wishlist-list] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-wishlist-row] {
+    align-content: start;
+  }
+  [data-wishlist-row]:nth-child(odd) {
+    border-right: 1px solid var(--border);
+  }
+  [data-wishlist-row]:nth-child(2) {
+    border-top: 0;
+  }
+}
+/* A narrow page, or half of a large one: rows take two lines, name and price,
+   then stores and chart. */
+@container wishlist (max-width: 1180px) or (min-width: 2000px) {
   [data-wishlist-row] {
     grid-template-columns: 60px minmax(220px, 270px) minmax(0, 1fr) 150px;
     row-gap: 10px;

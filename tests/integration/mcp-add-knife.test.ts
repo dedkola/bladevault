@@ -149,6 +149,25 @@ describe('MCP add_knife', () => {
     expect(allowed.result?.structuredContent).toMatchObject({ applied: true })
   })
 
+  it('takes a price paid for an owned knife only', async () => {
+    const owned = {
+      ...para3,
+      specs: { ...para3.specs, price: '$240', price_paid: '$189' },
+    }
+    const preview = await callTool('add_knife', owned)
+    expect(preview.result?.structuredContent).toMatchObject({
+      knife: { specs: { price: '$240', pricePaid: '$189' } },
+    })
+    const planned = await callTool('add_knife', {
+      ...owned,
+      wishlist_only: true,
+    })
+    expect(planned.result?.isError).toBe(true)
+    expect(planned.result?.content?.[0]?.text).toContain(
+      'Price paid is only for knives you own',
+    )
+  })
+
   it('rejects a source URL that is not http or https', async () => {
     const preview = await callTool('add_knife', {
       ...para3,

@@ -23,6 +23,7 @@ import {
   ChevronDown,
   TrendingDown,
   Wrench,
+  ShoppingBag,
   type LucideIcon,
 } from 'lucide-react'
 import { KnifePricePanel } from '@/components/price-drops/knife-price-panel'
@@ -54,6 +55,20 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { formatCollectionPrice } from '@/lib/lumen-collection'
+import { formatMoney } from '@/lib/price-monitor/money'
+import {
+  daysSincePurchase,
+  isCheaperThanPaid,
+  PURCHASE_WATCH_DAYS,
+  purchaseMinorIn,
+  purchasePriceText,
+  purchaseSaving,
+  purchaseSavingText,
+  watchedPurchase,
+} from '@/lib/purchase'
+import { useMarket } from '@/components/providers/market-provider'
+import { storeLabel } from '@/components/price-drops/price-format'
+import '@/components/price-drops/price-drops.css'
 import { ColumnResizeHandle } from '@/components/column-resize-handle'
 import { useKnifeDetailPanelWidth } from '@/components/use-knife-detail-panel-width'
 import { SoldBadge, WishlistBadge } from '@/components/sold-badge'
@@ -61,6 +76,70 @@ import {
   activeKnifeActionStyle,
   activeKnifeOutlineClassName,
 } from '@/lib/knife-action-styles'
+
+function formatPurchaseDate(value: string): string {
+  const date = new Date(value)
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : 'N/A'
+}
+
+/** A store sells a recent purchase for less than was paid. */
+function PurchaseBanner({ knife, now }: { knife: Knife; now: Date }) {
+  const market = useMarket().byId.get(knife.id)
+  const { collectionCurrency } = useKnives()
+  const paidMinor = purchaseMinorIn(
+    watchedPurchase(knife, now.getTime(), collectionCurrency),
+    market?.currency ?? null,
+  )
+  if (
+    !market?.currency ||
+    !market.bestStore ||
+    market.bestPriceMinor === null ||
+    paidMinor === null ||
+    !isCheaperThanPaid(market.bestPriceMinor, paidMinor)
+  )
+    return null
+  const days = daysSincePurchase(knife.addedAt, now)
+  const storeUrl = getSafeExternalUrl(market.bestStore.url)
+  return (
+    <section
+      aria-label="Cheaper than you paid"
+      data-purchase-banner
+      className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3.5 py-2.5 text-xs xl:text-sm"
+    >
+      <div className="min-w-0 flex-[1_1_12rem]">
+        <p className="font-semibold text-foreground">
+          {storeLabel(market.bestStore.name)} sells it for{' '}
+          {formatMoney(market.bestPriceMinor, market.currency)} now
+        </p>
+        <p className="text-foreground tabular-nums">
+          {formatMoney(paidMinor - market.bestPriceMinor, market.currency)} less
+          than you paid{' '}
+          {days === 0 ? 'today' : `${days} ${days === 1 ? 'day' : 'days'} ago`}.
+        </p>
+      </div>
+      {storeUrl && (
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          render={
+            <a href={storeUrl} target="_blank" rel="noopener noreferrer" />
+          }
+        >
+          <ExternalLink className="h-3.5 w-3.5" />
+          Store page
+          <span className="sr-only"> (opens in a new tab)</span>
+        </Button>
+      )}
+    </section>
+  )
+}
 
 function DetailSection({
   title,
@@ -94,9 +173,14 @@ function DetailRow({
   label,
   value,
   needsUnit = false,
+  note,
+  tone,
 }: {
   label: string
   value: string
+  /** A quieter line under the value. */
+  note?: string
+  tone?: 'saved'
   /** The value has no readable unit, so it cannot be converted. */
   needsUnit?: boolean
 }) {
@@ -129,8 +213,15 @@ function DetailRow({
               no unit
             </Link>
           </>
+        ) : tone ? (
+          <span data-purchase-saving={tone}>{value}</span>
         ) : (
           value
+        )}
+        {note && (
+          <span className="block text-[11px] font-normal text-muted-foreground xl:text-xs">
+            {note}
+          </span>
         )}
       </dd>
     </div>
@@ -300,6 +391,7 @@ export default function KnifeDetail({
     { label: knife.name },
   ]
 
+  const [now] = useState(() => new Date())
   const [isEditing, setIsEditing] = useState(initialEditing)
   const [isSaving, setIsSaving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
@@ -415,6 +507,8 @@ export default function KnifeDetail({
           handleLength: form.handleLength,
           hardness: form.hardness,
           price: form.price,
+          // A planned purchase hides the field: keep what is saved.
+          ...(form.wishlistOnly ? {} : { pricePaid: form.pricePaid }),
           country: form.country,
         },
         customFields: form.customFields,
@@ -450,7 +544,10 @@ export default function KnifeDetail({
 
   if (isEditing) {
     return (
-      <div className="flex flex-col min-h-0 flex-1 p-6 lg:p-8 w-full">
+      <div
+        data-page-gutter
+        className="flex flex-col min-h-0 flex-1 p-6 lg:p-8 w-full"
+      >
         <KnifeScrapeEditor
           mode="edit"
           initialData={knifeToFormData(knife, customFields)}
@@ -523,16 +620,23 @@ export default function KnifeDetail({
     )
   }
 
+  const pricePaid = knife.wishlistOnly
+    ? ''
+    : (knife.specs.pricePaid?.trim() ?? '')
+  const saving = pricePaid ? purchaseSaving(knife, collectionCurrency) : null
+  const watchDaysLeft = watchedPurchase(knife, now.getTime())
+    ? Math.max(1, PURCHASE_WATCH_DAYS - daysSincePurchase(knife.addedAt, now))
+    : 0
+  const regularPrice = knife.specs.price
+    ? formatCollectionPrice(knife.specs.price, collectionCurrency)
+    : 'N/A'
+
   const identityRows = [
     { label: 'Model Number', value: knife.specs.modelNumber || 'N/A' },
     { label: 'Designer', value: knife.specs.designer || 'N/A' },
     { label: 'Origin', value: knife.specs.country || 'N/A' },
-    {
-      label: 'Price',
-      value: knife.specs.price
-        ? formatCollectionPrice(knife.specs.price, collectionCurrency)
-        : 'N/A',
-    },
+    // With a price paid, both prices are in the Purchase section.
+    ...(pricePaid ? [] : [{ label: 'Price', value: regularPrice }]),
   ]
 
   const constructionRows = [
@@ -577,7 +681,7 @@ export default function KnifeDetail({
     .filter(Boolean)
 
   return (
-    <div className="flex-1 p-6 lg:p-8 w-full">
+    <div data-page-gutter className="flex-1 p-6 lg:p-8 w-full">
       <PageHeader
         title={
           <span className="inline-flex flex-wrap items-center gap-2">
@@ -668,6 +772,8 @@ export default function KnifeDetail({
           <span>{error}</span>
         </div>
       )}
+
+      <PurchaseBanner knife={knife} now={now} />
 
       <KnifeVariantSwitcher key={knife.id} knife={knife} />
 
@@ -814,6 +920,39 @@ export default function KnifeDetail({
                     </div>
                   </div>
                 ) : null}
+
+                {pricePaid && (
+                  <DetailSection title="Purchase" icon={ShoppingBag}>
+                    <dl className="grid grid-cols-2 gap-x-5 gap-y-3.5">
+                      <DetailRow
+                        label="Price paid"
+                        value={purchasePriceText(knife, collectionCurrency)}
+                        note={
+                          saving && saving.minor < 0
+                            ? `${formatMoney(-saving.minor, saving.currency)} above regular price`
+                            : undefined
+                        }
+                      />
+                      <DetailRow label="Regular price" value={regularPrice} />
+                      {saving && saving.minor > 0 && (
+                        <DetailRow
+                          label="Saved"
+                          value={purchaseSavingText(saving)}
+                          tone="saved"
+                        />
+                      )}
+                      <DetailRow
+                        label="Bought"
+                        value={formatPurchaseDate(knife.addedAt)}
+                        note={
+                          watchDaysLeft && hasServerRuntime()
+                            ? `Price watched for ${watchDaysLeft} more ${watchDaysLeft === 1 ? 'day' : 'days'}`
+                            : undefined
+                        }
+                      />
+                    </dl>
+                  </DetailSection>
+                )}
 
                 <DetailSection title="Identity" icon={IdCard}>
                   <dl className="grid grid-cols-2 gap-x-5 gap-y-3.5">

@@ -471,6 +471,24 @@
   }
 }
 
+/* Large screens: entries run left to right in columns, without the line. */
+@container (min-width: 1900px) {
+  .entries {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    align-items: start;
+  }
+  .entries::before {
+    content: none;
+  }
+}
+@container (min-width: 2800px) {
+  .entries {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @container (max-width: 520px) {
   .item {
     grid-template-columns: 26px minmax(0, 1fr);

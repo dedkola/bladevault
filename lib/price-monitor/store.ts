@@ -1297,6 +1297,7 @@ export async function recordCheck(
             sourceId: source.id,
             currency: observation.currency,
             excludeSnapshotId: snapshotId,
+            reading: observation,
             settings: notifications,
           })
           writePriceNotificationChanges(

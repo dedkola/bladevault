@@ -9,6 +9,11 @@ import {
   statusForKnife,
   type CollectionColumnDefinition,
 } from '@/lib/collection-columns'
+import {
+  KNIFE_COLUMN,
+  collectionTableTracks,
+  savedColumnWidth,
+} from '@/lib/collection-table-widths'
 import { cn } from '@/lib/utils'
 import { SoldBadge, WishlistBadge } from '@/components/sold-badge'
 import { formatDimension } from '@/lib/measurements'
@@ -60,10 +65,22 @@ function KnifeDescription({ knife }: { knife: Knife }) {
   )
 }
 
+/** Width of the header row's grid, without its padding. */
+function headerRowWidth(heading: HTMLElement) {
+  const row = heading.parentElement!
+  const style = getComputedStyle(row)
+  return (
+    row.clientWidth -
+    (parseFloat(style.paddingLeft) || 0) -
+    (parseFloat(style.paddingRight) || 0)
+  )
+}
+
 function ColumnResizeGrip({
   label,
   minWidth,
   width,
+  toSavedWidth,
   onPreview,
   onCommit,
   onCancel,
@@ -71,6 +88,7 @@ function ColumnResizeGrip({
   label: string
   minWidth: number
   width?: number
+  toSavedWidth: (displayed: number, rowWidth: number) => number
   onPreview: (width: number) => void
   onCommit: (width: number | undefined) => void
   onCancel: () => void
@@ -78,7 +96,9 @@ function ColumnResizeGrip({
   const drag = useRef<{
     startX: number
     startWidth: number
-    width: number
+    rowWidth: number
+    /** Unset until the pointer moves, so a plain click saves nothing. */
+    width?: number
   } | null>(null)
   const clamp = (value: number) =>
     Math.round(Math.min(800, Math.max(minWidth, value)))
@@ -98,24 +118,30 @@ function ColumnResizeGrip({
         if (event.button !== 0) return
         event.preventDefault()
         event.stopPropagation()
-        const startWidth =
-          event.currentTarget.parentElement!.getBoundingClientRect().width
-        drag.current = { startX: event.clientX, startWidth, width: startWidth }
+        const heading = event.currentTarget.parentElement!
+        drag.current = {
+          startX: event.clientX,
+          startWidth: heading.getBoundingClientRect().width,
+          rowWidth: headerRowWidth(heading),
+        }
         event.currentTarget.setPointerCapture(event.pointerId)
       }}
       onPointerMove={(event) => {
         if (!drag.current) return
         const next = clamp(
-          drag.current.startWidth + event.clientX - drag.current.startX,
+          toSavedWidth(
+            drag.current.startWidth + event.clientX - drag.current.startX,
+            drag.current.rowWidth,
+          ),
         )
         drag.current.width = next
         onPreview(next)
       }}
       onPointerUp={(event) => {
         if (!drag.current) return
-        const next = clamp(drag.current.width)
+        const next = drag.current.width
         drag.current = null
-        onCommit(next)
+        if (next !== undefined) onCommit(next)
         event.currentTarget.releasePointerCapture(event.pointerId)
       }}
       onPointerCancel={() => {
@@ -137,9 +163,11 @@ function ColumnResizeGrip({
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
         event.preventDefault()
         event.stopPropagation()
-        const current =
-          event.currentTarget.parentElement!.getBoundingClientRect().width
-        onCommit(clamp(current + (event.key === 'ArrowRight' ? 10 : -10)))
+        const heading = event.currentTarget.parentElement!
+        const displayed =
+          heading.getBoundingClientRect().width +
+          (event.key === 'ArrowRight' ? 10 : -10)
+        onCommit(clamp(toSavedWidth(displayed, headerRowWidth(heading))))
       }}
     />
   )
@@ -186,6 +214,7 @@ export function ModernCollectionTable({
   const { byId: marketById } = useMarket()
   const [previewWidths, setPreviewWidths] = useState<Record<string, number>>({})
   const widths = { ...columnWidths, ...previewWidths }
+  const tableColumns = [KNIFE_COLUMN, ...columns]
   const resizeGrip = (key: string, label: string) => {
     const clearPreview = () =>
       setPreviewWidths((current) => {
@@ -198,6 +227,9 @@ export function ModernCollectionTable({
         label={label}
         minWidth={key === 'knife' ? 140 : 48}
         width={widths[key]}
+        toSavedWidth={(displayed, rowWidth) =>
+          savedColumnWidth(key, displayed, rowWidth, tableColumns, widths)
+        }
         onPreview={(width) =>
           setPreviewWidths((current) => ({ ...current, [key]: width }))
         }
@@ -269,13 +301,7 @@ export function ModernCollectionTable({
       data-modern-collection-table
       style={
         {
-          '--collection-columns': [
-            '28px',
-            widths.knife ? `${widths.knife}px` : 'minmax(140px, 1.5fr)',
-            ...columns.map((column) =>
-              widths[column.key] ? `${widths[column.key]}px` : column.width,
-            ),
-          ].join(' '),
+          '--collection-columns': collectionTableTracks(tableColumns, widths),
         } as CSSProperties
       }
     >

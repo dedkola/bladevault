@@ -14,6 +14,13 @@
   /* one control height for the whole surface */
   --sv-control-h: 2rem;
 }
+/* Large screens: the rail and the column (60rem together) sit in the middle.
+   Padding, not a narrower box, so the space beside them still scrolls. */
+@media (min-width: 1921px) {
+  .settings-surface {
+    padding-left: max(0px, (100% - 60rem) / 2);
+  }
+}
 
 .settings-content {
   container: settings-content / inline-size;

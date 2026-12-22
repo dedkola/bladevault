@@ -7,6 +7,7 @@ import { reportServerError } from '@/lib/server-error-log'
 /**
  * Marks a wishlist-only knife as bought: it joins the collection on the
  * purchase date, optionally with the price paid, and leaves the Wishlist.
+ * Its regular price stays as it is.
  */
 export async function POST(
   request: Request,
