@@ -1,7 +1,9 @@
 'use client'
 
 import {
+  describeCollectionPurchases,
   describeCollectionValue,
+  summarizeCollectionPurchases,
   summarizeCollectionTotal,
 } from '@/lib/collection-value'
 import { formatMoneyTotal } from '@/lib/lumen-collection'
@@ -853,6 +855,13 @@ export function CollectionInsights() {
     () => summarizeCollectionTotal(knives, collectionCurrency),
     [knives, collectionCurrency],
   )
+  const purchasesText = useMemo(
+    () =>
+      describeCollectionPurchases(
+        summarizeCollectionPurchases(knives, collectionCurrency),
+      ),
+    [knives, collectionCurrency],
+  )
   const collectionValueText = formatMoneyTotal(
     collectionValue.total,
     collectionValue.currency,
@@ -1081,6 +1090,11 @@ export function CollectionInsights() {
                 <span className="text-xs xl:text-sm text-muted-foreground">
                   {describeCollectionValue(collectionValue)}
                 </span>
+                {purchasesText && (
+                  <span className="basis-full text-xs xl:text-sm text-muted-foreground tabular-nums">
+                    {purchasesText}
+                  </span>
+                )}
               </CardContent>
             </Card>
             <Card className="min-h-44 gap-0 py-0 print:break-inside-avoid">

@@ -150,7 +150,11 @@ describe('local backup archive route', () => {
   it('exports, inspects, and restores the full portable vault', async () => {
     vault = await createTempVault('bladevault-local-backup-')
     let storage = new LocalStorage()
-    const knife = await storage.createKnife({ ...input, sold: true })
+    const knife = await storage.createKnife({
+      ...input,
+      specs: { ...input.specs, price: '$79', pricePaid: '$59.25' },
+      sold: true,
+    })
     await storage.addToCompare(knife.id)
     mutateComparison({
       action: 'create',
@@ -239,6 +243,7 @@ describe('local backup archive route', () => {
       images: ['portable-backup-knife/image-01.png'],
       name: 'Portable Backup Knife',
       sold: true,
+      specs: { price: '$79', pricePaid: '$59.25' },
     })
     expect(
       getLocalDb()

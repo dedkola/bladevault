@@ -63,6 +63,7 @@ import { useKnives } from '@/components/providers/knives-provider'
 import { formatMoney } from '@/lib/lumen-collection'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import { DimensionInput } from '@/components/dimension-input'
+import { purchaseSaving, purchaseSavingText } from '@/lib/purchase'
 import { PriceWatchEditor } from '@/components/price-drops/price-watch-editor'
 
 export type KnifeFormData = {
@@ -83,6 +84,8 @@ export type KnifeFormData = {
   handleLength: string
   hardness: string
   price: string
+  /** What the knife was bought for, apart from its regular price. */
+  pricePaid: string
   country: string
   sold: boolean
   /** A planned purchase: on the Wishlist, not in the collection yet. */
@@ -110,6 +113,7 @@ export const EMPTY_KNIFE_FORM: KnifeFormData = {
   handleLength: '',
   hardness: '',
   price: '',
+  pricePaid: '',
   country: '',
   sold: false,
   wishlistOnly: false,
@@ -151,6 +155,7 @@ export function knifeToFormData(
     handleLength: knife.specs.handleLength ?? '',
     hardness: knife.specs.hardness ?? '',
     price: knife.specs.price ?? '',
+    pricePaid: knife.specs.pricePaid ?? '',
     country: knife.specs.country,
     sold: knife.sold,
     wishlistOnly: knife.wishlistOnly === true,
@@ -424,6 +429,36 @@ export function KnifeFormFields({
     )
   }
 
+  // Saved knives keep the price paid apart, so theirs is the regular one.
+  const priceLabel = showSold ? 'Regular price' : 'Price'
+  const saving = purchaseSaving(
+    { specs: { price: form.price, pricePaid: form.pricePaid } },
+    collectionCurrency,
+  )
+  const pricePaidField = showSold && !form.wishlistOnly && (
+    <div data-price-paid-field className="max-w-sm">
+      {inputField('Price paid', 'pricePaid', pricePlaceholder)}
+      <p className="mt-2 text-xs text-muted-foreground">
+        {saving && saving.minor !== 0 && (
+          <>
+            <span
+              data-purchase-saving={saving.minor > 0 ? 'saved' : 'above'}
+              className="tabular-nums"
+            >
+              {saving.minor > 0
+                ? `Saved ${purchaseSavingText(saving)}`
+                : purchaseSavingText(saving)}
+            </span>
+            {saving.minor > 0
+              ? ' against the regular price. '
+              : ' above the regular price. '}
+          </>
+        )}
+        Without tax and shipping.
+      </p>
+    </div>
+  )
+
   const customFieldInputs = customFieldDefinitions.map((field) => (
     <div key={field.id} className="min-w-0 space-y-2">
       <label
@@ -635,6 +670,7 @@ export function KnifeFormFields({
                   </span>
                 </label>
               )}
+              {pricePaidField && <div className="mt-4">{pricePaidField}</div>}
               {form.wishlistOnly && (
                 <p className="mt-2 text-xs text-muted-foreground">
                   Stays on your Wishlist and out of counts, Insights and
@@ -675,7 +711,7 @@ export function KnifeFormFields({
               {inputField('Model Number', 'modelNumber', 'e.g. 1122A4')}
               {inputField('Designer', 'designer', 'e.g. Chris Reeve')}
               {inputField('Country', 'country', 'e.g. USA')}
-              {inputField('Price', 'price', pricePlaceholder)}
+              {inputField(priceLabel, 'price', pricePlaceholder)}
             </div>
           </div>
 
@@ -775,7 +811,7 @@ export function KnifeFormFields({
           {inputField('Model Number', 'modelNumber', 'e.g. 1122A4')}
           {inputField('Designer', 'designer', 'e.g. Chris Reeve')}
           {inputField('Country', 'country', 'e.g. USA')}
-          {inputField('Price', 'price', pricePlaceholder)}
+          {inputField(priceLabel, 'price', pricePlaceholder)}
         </div>
       </FormSection>
 
@@ -907,6 +943,7 @@ export function KnifeFormFields({
                 </span>
               </label>
             )}
+            {pricePaidField}
           </div>
         </FormSection>
       )}
@@ -1317,7 +1354,8 @@ const CHANGE_LABELS: Record<keyof KnifeFormData, string> = {
   modelNumber: 'Model number',
   designer: 'Designer',
   country: 'Country',
-  price: 'Price',
+  price: 'Regular price',
+  pricePaid: 'Price paid',
   overallLength: 'Overall length',
   bladeLength: 'Blade length',
   bladeThickness: 'Blade thickness',

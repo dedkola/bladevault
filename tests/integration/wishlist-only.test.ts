@@ -245,13 +245,18 @@ describe('wishlist-only knives in storage', () => {
     const planned = await storage.createKnife(
       input('Planned', { wishlistOnly: true }),
     )
+    await storage.updateKnife(planned.id, { specs: { price: '$160' } })
     const bought = await storage.markKnifeBought(planned.id, {
       purchasedAt: '2026-11-20',
       price: ' $129 ',
     })
     expect(bought.wishlistOnly).toBe(false)
     expect(bought.addedAt).toBe('2026-11-20T12:00:00.000Z')
-    expect(bought.specs.price).toBe('$129')
+    // The price paid has its own field; the regular price stays.
+    expect(bought.specs).toMatchObject({ price: '$160', pricePaid: '$129' })
+    expect((await storage.getKnifeById(planned.id))?.specs).toEqual(
+      bought.specs,
+    )
     expect(wishlistIds()).toEqual([])
 
     const created = getLocalDb()
@@ -264,6 +269,39 @@ describe('wishlist-only knives in storage', () => {
     // Already owned: nothing changes.
     const again = await storage.markKnifeBought(planned.id)
     expect(again.updatedAt).toBe(bought.updatedAt)
+  })
+
+  it('keeps a saved price paid on a planned knife but takes no new one', async () => {
+    const knife = await storage.createKnife(input('Planned'))
+    await storage.updateKnife(knife.id, { specs: { pricePaid: '$90' } })
+    await storage.updateKnife(knife.id, { wishlistOnly: true })
+    await expect(
+      storage.updateKnife(knife.id, { specs: { pricePaid: '$80' } }),
+    ).rejects.toBeInstanceOf(KnifeOwnershipError)
+    // Owned all along: back as it was.
+    const owned = await storage.updateKnife(knife.id, { wishlistOnly: false })
+    expect(owned.specs.pricePaid).toBe('$90')
+
+    const created = await knivesRoute.POST(
+      jsonRequest('http://localhost/api/knives', 'POST', {
+        name: 'Another',
+        wishlistOnly: true,
+        specs: { pricePaid: '$90' },
+      }),
+    )
+    expect(created.status).toBe(400)
+  })
+
+  it('records no price paid when none was given', async () => {
+    const planned = await storage.createKnife(input('Planned'))
+    // A price paid left from an earlier purchase is not this one's.
+    await storage.updateKnife(planned.id, {
+      specs: { price: '$160', pricePaid: '$90' },
+    })
+    await storage.updateKnife(planned.id, { wishlistOnly: true })
+    const bought = await storage.markKnifeBought(planned.id, { price: ' ' })
+    expect(bought.specs.price).toBe('$160')
+    expect(bought.specs).not.toHaveProperty('pricePaid')
   })
 })
 
@@ -312,10 +350,10 @@ describe('wishlist-only knives through the API', () => {
     )
     expect(bought.status).toBe(200)
     const payload = (await bought.json()) as {
-      knife: { wishlistOnly: boolean; specs: { price?: string } }
+      knife: { wishlistOnly: boolean; specs: { pricePaid?: string } }
     }
     expect(payload.knife.wishlistOnly).toBe(false)
-    expect(payload.knife.specs.price).toBe('$80')
+    expect(payload.knife.specs.pricePaid).toBe('$80')
 
     const missing = await boughtRoute.POST(
       jsonRequest('http://localhost/api/knives/missing/bought', 'POST', {}),

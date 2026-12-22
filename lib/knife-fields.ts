@@ -1,6 +1,6 @@
 import type { Knife, KnifeUpdates } from '@/lib/data'
 import { normalizeKnifeTextFields } from '@/lib/knife-text'
-import { assertKnifeOwnership } from '@/lib/ownership'
+import { assertKnifeOwnership, PRICE_PAID_NEEDS_OWNED } from '@/lib/ownership'
 import type { CustomField } from '@/lib/settings-shared'
 
 export type KnifeFieldValue = string | boolean
@@ -170,6 +170,13 @@ const BUILT_IN_KNIFE_FIELDS = [
     label: 'Price',
     type: 'text',
     aliases: ['price'],
+    writable: true,
+  },
+  {
+    path: 'specs.pricePaid',
+    label: 'Price paid',
+    type: 'text',
+    aliases: ['pricePaid', 'price_paid'],
     writable: true,
   },
   {
@@ -423,6 +430,9 @@ export function validateKnifeChanges({
     sold: updates.sold ?? knife.sold,
     wishlistOnly: updates.wishlistOnly ?? knife.wishlistOnly,
   })
+
+  if (updates.specs?.pricePaid && (updates.wishlistOnly ?? knife.wishlistOnly))
+    throw new Error(PRICE_PAID_NEEDS_OWNED)
 
   return { changes: validated, updates }
 }

@@ -627,7 +627,7 @@ function handle(request: Request, body: Record<string, unknown>) {
     )
       updates = { [field]: value }
     else if (
-      /^specs\.(weight|overallLength|bladeLength|bladeThickness|bladeCoating|bladeMaterial|lockingMechanism|designer|modelNumber|handleLength|hardness|price|country)$/.test(
+      /^specs\.(weight|overallLength|bladeLength|bladeThickness|bladeCoating|bladeMaterial|lockingMechanism|designer|modelNumber|handleLength|hardness|price|pricePaid|country)$/.test(
         field,
       )
     )

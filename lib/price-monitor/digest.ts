@@ -21,7 +21,10 @@ import type { EligibilitySettings } from '@/lib/price-monitor/eligibility'
 import { readPriceAiKey } from '@/lib/price-monitor/secrets'
 import { readAttentionSources } from '@/lib/price-monitor/attention'
 import { readQueueCandidates } from '@/lib/price-monitor/store'
-import { readUsualAlertKnifeIds } from '@/lib/price-monitor/scope'
+import {
+  readPurchaseOnlyKnifeIds,
+  readUsualAlertKnifeIds,
+} from '@/lib/price-monitor/scope'
 import { reportServerError } from '@/lib/server-error-log'
 import { getSettings } from '@/lib/settings'
 import type { PriceMonitoringSettings } from '@/lib/settings-shared'
@@ -177,6 +180,8 @@ export function readDigestData(
   // chosen knives off the Wishlist) are left out: they speak only through
   // their super-sale cards.
   const usual = readUsualAlertKnifeIds(database, settings.scope)
+  // Recent purchases outside the scope speak only through their own cards.
+  const purchaseOnly = readPurchaseOnlyKnifeIds(database, settings.scope)
   const covered = new Set(
     readQueueCandidates(database, settings, now)
       .filter(
@@ -184,6 +189,7 @@ export function readDigestData(
           candidate.covered &&
           candidate.tier === 'scope' &&
           !candidate.variant &&
+          !purchaseOnly.has(candidate.knifeId) &&
           (!usual || usual.has(candidate.knifeId)),
       )
       .map((candidate) => candidate.sourceId),

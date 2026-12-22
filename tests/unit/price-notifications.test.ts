@@ -606,6 +606,75 @@ describe('alert rules (shouldNotify)', () => {
   })
 })
 
+describe('cheaper than the price paid', () => {
+  const context = (
+    purchase: PriceAlertContext['purchase'],
+    extra: Partial<PriceAlertContext> = {},
+  ): PriceAlertContext => ({
+    paidMinor: null,
+    lowestBeforeMinor: null,
+    rules: { muted: false, targetPrice: null, belowPaid: false },
+    sourceMutedUntil: null,
+    ...extra,
+    purchase,
+  })
+  const bought = (
+    offerMinor: number | null,
+    toldMinor: number | null = null,
+  ) => ({
+    minor: 10_000,
+    offerMinor,
+    toldMinor,
+  })
+  const strict = settings({ thresholds: { minPercent: 90 } })
+  const notifies = (
+    event: PriceNotificationEvent,
+    alert: PriceAlertContext,
+    rules = strict,
+  ) => shouldNotify(event, rules, alert, NOW)
+
+  it('ignores the thresholds and tells each lower price once', () => {
+    const drop = priceEvent(-400, -4)
+    expect(notifies(drop, context(bought(9_600)))).toBe(true)
+    expect(notifies(drop, context(bought(9_800)))).toBe(false)
+    expect(notifies(drop, context(bought(9_600, 9_600)))).toBe(false)
+    expect(notifies(drop, context(bought(9_600, 9_700)))).toBe(true)
+    // Not in stock: nothing to buy.
+    expect(notifies(drop, context(bought(null)))).toBe(false)
+  })
+
+  it('covers restocks, and follows the switches and mutes', () => {
+    const restock = stockEvent('back_in_stock')
+    expect(notifies(restock, context(bought(9_000)))).toBe(true)
+    expect(
+      notifies(
+        restock,
+        context(bought(9_000)),
+        settings({ notify: { backInStock: false } }),
+      ),
+    ).toBe(false)
+    expect(
+      notifies(
+        restock,
+        context(bought(9_000), {
+          sourceMutedUntil: '2026-12-01T00:00:00.000Z',
+        }),
+      ),
+    ).toBe(false)
+  })
+
+  it('creates one notification for a drop and a restock together', () => {
+    const plan = planPriceNotifications(
+      [priceEvent(-1_000, -10), stockEvent('back_in_stock')],
+      [],
+      strict,
+      NOW,
+      () => context(bought(9_000)),
+    )
+    expect(plan.create).toHaveLength(1)
+  })
+})
+
 describe('collection pass: super sales only', () => {
   const COLLECTION: PriceNotificationSettings = {
     ...DEFAULTS,
@@ -894,6 +963,30 @@ describe('selectDesktopPriceAlerts', () => {
     })
     expect(alerts[0].title).toBe('Back in stock: Benchmade Bugout')
     expect(alerts[0].body).toBe('example.com · $129.00')
+  })
+
+  it('titles a price below the one paid as such, for 30 days', () => {
+    const cheaper = view({ id: 1, occurredAt: nowIso, superSale: true })
+    const title = (boughtAt: string) =>
+      selectDesktopPriceAlerts(
+        [
+          {
+            ...cheaper,
+            context: {
+              ...cheaper.context,
+              purchase: { minor: 14_000, boughtAt },
+            },
+          },
+        ],
+        EARLIER,
+        NOW,
+      )[0].title
+    expect(title('2026-11-05T12:00:00.000Z')).toBe(
+      'Cheaper than you paid: Benchmade Bugout',
+    )
+    // The purchase is dated noon UTC, later than that morning's check.
+    expect(title('2026-11-18T23:00:00.000Z')).toMatch(/^Cheaper than you paid/)
+    expect(title('2026-10-01T12:00:00.000Z')).toMatch(/^Super sale/)
   })
 
   it('titles a super sale as such', () => {

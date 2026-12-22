@@ -2,6 +2,7 @@
    pills, badges, dots and the timeline share one meaning per color. Any
    element sets --pd-color; tints and text derive from it. */
 [data-price-pill='drop'],
+[data-price-pill='below-paid'],
 [data-result='drop'],
 [data-price-dot='ok'],
 [data-price-chip='ok'] {
@@ -39,6 +40,20 @@
 [data-price-pill] {
   background: color-mix(in srgb, var(--pd-color) 14%, transparent);
   color: color-mix(in srgb, var(--pd-color) 78%, var(--foreground));
+}
+
+/* The knife page while a store sells a recent purchase for less. */
+[data-purchase-banner] {
+  border-color: color-mix(in srgb, var(--price-drop) 35%, transparent);
+  background: color-mix(in srgb, var(--price-drop) 8%, transparent);
+}
+
+/* The price paid against the regular price. */
+[data-purchase-saving='saved'] {
+  color: color-mix(in srgb, var(--price-drop) 85%, var(--foreground));
+}
+[data-purchase-saving='above'] {
+  color: color-mix(in srgb, var(--price-rise) 85%, var(--foreground));
 }
 
 [data-price-dot] {

@@ -91,6 +91,7 @@ export async function PATCH(
             'handleLength',
             'hardness',
             'price',
+            'pricePaid',
             'country',
           ] as const
           for (const field of specFields) {

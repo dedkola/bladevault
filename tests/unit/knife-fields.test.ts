@@ -29,6 +29,25 @@ describe('MCP knife fields', () => {
     })
   })
 
+  it('writes the price paid apart from the regular price, for owned knives', () => {
+    const changes = [{ field: 'price_paid', value: ' $149 ' }]
+    expect(
+      validateKnifeChanges({ knife: createKnife(), customFields: [], changes })
+        .updates,
+    ).toEqual({ specs: { pricePaid: '$149' } })
+    const planned = createKnife({ wishlistOnly: true })
+    expect(() =>
+      validateKnifeChanges({ knife: planned, customFields: [], changes }),
+    ).toThrow('Price paid is only for knives you own')
+    expect(
+      validateKnifeChanges({
+        knife: planned,
+        customFields: [],
+        changes: [{ field: 'wishlistOnly', value: false }, ...changes],
+      }).updates,
+    ).toMatchObject({ wishlistOnly: false, specs: { pricePaid: '$149' } })
+  })
+
   it('keeps identity, timestamps, and undeclared custom fields closed', () => {
     const knife = createKnife()
     expect(() =>

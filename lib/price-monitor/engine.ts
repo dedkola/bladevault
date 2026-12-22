@@ -834,6 +834,7 @@ async function reviewWithAi(input: {
         knifeId: source.knife_id,
         sourceId: source.id,
         currency: change.currency,
+        reading: observation,
         settings: input.notifications,
       }),
     ),

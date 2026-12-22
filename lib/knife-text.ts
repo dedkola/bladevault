@@ -21,6 +21,7 @@ const SPEC_FIELDS = [
   'handleLength',
   'hardness',
   'price',
+  'pricePaid',
   'country',
 ] as const
 

@@ -20,7 +20,10 @@ export type Knife = {
     modelNumber?: string
     handleLength?: string
     hardness?: string
+    /** Regular price, what stores are compared with. */
     price?: string
+    /** What the knife was bought for, without tax and shipping. */
+    pricePaid?: string
     country: string
   }
   customFields: Record<string, string>

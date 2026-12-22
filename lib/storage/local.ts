@@ -39,9 +39,13 @@ import {
   isMaintenanceType,
   maintenanceTypeName,
 } from '@/lib/data'
-import { normalizeKnifeTextFields } from '@/lib/knife-text'
+import {
+  normalizeKnifeTextFields,
+  normalizeSingleLineText,
+} from '@/lib/knife-text'
 import {
   assertKnifeOwnership,
+  assertPricePaidOwnership,
   WISHLIST_ONLY_DEFAULT_LANE,
 } from '@/lib/ownership'
 import type {
@@ -490,6 +494,7 @@ function computeUpdateChanges(
     { path: 'handleLength', label: 'Handle Length' },
     { path: 'hardness', label: 'Hardness' },
     { path: 'price', label: 'Price' },
+    { path: 'pricePaid', label: 'Price paid' },
     { path: 'country', label: 'Country' },
   ]
 
@@ -1042,6 +1047,11 @@ export class LocalStorage implements Storage {
         sold: normalizedUpdates.sold ?? existing.sold,
         wishlistOnly: normalizedUpdates.wishlistOnly ?? existing.wishlistOnly,
       })
+      if (normalizedUpdates.specs?.pricePaid !== existing.specs.pricePaid)
+        assertPricePaidOwnership({
+          wishlistOnly: normalizedUpdates.wishlistOnly ?? existing.wishlistOnly,
+          pricePaid: normalizedUpdates.specs?.pricePaid,
+        })
 
       const incomingImages = normalizedUpdates.images ?? existing.images
       if (incomingImages.filter(isWebpageScreenshot).length > 1)
@@ -1477,13 +1487,18 @@ export class LocalStorage implements Storage {
 
         const now = new Date().toISOString()
         const purchasedAt = normalizePurchaseDate(input.purchasedAt) ?? now
-        const price = input.price?.replace(/\s+/g, ' ').trim()
+        const pricePaid = normalizeSingleLineText(input.price ?? '')
+        // The regular price stays. Without a price, one left from an earlier
+        // purchase of the same record must not pass for this one.
+        const specs = { ...existing.specs }
+        if (pricePaid) specs.pricePaid = pricePaid
+        else delete specs.pricePaid
         const updated: Knife = {
           ...existing,
           wishlistOnly: false,
           addedAt: purchasedAt,
           updatedAt: nextUpdatedAt(existing.updatedAt),
-          specs: price ? { ...existing.specs, price } : existing.specs,
+          specs,
         }
 
         database

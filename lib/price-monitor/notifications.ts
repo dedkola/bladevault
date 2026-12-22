@@ -25,9 +25,19 @@
  *   or chosen in Wishlist + selected, only notifies about a super sale: a drop to at least `superSalePercent`
  *   below its regular price (or to its own target price). Smaller drops,
  *   increases and stock changes stay on the Price Drops page.
+ * - A knife bought in the last 30 days with a recorded price paid notifies
+ *   when a store that has it sells it at least 3% below that price, by a
+ *   drop or a restock. Any amount below counts, whatever the thresholds,
+ *   once per knife until a store goes lower still. Mutes and the kind's own
+ *   switch still apply.
  */
 import type { ChangeEvent } from '@/lib/price-monitor/insights'
 import { formatMoney } from '@/lib/price-monitor/money'
+import {
+  isCheaperThanPaid,
+  isWithinPurchaseWatch,
+  purchaseDayStart,
+} from '@/lib/purchase'
 import type { MonitorTier } from '@/lib/price-monitor/shared'
 import {
   isSuperSaleRuleOn,
@@ -121,6 +131,8 @@ export type PriceNotificationContext = {
   knifeMuted: boolean
   /** Stores the knife is monitored at now (paused and removed left out). */
   storeCount?: number
+  /** What the knife was bought for and when, in the event's currency. */
+  purchase?: { minor: number; boughtAt: string } | null
 }
 
 /** A notification with its event: knife, store, prices and change. */
@@ -165,6 +177,17 @@ export type PriceAlertContext = {
    * notifies. Left out: scope.
    */
   tier?: MonitorTier
+  /** The purchase, while its 30 days last. Left out: none. */
+  purchase?: {
+    /** Price paid in the event's currency. */
+    minor: number
+    /** The price just read, when the store has the knife. */
+    offerMinor: number | null
+    /** Lowest price below the price paid already told since the purchase. */
+    toldMinor: number | null
+  } | null
+  /** Covered only as a recent purchase: no other alert applies. */
+  purchaseOnly?: boolean
 }
 
 /** Applies action results to a loaded list, keeping each row's event. */
@@ -323,7 +346,25 @@ export function superSaleLineMinor(
 }
 
 /** Why an event notifies; null when it does not. */
-export type NotifyReason = 'alert' | 'super_sale'
+export type NotifyReason = 'alert' | 'super_sale' | 'cheaper_than_paid'
+
+/**
+ * A recent purchase now sold for less than was paid: true to notify, false
+ * when a price this low was already told, null when the rule does not apply
+ * and the usual rules decide.
+ */
+function purchaseNotifies(
+  event: PriceNotificationEvent,
+  settings: PriceNotificationSettings,
+  context: PriceAlertContext,
+): boolean | null {
+  const purchase = context.purchase
+  if (!purchase || purchase.offerMinor === null) return null
+  if (event.kind !== 'drop' && event.kind !== 'back_in_stock') return null
+  if (!settings.notify[CATEGORY[event.kind]]) return null
+  if (!isCheaperThanPaid(purchase.offerMinor, purchase.minor)) return null
+  return purchase.toldMinor === null || purchase.offerMinor < purchase.toldMinor
+}
 
 /**
  * A knife off the Wishlist (collection pass or chosen): only a drop notifies, when it reaches the
@@ -374,7 +415,7 @@ export function shouldNotify(
   return notifyReason(event, settings, context, now) !== null
 }
 
-/** Like shouldNotify, and why: a usual alert or a super sale. */
+/** Like shouldNotify, and why: usual, super sale or cheaper than paid. */
 export function notifyReason(
   event: PriceNotificationEvent,
   settings: PriceNotificationSettings,
@@ -382,6 +423,11 @@ export function notifyReason(
   now: Date = new Date(),
 ): NotifyReason | null {
   if (isPriceAlertMuted(context, now)) return null
+  if (context) {
+    const cheaper = purchaseNotifies(event, settings, context)
+    if (cheaper !== null) return cheaper ? 'cheaper_than_paid' : null
+    if (context.purchaseOnly) return null
+  }
   if (context?.tier === 'collection' && isSuperSaleRuleOn(settings))
     return collectionNotifyReason(event, settings, context)
   return usualNotify(event, settings, context) ? 'alert' : null
@@ -439,6 +485,8 @@ export function planPriceNotifications(
   )
   const touched = new Set<number>()
   let nextNewId = -1
+  // One reading can hold a drop and a restock; a purchase alert tells both.
+  const purchaseTold = new Set<string>()
 
   for (const event of events) {
     const opposite = OPPOSITE[event.kind]
@@ -456,6 +504,10 @@ export function planPriceNotifications(
 
     const reason = notifyReason(event, settings, contextFor(event), now)
     if (!reason) continue
+    if (reason === 'cheaper_than_paid') {
+      if (purchaseTold.has(event.knifeId)) continue
+      purchaseTold.add(event.knifeId)
+    }
     const superSale = reason === 'super_sale'
     const index = rows.findIndex(
       (row) =>
@@ -577,6 +629,22 @@ export function applyPriceNotificationAction(
   return changed
 }
 
+/** A drop or restock below what the knife was bought for, in its 30 days. */
+export function isCheaperThanPaidAlert(row: PriceNotificationView): boolean {
+  const { event, context } = row
+  return Boolean(
+    (row.kind === 'drop' || row.kind === 'back_in_stock') &&
+    context.purchase &&
+    event.priceMinor !== null &&
+    row.occurredAt >= purchaseDayStart(context.purchase.boughtAt) &&
+    isWithinPurchaseWatch(
+      context.purchase.boughtAt,
+      Date.parse(row.occurredAt),
+    ) &&
+    isCheaperThanPaid(event.priceMinor, context.purchase.minor),
+  )
+}
+
 /** Validates a PATCH body for price notifications. */
 export function parsePriceNotificationAction(
   body: unknown,
@@ -631,6 +699,12 @@ export type DesktopPriceAlert = {
   occurredAt: string
 }
 
+function desktopHeadline(row: PriceNotificationView): string {
+  if (isCheaperThanPaidAlert(row)) return 'Cheaper than you paid'
+  if (row.kind !== 'drop') return 'Back in stock'
+  return row.superSale ? 'Super sale' : 'Price dropped'
+}
+
 /**
  * Price drops and restocks for native desktop notifications: open, unread
  * Inbox messages whose latest change happened after `since`, oldest first.
@@ -665,7 +739,7 @@ export function selectDesktopPriceAlerts(
         id: row.id,
         knifeId: event.knife.id,
         kind: row.kind as DesktopPriceAlert['kind'],
-        title: `${row.kind === 'drop' ? (row.superSale ? 'Super sale' : 'Price dropped') : 'Back in stock'}: ${knife}`,
+        title: `${desktopHeadline(row)}: ${knife}`,
         body: [event.storeName, price].filter(Boolean).join(' · '),
         occurredAt: row.occurredAt,
       }

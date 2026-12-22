@@ -240,7 +240,10 @@ export function createBladeVaultMcpServer(
             model_number: textField,
             handle_length: textField,
             hardness: textField,
-            price: textField,
+            price: textField.describe('Regular price.'),
+            price_paid: textField.describe(
+              'What the user paid, without tax and shipping. Only for owned knives.',
+            ),
             country: textField,
           })
           .default({}),
@@ -277,6 +280,7 @@ export function createBladeVaultMcpServer(
               handleLength: s.handle_length,
               hardness: s.hardness,
               price: s.price,
+              pricePaid: s.price_paid,
               country: s.country,
             },
           },

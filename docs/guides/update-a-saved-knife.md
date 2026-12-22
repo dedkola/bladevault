@@ -23,9 +23,9 @@ The **Edit Knife** form contains these sections:
 - **Product URL** — the page the knife was imported from, kept on the record so you can see where a value came from.
 - **Identity, Dimensions, Construction, Notes** — every field, prefilled with what the import read off the page.
 - **Images** — review the saved photos and webpage capture, select images to keep, choose a **cover**, and reorder or remove images.
-- **Ownership** — mark the knife **Sold** when it leaves the collection; it stays in the vault with a marker on its card.
+- **Ownership** — mark the knife **Sold** when it leaves the collection; it stays in the vault with a marker on its card. **Price paid** is what the knife cost you, without tax and shipping; it is kept apart from the **Regular price** under **Identity**.
 
-The Valkyrie's page lists `Blade Style: Seax` and `Finish: Satin` in separate rows. The import places **Seax** in **Blade style**, **Satin** in **Blade coating / finish**, and `72.00 USD` in **Price**. Because the page does not state a country of origin, **Country** is blank.
+The Valkyrie's page lists `Blade Style: Seax` and `Finish: Satin` in separate rows. The import places **Seax** in **Blade style**, **Satin** in **Blade coating / finish**, and `72.00 USD` in **Regular price**. Because the page does not state a country of origin, **Country** is blank.
 
 For this example, enter `China` in **Country** after verifying the origin separately. Leave the other fields as they are:
 
