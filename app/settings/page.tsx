@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 
 export default function SettingsPage() {
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 flex-col p-4 sm:p-6 lg:p-8">
+    <div
+      data-page-gutter
+      className="flex h-full min-h-0 w-full flex-1 flex-col p-4 sm:p-6 lg:p-8"
+    >
       <PageHeader
         title="Settings"
         description="Vault, backups, appearance and integrations for this device."

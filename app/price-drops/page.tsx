@@ -21,6 +21,7 @@ export default async function PriceDropsPage({
   return (
     <div
       data-price-drops-page
+      data-page-gutter
       className="flex w-full flex-1 flex-col p-4 sm:p-6 lg:p-8"
     >
       <PriceDropsView

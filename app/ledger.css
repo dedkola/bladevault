@@ -1636,7 +1636,8 @@ html[data-theme-variant='ledger'] [data-page-header] {
   border-bottom: 3px double var(--ledger-line-strong);
 }
 
-html[data-theme-variant='ledger'] [data-page-header] .page-title {
+html[data-theme-variant='ledger']
+  :is([data-page-header] .page-title, .id-page-head h1) {
   color: var(--ledger-ink);
   font-weight: 650;
   letter-spacing: -0.025em;

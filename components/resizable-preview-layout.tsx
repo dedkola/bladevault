@@ -63,7 +63,7 @@ export function ResizablePreviewLayout({
     >
       <div
         id={formPaneId}
-        className="flex min-h-0 min-w-0 flex-col space-y-4 overflow-y-auto pr-1"
+        className="flex min-h-0 min-w-0 flex-col space-y-4 overflow-y-auto -m-px p-px pr-1"
       >
         {children}
       </div>

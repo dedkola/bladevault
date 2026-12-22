@@ -2002,7 +2002,7 @@ export function CareInboxView() {
   }
 
   return (
-    <div data-care-inbox className="w-full max-w-3xl">
+    <div data-care-inbox className="w-full max-w-3xl min-[1921px]:mx-auto">
       <div
         role="tablist"
         aria-label="Message type"

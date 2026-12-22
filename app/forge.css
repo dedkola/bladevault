@@ -486,6 +486,8 @@ html[data-theme-variant] [data-workspace-body] [data-sidebar-pinned-details] {
   overflow: hidden;
   font-family: var(--forge-mono);
   font-size: 10.5px;
+  /* Full strength: faded, this small line falls below readable contrast. */
+  opacity: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -556,6 +558,35 @@ html[data-theme-variant] [data-forge-grid] {
 html[data-theme-variant] [data-forge-grid][data-density='compact'] {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
   gap: 12px;
+}
+
+/* Large screens: cards and everything in them grow with the window. The grid
+ * of Select mode and Model families follows, so cards keep their size. */
+@media (min-width: 2200px) {
+  html[data-theme-variant] [data-collection-grid][data-density] {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(clamp(236px, 125px + 6.4vw, 372px), 1fr)
+    );
+    gap: 16px;
+  }
+
+  html[data-theme-variant] [data-collection-grid][data-density='compact'] {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(clamp(170px, 90px + 4.6vw, 268px), 1fr)
+    );
+  }
+
+  html[data-theme-variant] [data-collection-grid][data-density] > * {
+    zoom: 1.1;
+  }
+}
+
+@media (min-width: 3200px) {
+  html[data-theme-variant] [data-collection-grid][data-density] > * {
+    zoom: 1.2;
+  }
 }
 
 html[data-theme-variant]
@@ -1016,7 +1047,7 @@ html[data-theme-variant] [data-inspector-actions] > :first-child {
 }
 
 html[data-theme-variant] [data-inspector-tabs] {
-  gap: 18px;
+  gap: 14px;
   margin-top: 18px;
 }
 
@@ -1359,12 +1390,17 @@ html[data-theme-variant] [data-modern-insights] [class*='range'] button {
   font-weight: 500;
 }
 
-/* Page titles across Forge pages: larger, ink rather than accent. */
-html[data-theme-variant] [data-page-header] .page-title {
+/* Page titles across Forge pages: larger, ink rather than accent. Insights
+ * detail pages (Makers, Care status, Achievements) have their own header. */
+html[data-theme-variant] :is([data-page-header] .page-title, .id-page-head h1) {
   color: var(--foreground);
   font-size: clamp(24px, 2.3vw, 30px);
   font-weight: 600;
   letter-spacing: -0.03em;
+}
+
+html[data-theme-variant] .chat-layout :is(h1, h2) {
+  color: var(--foreground);
 }
 
 /* Knife detail: info panel in the card language. */
@@ -2805,6 +2841,8 @@ html[data-theme-variant='phosphor'] body {
 }
 
 html[data-theme-variant='phosphor'] [data-workspace-header] {
+  /* The breadcrumb is wider in mono. */
+  --workspace-crumb-width: 246px;
   backdrop-filter: none;
   border-bottom-color: var(--border);
 }
@@ -2829,7 +2867,8 @@ html[data-theme-variant='phosphor']
   letter-spacing: 0;
 }
 
-html[data-theme-variant='phosphor'] :is(.page-title, [data-workspace-brand] b) {
+html[data-theme-variant='phosphor']
+  :is(.page-title, .id-page-head h1, [data-workspace-brand] b) {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;

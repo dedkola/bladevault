@@ -883,9 +883,27 @@ li[data-best] [data-price-store-diff] {
   border-top: 1px dashed var(--border);
 }
 
+/* Large lists: two knives side by side, each with its own open details. */
+@container price-table (min-width: 2000px) {
+  [data-price-list] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-price-list] > li {
+    min-width: 0;
+  }
+  [data-price-list] > li:nth-child(odd) {
+    border-right: 1px solid var(--border);
+  }
+  [data-price-list] > li:nth-child(2) {
+    border-top: 0;
+  }
+}
+
 /* Widths follow the list, not the window, so the sidebar counts. Rows take
-   two lines, then one column. */
-@container price-table (max-width: 1180px) {
+   two lines when the list is narrow or holds two knives side by side, then
+   one column. */
+@container price-table (max-width: 1180px) or (min-width: 2000px) {
   [data-price-row] {
     grid-template-columns: 16px 60px minmax(220px, 270px) minmax(0, 1fr) 150px;
     row-gap: 10px;

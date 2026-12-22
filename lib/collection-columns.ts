@@ -65,7 +65,7 @@ const defaultColumns: CollectionColumnDefinition[] = [
   {
     key: 'maker',
     label: 'Maker',
-    width: 'minmax(72px, 0.6fr)',
+    width: 'minmax(72px, 1fr)',
     getValue: (knife) => knife.brand,
   },
   {
