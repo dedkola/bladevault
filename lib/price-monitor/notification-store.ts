@@ -16,8 +16,19 @@ import {
   type PriceNotificationContext,
   type PriceNotificationView,
 } from '@/lib/price-monitor/notifications'
-import { readUsualAlertKnifeIds } from '@/lib/price-monitor/scope'
-import type { MonitorTier } from '@/lib/price-monitor/shared'
+import {
+  readCollectionCurrency,
+  readPurchaseOnlyKnifeIds,
+  readUsualAlertKnifeIds,
+} from '@/lib/price-monitor/scope'
+import type { Availability, MonitorTier } from '@/lib/price-monitor/shared'
+import {
+  isCheaperThanPaid,
+  purchaseDayStart,
+  purchaseMinorIn,
+  purchasePrice,
+  watchedPurchase,
+} from '@/lib/purchase'
 import type { PriceMonitoringSettings } from '@/lib/settings-shared'
 import { withVaultWrite } from '@/lib/vault-access'
 
@@ -100,6 +111,106 @@ function paidMinorIn(
     : null
 }
 
+/** The owned knife's recorded price paid and when it was bought. */
+function readKnifePurchase(
+  database: Database.Database,
+  knifeId: string,
+): {
+  specs: { price?: string; pricePaid?: string }
+  addedAt: string
+  sold: boolean
+} | null {
+  const row = database
+    .prepare(
+      `SELECT specs, added_at, sold FROM knives
+       WHERE id = ? AND wishlist_only = 0`,
+    )
+    .get(knifeId) as
+    { specs: string; added_at: string; sold: number } | undefined
+  if (!row) return null
+  try {
+    const specs = JSON.parse(row.specs) as {
+      price?: string
+      pricePaid?: string
+    } | null
+    return specs?.pricePaid
+      ? {
+          specs: { price: specs.price, pricePaid: specs.pricePaid },
+          addedAt: row.added_at,
+          sold: row.sold === 1,
+        }
+      : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The lowest price below the price paid that a notification since the
+ * purchase already told, at any of the knife's stores.
+ */
+function readToldPurchasePrice(
+  database: Database.Database,
+  knifeId: string,
+  currency: string,
+  purchaseMinor: number,
+  boughtAt: string,
+): number | null {
+  const since = purchaseDayStart(boughtAt)
+  const row = database
+    .prepare(
+      `SELECT MIN(price_minor) AS low FROM (
+         SELECT e.price_minor, e.currency FROM price_notifications n
+         JOIN price_change_events e ON e.id = n.event_id
+         WHERE n.kind = 'drop' AND n.knife_id = ? AND n.occurred_at >= ?
+         UNION ALL
+         SELECT e.price_minor, e.currency FROM price_notifications n
+         JOIN stock_events e ON e.id = n.event_id
+         WHERE n.kind = 'back_in_stock' AND n.knife_id = ?
+           AND n.occurred_at >= ?
+       ) WHERE currency = ? AND price_minor IS NOT NULL`,
+    )
+    .get(knifeId, since, knifeId, since, currency) as {
+    low: number | null
+  }
+  return row.low !== null && isCheaperThanPaid(row.low, purchaseMinor)
+    ? row.low
+    : null
+}
+
+/** The purchase as the alert rules need it, while its 30 days last. */
+function readPurchaseAlert(
+  database: Database.Database,
+  knifeId: string,
+  currency: string | null,
+  reading: PriceAlertReading | undefined,
+): PriceAlertContext['purchase'] {
+  if (!reading || !currency) return null
+  const purchase = readKnifePurchase(database, knifeId)
+  if (!purchase) return null
+  const minor = purchaseMinorIn(
+    watchedPurchase(
+      { ...purchase, wishlistOnly: false },
+      Date.now(),
+      readCollectionCurrency(database),
+    ),
+    currency,
+  )
+  if (minor === null) return null
+  return {
+    minor,
+    offerMinor:
+      reading.availability === 'out_of_stock' ? null : reading.priceMinor,
+    toldMinor: readToldPurchasePrice(
+      database,
+      knifeId,
+      currency,
+      minor,
+      purchase.addedAt,
+    ),
+  }
+}
+
 /** Lowest trusted price a source has shown in one currency. */
 function readLowestPrice(
   database: Database.Database,
@@ -169,12 +280,19 @@ function readAlertTier(
   return !usual || usual.has(knifeId) ? 'scope' : 'collection'
 }
 
+/** What the check that may notify just read. */
+export type PriceAlertReading = {
+  priceMinor: number | null
+  availability: Availability | null
+}
+
 /**
  * The alert rules, regular price, source mute, previous lowest price and
  * the knife's other stores in stock the planner needs for one source's
  * events. `excludeSnapshotId` leaves the reading being recorded out of the
  * lowest price. With `settings`, a knife of the collection pass is marked
- * so only a super sale notifies.
+ * so only a super sale notifies. With `reading`, a recent purchase can
+ * notify when the store now sells it for less than was paid.
  */
 export function readPriceAlertContext(
   database: Database.Database,
@@ -183,6 +301,7 @@ export function readPriceAlertContext(
     sourceId: number
     currency: string | null
     excludeSnapshotId?: number | null
+    reading?: PriceAlertReading
     settings?: Partial<
       Pick<PriceMonitoringSettings, 'scope' | 'collectionPass'>
     >
@@ -214,6 +333,17 @@ export function readPriceAlertContext(
     tier: input.settings
       ? readAlertTier(database, input.knifeId, input.settings)
       : 'scope',
+    purchase: readPurchaseAlert(
+      database,
+      input.knifeId,
+      input.currency,
+      input.reading,
+    ),
+    purchaseOnly: input.settings
+      ? readPurchaseOnlyKnifeIds(database, input.settings.scope).has(
+          input.knifeId,
+        )
+      : false,
   }
 }
 
@@ -352,12 +482,23 @@ function readPriceNotificationViews(
         sourceId,
         currency,
       })
+      const bought = readKnifePurchase(database, knifeId)
+      const boughtMinor = bought
+        ? purchaseMinorIn(
+            purchasePrice(bought, readCollectionCurrency(database)),
+            currency,
+          )
+        : null
       context = {
         paidMinor: alert.paidMinor,
         lowestMinor: alert.lowestBeforeMinor,
         sourceMutedUntil: alert.sourceMutedUntil,
         knifeMuted: alert.rules.muted,
         storeCount: countActiveStores(database, knifeId),
+        purchase:
+          bought && boughtMinor
+            ? { minor: boughtMinor, boughtAt: bought.addedAt }
+            : null,
       }
       contexts.set(key, context)
     }

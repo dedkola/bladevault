@@ -693,9 +693,12 @@ describe('Add knife scrape controls', () => {
     expect(screen.getByRole('status')).toHaveTextContent('')
 
     await user.type(screen.getByRole('textbox', { name: 'Country' }), 'USA')
-    await user.type(screen.getByRole('textbox', { name: 'Price' }), '$99')
+    await user.type(
+      screen.getByRole('textbox', { name: 'Regular price' }),
+      '$99',
+    )
     expect(screen.getByRole('status')).toHaveTextContent(
-      '2 unsaved changes: Country, Price',
+      '2 unsaved changes: Country, Regular price',
     )
 
     await user.keyboard('{Control>}s{/Control}')

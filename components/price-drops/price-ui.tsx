@@ -89,6 +89,15 @@ export function SuperSalePill({
   )
 }
 
+/** A drop or restock below what the knife was bought for. */
+export function CheaperThanPaidPill() {
+  return (
+    <span data-price-pill="below-paid" className={PILL}>
+      Cheaper than you paid
+    </span>
+  )
+}
+
 /**
  * Stands in for a price comparison when the store shows another currency
  * than the regular price ("UAH price"), so the blank reads as intended.

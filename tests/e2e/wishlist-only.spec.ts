@@ -64,12 +64,12 @@ test('keeps a planned purchase out of the collection until it is bought', async 
     knives: Array<{
       name: string
       wishlistOnly: boolean
-      specs: { price?: string }
+      specs: { price?: string; pricePaid?: string }
     }>
   }
   const bought = knives.knives.find((knife) => knife.name === 'Sebenza 31')
   expect(bought?.wishlistOnly).toBe(false)
-  expect(bought?.specs.price).toBe('$495')
+  expect(bought?.specs.pricePaid).toBe('$495')
 })
 
 test('lists the wishlist on its own Collection tab, ready for bulk actions', async ({

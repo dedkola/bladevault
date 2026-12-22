@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { withVaultWrite } from '@/lib/vault-access'
 import type { Knife } from '@/lib/data'
+import { PRICE_PAID_NEEDS_OWNED } from '@/lib/ownership'
 import { getStorage } from '@/lib/storage'
 import type { CreateKnifeInput } from '@/lib/storage/types'
 import type { McpTransport } from '@/lib/services/knife-service'
@@ -22,6 +23,7 @@ const SPEC_KEYS = [
   'handleLength',
   'hardness',
   'price',
+  'pricePaid',
   'country',
 ] as const
 
@@ -47,6 +49,8 @@ function normalize(input: McpNewKnifeInput): CreateKnifeInput {
   const specs = Object.fromEntries(
     SPEC_KEYS.map((key) => [key, clean(input.specs?.[key])]),
   ) as Knife['specs']
+  if (!specs.pricePaid) delete specs.pricePaid
+  else if (input.wishlistOnly) throw new Error(PRICE_PAID_NEEDS_OWNED)
   return {
     name: clean(input.name),
     brand: clean(input.brand),

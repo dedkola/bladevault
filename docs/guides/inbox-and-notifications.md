@@ -51,6 +51,8 @@ These settings apply to the knives in **What to monitor** (the Wishlist by defau
 
 When **What to monitor** is **Everything, Wishlist first**, knives outside the Wishlist notify only about a super sale. With **Wishlist + selected knives**, the same applies to the chosen knives that are not on the Wishlist: **Notify only about a super sale** sets how far below the regular price that is (50% by default, from 20 to 90), or when a knife reaches its own target price.
 
+A knife you bought in the last 30 days also notifies when a store sells it for less than you paid. See [Cheaper than you paid](price-drops.md#cheaper-than-you-paid).
+
 ### Maintenance reminders
 
 - **Show care reminders** turns on due badges, the **Care** filter, care messages in the Inbox, and the **Care status** card on Insights.

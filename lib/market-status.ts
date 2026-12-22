@@ -19,6 +19,8 @@ export type KnifeMarketSummary = {
   /** Lowest in-stock price in the most common currency among the stores. */
   bestPriceMinor: number | null
   currency: string | null
+  /** The store with that price. */
+  bestStore?: { name: string; url: string } | null
   /** Regular price in the same currency, when comparable. */
   paidMinor: number | null
   /** Every store that was read lists the knife as out of stock. */

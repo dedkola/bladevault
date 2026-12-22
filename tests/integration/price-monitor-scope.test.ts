@@ -8,6 +8,7 @@ import type { EligibilitySettings } from '@/lib/price-monitor/eligibility'
 import {
   countMonitorScopeKnives,
   readMonitorScopeKnifeIds,
+  readPurchaseOnlyKnifeIds,
   withMonitorScope,
 } from '@/lib/price-monitor/scope'
 import { readPriceAlertContext } from '@/lib/price-monitor/notification-store'
@@ -118,6 +119,36 @@ describe('monitoring scope', () => {
     expect(readMonitorScopeKnifeIds(db, scope)).toEqual(
       new Set(['second', 'third']),
     )
+  })
+
+  it('covers a knife for 30 days after it was bought', async () => {
+    const db = getLocalDb()
+    const wishlist = { kind: 'wishlist' as const, knifeIds: [] }
+    const buy = (id: string, daysAgo: number, pricePaid: string) =>
+      db
+        .prepare(
+          `UPDATE knives SET added_at = ?,
+             specs = json_set(specs, '$.pricePaid', ?) WHERE id = ?`,
+        )
+        .run(
+          new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+          pricePaid,
+          id,
+        )
+    buy('first', 13, '$59.25')
+    buy('second', 31, '$59.25')
+    buy('third', 13, '')
+    expect(readMonitorScopeKnifeIds(db, wishlist)).toEqual(new Set(['first']))
+    expect(readPurchaseOnlyKnifeIds(db, wishlist)).toEqual(new Set(['first']))
+    // Chosen, or with everything monitored, its usual alerts stay.
+    const chosen = { kind: 'selected' as const, knifeIds: ['first'] }
+    expect(readPurchaseOnlyKnifeIds(db, chosen)).toEqual(new Set())
+    const everything = { kind: 'everything' as const, knifeIds: [] }
+    expect(readMonitorScopeKnifeIds(db, everything)).toEqual(new Set(['first']))
+    expect(readPurchaseOnlyKnifeIds(db, everything)).toEqual(new Set())
+
+    db.prepare("UPDATE knives SET sold = 1 WHERE id = 'first'").run()
+    expect(readMonitorScopeKnifeIds(db, wishlist)).toEqual(new Set())
   })
 
   it('resolves once and keeps an already resolved scope', () => {

@@ -20,7 +20,10 @@ export const WISHLIST_ONLY_SOLD_CONFLICT =
 /** Lane a knife joins when it becomes wishlist-only off the Wishlist page. */
 export const WISHLIST_ONLY_DEFAULT_LANE = 'someday'
 
-/** Raised when a knife would be both sold and wishlist-only. */
+export const PRICE_PAID_NEEDS_OWNED =
+  'Price paid is only for knives you own, not for planned purchases'
+
+/** Raised when a change does not fit whether the knife is owned. */
 export class KnifeOwnershipError extends Error {
   readonly status = 400
   constructor(message = WISHLIST_ONLY_SOLD_CONFLICT) {
@@ -34,6 +37,15 @@ export function assertKnifeOwnership(knife: {
   wishlistOnly?: boolean
 }): void {
   if (knife.sold && knife.wishlistOnly) throw new KnifeOwnershipError()
+}
+
+/** A new price paid needs an owned knife; one already saved may stay. */
+export function assertPricePaidOwnership(knife: {
+  wishlistOnly?: boolean
+  pricePaid?: string
+}): void {
+  if (knife.wishlistOnly && knife.pricePaid?.trim())
+    throw new KnifeOwnershipError(PRICE_PAID_NEEDS_OWNED)
 }
 
 export function isWishlistOnly(knife: OwnershipFields): boolean {

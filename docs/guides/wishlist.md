@@ -24,7 +24,7 @@ Knives on the Wishlist are **planned purchases**. They stay on the Wishlist and 
 - **Add one:** add any knife to the Wishlist, or on the Wishlist page select **Add to wishlist**, then **New knife you plan to buy**. Or, in the Add form, choose **Wishlist only** under **Ownership**.
 - **Change an existing knife:** edit it and choose **Wishlist only** or **In my collection** under **Ownership**. Choose **In my collection** for a knife you already own but want on the Wishlist, for example to watch its price. A sold knife can't be a planned purchase.
 - **Wishlists made before this:** knives already on the Wishlist keep counting as owned. The Wishlist page offers **Choose knives** to mark the ones you haven't bought yet. **Dismiss** hides the offer.
-- **Bought it:** select the bag button on its Wishlist row, or **Bought it** on its page. Enter the price you paid and the date. The knife moves into your collection on that date, leaves the Wishlist, and keeps its store links and price history.
+- **Bought it:** select the bag button on its Wishlist row, or **Bought it** on its page. Enter the price you paid and the date. The knife moves into your collection on that date, leaves the Wishlist, and keeps its regular price, store links and price history. See [After you buy a knife](#after-you-buy-a-knife).
 
 A planned purchase can't just be taken off the Wishlist, so it can't get lost: the **×** asks whether to move it into your collection as bought, put it back with **Already own it**, or delete it. **Already own it** is for a knife you added to the Wishlist but already have: it returns to your collection with its added date and price unchanged and leaves the Wishlist.
 
@@ -77,6 +77,14 @@ To be told only about a price you would pay, set a **Target price** under **Aler
 ## After you buy a knife
 
 Select **Bought it** on the knife's Wishlist row or page and enter the price you paid and the date. The knife moves into your collection and leaves the Wishlist. A knife on the Wishlist that already counts as owned only needs to come off the Wishlist; while it stays there, price monitoring keeps checking it.
+
+**Price paid** is stored apart from the regular price, which stays as it was. It starts with the best price now, when price monitoring knows one; select a suggested price to fill it in, or leave it empty. Enter the price of the knife itself, without tax and shipping. The dialog shows how much you saved against the regular price.
+
+Afterwards:
+
+- The knife's **Details** tab has a **Purchase** section with the price paid, the regular price, what you saved, and the date. To add or correct the price paid, edit the knife: the field is under **Ownership**.
+- For 30 days, price monitoring checks the knife as often as the Wishlist and tells you when a store sells it for less than you paid. See [Cheaper than you paid](price-drops.md#cheaper-than-you-paid).
+- **Insights** adds what you paid and saved under **Total value**. The total itself keeps using regular prices.
 
 ## Related
 

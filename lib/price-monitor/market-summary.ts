@@ -33,6 +33,8 @@ type SourceRow = {
   last_currency: string | null
   last_availability: Availability | null
   last_checked_at: string | null
+  store_name: string
+  url: string
 }
 
 type ChangeRow = {
@@ -90,7 +92,7 @@ export function buildMarketSummaries(
   const sources = database
     .prepare(
       `SELECT id, knife_id, last_price_minor, last_currency,
-              last_availability, last_checked_at
+              last_availability, last_checked_at, store_name, url
        FROM price_sources
        WHERE removed_at IS NULL AND enabled = 1 AND variant_search IS NULL`,
     )
@@ -225,6 +227,9 @@ export function buildMarketSummaries(
     const bestPriceMinor = inCurrency.length
       ? Math.min(...inCurrency.map((source) => source.last_price_minor!))
       : null
+    const bestSource = inCurrency.find(
+      (source) => source.last_price_minor === bestPriceMinor,
+    )
     const paid = parseStoredPrice(purchase)
     const paidMinor =
       paid && currency && (paid.currency === currency || !paid.currency)
@@ -250,6 +255,9 @@ export function buildMarketSummaries(
       sources: list.length,
       bestPriceMinor,
       currency,
+      bestStore: bestSource
+        ? { name: bestSource.store_name, url: bestSource.url }
+        : null,
       paidMinor,
       outOfStock,
       outOfStockSince: outOfStock

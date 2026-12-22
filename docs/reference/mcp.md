@@ -32,7 +32,7 @@ Open **Settings → AI / MCP** to review activity, copy the local client configu
 
 Metadata updates require the expected record timestamp to prevent overwriting newer edits. They are recorded in the change log. Maintenance writes append dated events to a knife's history. Price monitoring writes change only the knife's monitoring mode and store sources. MCP cannot replace knife IDs, record timestamps, or entire records, and it cannot delete photos except through a previewed `replace` or refill.
 
-`add_knife` previews by default and saves nothing. The preview returns the cleaned record, possible duplicates (same name and brand, or same model number), and a `preview_hash`. To add the knife, repeat the same request with `apply: true` and that hash. A possible duplicate blocks the add unless `allow_duplicate` is `true`, and a change made after the preview makes the hash stale. Optional `image_urls` attach photos in the same step (see below).
+`add_knife` previews by default and saves nothing. The preview returns the cleaned record, possible duplicates (same name and brand, or same model number), and a `preview_hash`. To add the knife, repeat the same request with `apply: true` and that hash. A possible duplicate blocks the add unless `allow_duplicate` is `true`, and a change made after the preview makes the hash stale. Optional `image_urls` attach photos in the same step (see below). In `specs`, `price` is the regular price and `price_paid` what an owned knife was bought for; `update_knife` and `bulk_update_knives` write the same value as `specs.pricePaid`. Neither accepts it for a planned purchase.
 
 ## Photos
 
