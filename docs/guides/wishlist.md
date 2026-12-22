@@ -36,6 +36,7 @@ The **Wishlist** link in the navigation shows how many Wishlist knives are on sa
 
 From top to bottom the page shows:
 
+- **New since …** — the knives whose best price or stock changed since your last visit. See [What changed since your last visit](#what-changed-since-your-last-visit).
 - **Summary** — **All of it today** (what every Wishlist knife costs at its best price now), **On sale now** (how much you save on the knives below their regular price), and **Price Drops watches** (how many Wishlist knives price monitoring covers, and how many store pages it checks).
 - **Best deals** — up to three cards for the biggest discounts: **Best deal right now**, **2nd best deal**, and **3rd best deal**. Select a card to see its store prices on Price Drops.
 - **Deal groups** — every knife sorted into one of these groups, biggest discount first:
@@ -49,6 +50,15 @@ From top to bottom the page shows:
 | **No store price yet** | The knife has no store link yet, or none has been checked. Add a store to compare. |
 
 With knives from two or more brands, brand tabs above the first group filter the page by brand.
+
+### What changed since your last visit
+
+The strip at the top of the page compares each knife's best in-stock price now with its best price when you last opened the page. Each knife appears once, however many of its stores changed: price drops first, then knives **Back in stock**, price rises, and **Sold out** knives. Under the price is the store behind the change, such as **at Amazon** or **Blade HQ sold out**. Select a knife to see its store prices on Price Drops.
+
+- Price changes under 2% are left out, and so are changes at a store that doesn't affect the knife's best price. A price that moved and came back is not news.
+- The strip clears itself. A new visit starts when you open the page after more than an hour away, so the news stays while you come and go.
+- When nothing changed, the strip is one line. Select **Last 7 days** there to see the changes of the past week.
+- The time of your last visit is kept in your vault, so it is shared by every device that opens the same BladeVault server.
 
 ### One Wishlist row
 

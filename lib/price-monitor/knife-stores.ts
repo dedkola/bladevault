@@ -75,7 +75,7 @@ function searchedStores(settings: PriceMonitoringSettings): OtherStoreId[] {
 }
 
 /** A searched store's own name, else the name saved with the link. */
-function laneLabel(laneKey: string, storeName: string | null): string {
+export function laneLabel(laneKey: string, storeName: string | null): string {
   const store = Object.values(DISCOVERY_STORES).find(
     (item) => item.laneKey === laneKey,
   )
