@@ -10,6 +10,7 @@ import {
   MaintenanceEventInput,
   MaintenanceEventUpdate,
 } from '@/lib/data'
+import type { CarryChange, CarryEntry } from '@/lib/carry'
 import type { ValidatedKnifeChange } from '@/lib/knife-fields'
 import type {
   KnifeCareStatus,
@@ -136,6 +137,10 @@ export interface Storage {
     eventId: number,
     options?: MaintenanceEventOptions,
   ): Promise<void>
+  /** Every carry in the vault, oldest day first. */
+  getCarryDays(): Promise<CarryEntry[]>
+  /** Logs or removes one knife on one day; repeating a change is harmless. */
+  setCarryDay(change: CarryChange): Promise<void>
   getCareNotifications(): Promise<CareNotification[]>
   /** Brings the care inbox in line with current care status, atomically. */
   syncCareNotifications(

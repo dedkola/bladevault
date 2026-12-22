@@ -19,6 +19,7 @@ Select a tile for a **Quick look**: the knife's full photo gallery with its key 
 With **All** selected and no search, Studio starts with **Knife of the day**: one knife picked for each calendar day. It prefers unsold knives with photos.
 
 - **Shuffle** picks another knife for today. The pick stays until tomorrow.
+- **Carry today** logs that you are carrying the knife; select it again to undo. See [Log what you carry](insights.md#log-what-you-carry).
 - **Quick look** opens its gallery, and **View knife** opens its record.
 
 ## Play the showcase

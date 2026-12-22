@@ -16,6 +16,7 @@ import { SmartCollectionsProvider } from '@/components/providers/smart-collectio
 import { AppShell } from '@/components/app-shell'
 import { KnivesProvider } from '@/components/providers/knives-provider'
 import { CareProvider } from '@/components/providers/care-provider'
+import { CarryProvider } from '@/components/providers/carry-provider'
 import { MarketProvider } from '@/components/providers/market-provider'
 import { CareInboxProvider } from '@/components/providers/care-inbox-provider'
 import { AchievementsProvider } from '@/components/providers/achievements-provider'
@@ -151,27 +152,29 @@ export default async function RootLayout({
             <VaultRestoreProvider initialStatus={vaultStatus}>
               <KnivesProvider initialThemeStyle={themeStyle}>
                 <CareProvider>
-                  <MarketProvider>
-                    <AchievementsProvider>
-                      <CareInboxProvider>
-                        <SmartCollectionsProvider>
-                          <TooltipProvider>
-                            <Suspense>
-                              <ComparisonsProvider>
-                                <WishlistProvider>
-                                  <AppShell>{children}</AppShell>
-                                </WishlistProvider>
-                              </ComparisonsProvider>
-                            </Suspense>
-                            <GlobalKnifeSearch />
-                            <BackupProgressNotice />
-                            <AchievementCelebration />
-                            <InboxPopups />
-                          </TooltipProvider>
-                        </SmartCollectionsProvider>
-                      </CareInboxProvider>
-                    </AchievementsProvider>
-                  </MarketProvider>
+                  <CarryProvider>
+                    <MarketProvider>
+                      <AchievementsProvider>
+                        <CareInboxProvider>
+                          <SmartCollectionsProvider>
+                            <TooltipProvider>
+                              <Suspense>
+                                <ComparisonsProvider>
+                                  <WishlistProvider>
+                                    <AppShell>{children}</AppShell>
+                                  </WishlistProvider>
+                                </ComparisonsProvider>
+                              </Suspense>
+                              <GlobalKnifeSearch />
+                              <BackupProgressNotice />
+                              <AchievementCelebration />
+                              <InboxPopups />
+                            </TooltipProvider>
+                          </SmartCollectionsProvider>
+                        </CareInboxProvider>
+                      </AchievementsProvider>
+                    </MarketProvider>
+                  </CarryProvider>
                 </CareProvider>
               </KnivesProvider>
             </VaultRestoreProvider>

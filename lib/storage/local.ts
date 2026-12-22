@@ -39,6 +39,7 @@ import {
   isMaintenanceType,
   maintenanceTypeName,
 } from '@/lib/data'
+import { canCarry, type CarryChange, type CarryEntry } from '@/lib/carry'
 import {
   normalizeKnifeTextFields,
   normalizeSingleLineText,
@@ -686,6 +687,39 @@ export class LocalStorage implements Storage {
         type: row.type as MaintenanceType,
         lastAt: row.last_at,
       }))
+  }
+
+  async getCarryDays(): Promise<CarryEntry[]> {
+    return getDb()
+      .prepare(
+        `SELECT knife_id AS knifeId, day
+         FROM carry_days
+         ORDER BY day ASC, created_at ASC, knife_id ASC`,
+      )
+      .all() as CarryEntry[]
+  }
+
+  async setCarryDay({ knifeId, day, carried }: CarryChange): Promise<void> {
+    return withVaultWrite(async () => {
+      const knife = await this.getKnifeById(knifeId)
+      if (!knife) throw new Error(`Knife with id "${knifeId}" not found`)
+
+      if (!carried) {
+        getDb()
+          .prepare('DELETE FROM carry_days WHERE knife_id = ? AND day = ?')
+          .run(knifeId, day)
+        return
+      }
+      if (!canCarry(knife))
+        throw new Error('Only a knife you own can be logged as carried')
+      getDb()
+        .prepare(
+          `INSERT INTO carry_days (knife_id, day, created_at)
+           VALUES (?, ?, ?)
+           ON CONFLICT (knife_id, day) DO NOTHING`,
+        )
+        .run(knifeId, day, new Date().toISOString())
+    })
   }
 
   async getCareNotifications(): Promise<CareNotification[]> {
@@ -1590,6 +1624,7 @@ export class LocalStorage implements Storage {
           .run(id)
         database.prepare('DELETE FROM compare_list WHERE knife_id = ?').run(id)
         database.prepare('DELETE FROM knife_notes WHERE knife_id = ?').run(id)
+        database.prepare('DELETE FROM carry_days WHERE knife_id = ?').run(id)
         database
           .prepare('DELETE FROM care_notifications WHERE knife_id = ?')
           .run(id)

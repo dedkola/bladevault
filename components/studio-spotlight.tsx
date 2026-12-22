@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, Eye, ImageIcon, Shuffle } from 'lucide-react'
+import {
+  ArrowUpRight,
+  CalendarCheck,
+  CalendarPlus,
+  Eye,
+  ImageIcon,
+  Shuffle,
+} from 'lucide-react'
+import { useCarryToday } from '@/components/providers/carry-provider'
 import Image from '@/components/vault-image'
 import { getImageUrl, type Knife } from '@/lib/data'
 import { formatDimension } from '@/lib/measurements'
@@ -110,6 +118,27 @@ function SpotlightImage({ knife }: { knife: Knife }) {
   )
 }
 
+function CarryAction({ knife }: { knife: Knife }) {
+  const { available, carrying, disabled, toggle } = useCarryToday(knife)
+  if (!available) return null
+  return (
+    <button
+      type="button"
+      className={styles.action}
+      aria-pressed={carrying}
+      disabled={disabled}
+      onClick={() => void toggle()}
+    >
+      {carrying ? (
+        <CalendarCheck aria-hidden="true" />
+      ) : (
+        <CalendarPlus aria-hidden="true" />
+      )}
+      <span>{carrying ? 'Carrying today' : 'Carry today'}</span>
+    </button>
+  )
+}
+
 /** Knife of the day: one knife per calendar day, re-rollable with Shuffle. */
 export function StudioSpotlight({
   knives,
@@ -187,6 +216,7 @@ export function StudioSpotlight({
           {meta && <p>{meta}</p>}
         </div>
         <div className={styles.actions}>
+          <CarryAction knife={knife} />
           <button
             type="button"
             className={styles.action}

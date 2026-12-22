@@ -190,6 +190,11 @@
   cursor: not-allowed;
 }
 
+.action[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 9%, var(--card));
+}
+
 .action[data-primary] {
   border-color: var(--primary);
   background: var(--primary);
@@ -206,7 +211,7 @@
 }
 
 /* Studio's root is an inline-size container. */
-@container (max-width: 760px) {
+@container (max-width: 900px) {
   .hero {
     height: 380px;
   }
@@ -238,6 +243,29 @@
   .action {
     flex: 1 1 auto;
     justify-content: center;
+  }
+}
+
+/* The four actions take two rows here, so the photo makes room for both. */
+@container (max-width: 560px) {
+  .hero {
+    height: 410px;
+  }
+
+  .image {
+    padding-bottom: 180px;
+  }
+
+  .noImage {
+    bottom: 170px;
+  }
+}
+
+/* Smallest phones: keep the actions to two rows. */
+@container (max-width: 320px) {
+  .action {
+    gap: 5px;
+    padding: 0 7px;
   }
 }
 

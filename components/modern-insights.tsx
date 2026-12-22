@@ -17,6 +17,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { useKnives } from '@/components/providers/knives-provider'
 import { ForgeActivityMap } from '@/components/forge-activity-map'
 import { useCare } from '@/components/providers/care-provider'
+import { CarryLog, useCarryLogVisible } from '@/components/carry/carry-log'
 import { CareStatusSummary } from '@/components/care-status-summary'
 import {
   AchievementTrophyCase,
@@ -264,6 +265,7 @@ export function ModernInsights() {
   } = useKnives()
   const { reminders: careReminders } = useCare()
   const showTrophyCase = useTrophyCaseVisible()
+  const showCarryLog = useCarryLogVisible()
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>()
   const [measurementKey, setMeasurementKey] =
     useState<MeasurementKey>('bladeLength')
@@ -473,6 +475,18 @@ export function ModernInsights() {
                 }
               >
                 <ForgeActivityMap stats={stats} knivesById={knivesById} />
+              </Panel>
+            )}
+
+            {showCarryLog && (
+              <Panel
+                eyebrow="Carry"
+                title="Carry log"
+                description="What was in your pocket, day by day."
+              >
+                <div className={styles.careBody}>
+                  <CarryLog />
+                </div>
               </Panel>
             )}
 

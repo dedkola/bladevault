@@ -44,6 +44,21 @@ describe('empty static browser app', () => {
     expect(readSessionStartPage()).toBe('collection')
   })
 
+  it('keeps the carry log in the session and drops it with its knife', async () => {
+    const { data } = await request('/api/knives', 'POST', { name: 'Bugout' })
+    const change = { knifeId: data.knife.id, day: '2026-12-01', carried: true }
+    expect((await request('/api/carry', 'POST', change)).status).toBe(200)
+    await request('/api/carry', 'POST', change)
+    expect((await request('/api/carry')).data.entries).toEqual([
+      { knifeId: data.knife.id, day: '2026-12-01' },
+    ])
+    expect(
+      (await request('/api/carry', 'POST', { ...change, day: 'today' })).status,
+    ).toBe(400)
+    await request(`/api/knives/${data.knife.id}`, 'DELETE')
+    expect((await request('/api/carry')).data.entries).toEqual([])
+  })
+
   it('persists and validates dimension units in the browser session', async () => {
     expect((await request('/api/settings')).data.settings.dimensionUnit).toBe(
       'in',

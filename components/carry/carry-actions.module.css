@@ -1,0 +1,33 @@
+/* One button in two halves. The Modern variants style every button as its own
+ * pill (forge.css), so the repeated class outweighs their radius and padding. */
+.split {
+  display: inline-flex;
+}
+.split.split.split.split > .main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.split.split.split.split > .arrow {
+  margin-left: -1px;
+  padding-inline: 6px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* The variants light a pressed button; the arrow shares that while carried. */
+:global(html[data-theme-variant])
+  .split.split.split.split[data-carrying]
+  > .arrow {
+  border-color: var(--ledger-accent-line, var(--gl-sel));
+  box-shadow: var(--gl-selected);
+}
+
+/* Lift the half in use, so its whole border and focus ring show. */
+.split > :is(.main, .arrow):is(:hover, [aria-expanded='true']) {
+  position: relative;
+  z-index: 1;
+}
+.split > :is(.main, .arrow):focus-visible {
+  position: relative;
+  z-index: 2;
+}

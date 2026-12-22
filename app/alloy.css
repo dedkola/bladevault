@@ -164,6 +164,7 @@ html[data-theme-style='alloy']:not(.dark) {
   --bladevault-nav-active-bg: #f3ead4;
   --bladevault-nav-active-fg: #6c4f13;
   --bladevault-action-active-bg: #f3ead4;
+  --bladevault-action-active-fg: #6c4f13;
   --sidebar-foreground: #20201e;
   --sidebar-accent: #f3ead4;
   --sidebar-accent-foreground: #6c4f13;

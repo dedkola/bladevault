@@ -51,6 +51,7 @@ import {
 import { cn } from '@/lib/utils'
 import { getMaintenanceRecency } from '@/lib/maintenance-recency'
 import { useCare } from '@/components/providers/care-provider'
+import { CarryLog, useCarryLogVisible } from '@/components/carry/carry-log'
 import { CareStatusSummary } from '@/components/care-status-summary'
 import {
   AchievementTrophyCase,
@@ -736,6 +737,7 @@ export function CollectionInsights() {
   } = useKnives()
   const { reminders: careReminders } = useCare()
   const showTrophyCase = useTrophyCaseVisible()
+  const showCarryLog = useCarryLogVisible()
   const [activity, setActivity] = useState<KnifeActivityEvent[]>()
   const [isActivityLoaded, setIsActivityLoaded] = useState(false)
   const [measurementKey, setMeasurementKey] =
@@ -1404,6 +1406,16 @@ export function CollectionInsights() {
           </section>
 
           <section className="mt-3 grid grid-cols-12 gap-3">
+            {showCarryLog && (
+              <InsightPanel
+                eyebrow="Carry"
+                title="Carry log"
+                description="What was in your pocket, day by day."
+                className="col-span-12"
+              >
+                <CarryLog />
+              </InsightPanel>
+            )}
             {careReminders.enabled && (
               <InsightPanel
                 eyebrow="Maintenance"
