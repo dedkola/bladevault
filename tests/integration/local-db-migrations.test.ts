@@ -196,7 +196,12 @@ describe('local database migrations', () => {
       'amazon',
       'knifejoy.com',
     ])
-      expect(after[kept]).toEqual(before[kept])
+      // Their usual load time included AI work too, so it is learned anew.
+      expect(after[kept]).toEqual({
+        ...before[kept],
+        typical_ms: null,
+        duration_samples: 0,
+      })
     expect(getLocalDb().pragma('user_version', { simple: true })).toBe(
       LOCAL_DB_SCHEMA_VERSION,
     )

@@ -18,13 +18,13 @@ export const COOLDOWNS_MS = [
 ] as const
 /** Slow-check limit until a store has enough checks for its own. */
 export const SLOW_CHECK_MS = 15_000
-/** A store's own limit: this many times its usual check time... */
+/** A store's own limit: this many times its usual load time... */
 export const SLOW_FACTOR = 2
 /** ...and never below this. */
 export const MIN_SLOW_CHECK_MS = 5_000
 /** Checks a store needs before its own slow-check limit applies. */
 export const DURATION_SAMPLES = 5
-/** Weight of the newest check in the store's usual check time. */
+/** Weight of the newest check in the store's usual load time. */
 const DURATION_WEIGHT = 0.2
 /**
  * Pages that load without a price, in a row, at links that had one: the
@@ -53,7 +53,7 @@ export type LaneState = {
   lastRequestAt: number | null
   /** Suspect pages in a row (see SOFT_BLOCK_AFTER). */
   softFailStreak?: number
-  /** The store's usual check time (ms), once it has a few checks. */
+  /** The store's usual page load time (ms), once it has a few checks. */
   typicalMs?: number | null
   /** Checks counted in typicalMs, at most DURATION_SAMPLES. */
   durationSamples?: number
@@ -102,19 +102,25 @@ export function storeFloorMs(
   return Math.max(floorMs, Math.min(lane.robotsDelayMs ?? 0, MAX_MIN_GAP_MS))
 }
 
+/** The store's usual page load time (ms); null until it has enough checks. */
+export function usualLoadMs(lane: LaneState): number | null {
+  return (lane.durationSamples ?? 0) >= DURATION_SAMPLES
+    ? (lane.typicalMs ?? null)
+    : null
+}
+
 /**
  * True when a check took long for this store: over SLOW_FACTOR times its
- * usual check time (at least MIN_SLOW_CHECK_MS) once it has
+ * usual load time (at least MIN_SLOW_CHECK_MS) once it has
  * DURATION_SAMPLES checks, over SLOW_CHECK_MS before that.
  */
 export function isSlowCheck(lane: LaneState, durationMs: number): boolean {
-  const typical = lane.typicalMs ?? null
-  if (typical === null || (lane.durationSamples ?? 0) < DURATION_SAMPLES)
-    return durationMs > SLOW_CHECK_MS
+  const typical = usualLoadMs(lane)
+  if (typical === null) return durationMs > SLOW_CHECK_MS
   return durationMs > Math.max(MIN_SLOW_CHECK_MS, SLOW_FACTOR * typical)
 }
 
-/** The store's usual check time after one more check. */
+/** The store's usual load time after one more check. */
 function nextTypical(
   lane: LaneState,
   durationMs: number,

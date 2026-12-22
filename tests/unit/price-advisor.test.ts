@@ -13,7 +13,11 @@ import {
   type ActiveLaneAdvice,
 } from '@/lib/price-monitor/advisor'
 import type { AdvisorRows } from '@/lib/price-monitor/advice-store'
-import { MAX_MIN_GAP_MS, type LaneState } from '@/lib/price-monitor/lanes'
+import {
+  DURATION_SAMPLES,
+  MAX_MIN_GAP_MS,
+  type LaneState,
+} from '@/lib/price-monitor/lanes'
 import { DEFAULT_PRICE_MONITORING } from '@/lib/settings-shared'
 
 const MIN = 60_000
@@ -246,15 +250,14 @@ describe('buildAdvisorInput', () => {
       },
     ],
     checks: [
-      ['ok', null, 1000, 9],
-      ['ok', null, 3000, 9],
-      ['no_price', 'not_found', 2000, 10],
-      ['blocked', 'challenge', 20_000, 21],
-    ].map(([outcome, errorCode, durationMs, hour]) => ({
+      ['ok', null, 9],
+      ['ok', null, 9],
+      ['no_price', 'not_found', 10],
+      ['blocked', 'challenge', 21],
+    ].map(([outcome, errorCode, hour]) => ({
       laneKey: 'vosteed.com',
       outcome: outcome as string,
       errorCode: errorCode as string | null,
-      durationMs: durationMs as number,
       startedAt: new Date(2026, 10, 17, hour as number, 15).toISOString(),
     })),
     sources: new Map([['vosteed.com', 12]]),
@@ -266,7 +269,13 @@ describe('buildAdvisorInput', () => {
       lanes: new Map([
         [
           'vosteed.com',
-          lane({ circuit: 'open', cooldownUntil: NOW + HOUR, openCount: 1 }),
+          lane({
+            circuit: 'open',
+            cooldownUntil: NOW + HOUR,
+            openCount: 1,
+            typicalMs: 2000,
+            durationSamples: DURATION_SAMPLES,
+          }),
         ],
       ]),
       settings: DEFAULT_PRICE_MONITORING,
@@ -289,8 +298,7 @@ describe('buildAdvisorInput', () => {
         blocked: 1,
         aiUsed: 1,
         failureCodes: { not_found: 1, challenge: 1 },
-        latencyMsP50: 2000,
-        latencyMsP95: 20_000,
+        usualLoadMs: 2000,
         byHour: [
           { hour: 9, checks: 2, successRate: 1 },
           { hour: 10, checks: 1, successRate: 1 },
@@ -313,6 +321,22 @@ describe('buildAdvisorInput', () => {
     ])
   })
 
+  it('gives no load time until a store has enough checks', () => {
+    const input = buildAdvisorInput({
+      rows,
+      lanes: new Map([
+        [
+          'vosteed.com',
+          lane({ typicalMs: 2000, durationSamples: DURATION_SAMPLES - 1 }),
+        ],
+      ]),
+      settings: DEFAULT_PRICE_MONITORING,
+      now: NOW,
+      timeZone: 'UTC',
+    })
+    expect(input.stores[0].usualLoadMs).toBeNull()
+  })
+
   it('leaves out stores without active sources', () => {
     const input = buildAdvisorInput({
       rows: {
@@ -323,7 +347,6 @@ describe('buildAdvisorInput', () => {
             laneKey: 'knifecenter.com',
             outcome: 'blocked',
             errorCode: 'challenge',
-            durationMs: 1000,
             startedAt: new Date(NOW - HOUR).toISOString(),
           },
         ],

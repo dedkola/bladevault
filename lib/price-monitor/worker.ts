@@ -52,7 +52,7 @@ import {
   discoveryAvailability,
   laneAvailability,
   laneFloorMs,
-  DURATION_SAMPLES,
+  usualLoadMs,
   type LaneAvailability,
   type LaneState,
 } from '@/lib/price-monitor/lanes'
@@ -1185,7 +1185,7 @@ export type QueueLaneView = {
   } | null
   /** The store's robots.txt Crawl-delay, when it sets one. */
   robotsDelayMs: number | null
-  /** The store's usual check time, once it has a few checks. */
+  /** The store's usual page load time, once it has a few checks. */
   typicalMs: number | null
   /** Why the store is cooling down, when pages loaded without prices. */
   openReason: 'soft_block' | null
@@ -1367,10 +1367,7 @@ export function buildQueueSnapshot(now = Date.now()): QueueSnapshot {
           }
         : null,
       robotsDelayMs: raw?.robotsDelayMs ?? null,
-      typicalMs:
-        raw && (raw.durationSamples ?? 0) >= DURATION_SAMPLES
-          ? (raw.typicalMs ?? null)
-          : null,
+      typicalMs: raw ? usualLoadMs(raw) : null,
       openReason:
         availability.state === 'cooling' ? (lane.openReason ?? null) : null,
       last24h: health.get(laneKey) ?? emptyLaneHealth(),

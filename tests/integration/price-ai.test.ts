@@ -1271,6 +1271,37 @@ describe('AI pacing advisor', () => {
     return source
   }
 
+  it('gives the advisor the store’s page load time, not the time AI took', async () => {
+    const source = await seedChecks()
+    // AI reviewed the page for more than a minute; the store took 1.2 s.
+    getLocalDb().prepare('UPDATE price_check_log SET duration_ms = 71234').run()
+    await writeLaneState(
+      {
+        laneKey: source.lane_key,
+        minGapMs: 60_000,
+        readyAt: Date.now(),
+        circuit: 'closed',
+        cooldownUntil: null,
+        openCount: 0,
+        successStreak: 0,
+        failureStreak: 0,
+        lastRequestAt: null,
+        typicalMs: 1200,
+        durationSamples: 5,
+      },
+      getVaultAccessState().generation,
+    )
+    enableAi()
+    aiFetch.mockResolvedValueOnce(chat({ stores: [] }))
+    await runPriceAdvisor({ trigger: 'manual' })
+    const body = String(aiFetch.mock.calls[0][1]?.body)
+    const sent = JSON.parse(JSON.parse(body).messages[1].content)
+    expect(sent.stores).toEqual([
+      expect.objectContaining({ store: 'shop.example', usualLoadMs: 1200 }),
+    ])
+    expect(body).not.toContain('71234')
+  })
+
   it('sends statistics without URLs or names and applies clamped advice', async () => {
     await seedChecks()
     enableAi()

@@ -15,6 +15,7 @@ import {
 import {
   laneFloorMs,
   storeFloorMs,
+  usualLoadMs,
   MAX_MIN_GAP_MS,
   type LaneState,
 } from '@/lib/price-monitor/lanes'
@@ -83,8 +84,8 @@ export type AdvisorLaneStats = {
   blocked: number
   aiUsed: number
   failureCodes: Record<string, number>
-  latencyMsP50: number | null
-  latencyMsP95: number | null
+  /** How long the store usually takes to load a page, without AI work. */
+  usualLoadMs: number | null
   /** Hours (server time) with at least one check. */
   byHour: Array<{ hour: number; checks: number; successRate: number }>
   currentGapSeconds: number
@@ -148,20 +149,11 @@ export function recentlyHealthy(
   )
 }
 
-function percentile(sorted: readonly number[], fraction: number) {
-  if (!sorted.length) return null
-  const index = Math.min(
-    sorted.length - 1,
-    Math.max(0, Math.ceil(fraction * sorted.length) - 1),
-  )
-  return Math.round(sorted[index])
-}
-
 const round2 = (value: number) => Math.round(value * 100) / 100
 
 /**
  * Aggregated per-store statistics for the advisor. Pure: built from rows
- * that only carry store keys, outcomes, codes, durations and times.
+ * that only carry store keys, outcomes, codes and times.
  */
 export function buildAdvisorInput(input: {
   rows: AdvisorRows
@@ -186,7 +178,6 @@ export function buildAdvisorInput(input: {
     const answered = (daily?.ok ?? 0) + (daily?.noPrice ?? 0)
     const failureCodes: Record<string, number> = {}
     const hours = new Map<number, { checks: number; ok: number }>()
-    const durations: number[] = []
     const recent = {
       checks: 0,
       answered: 0,
@@ -206,14 +197,12 @@ export function buildAdvisorInput(input: {
       }
       if (check.errorCode)
         failureCodes[check.errorCode] = (failureCodes[check.errorCode] ?? 0) + 1
-      durations.push(check.durationMs)
       const hour = new Date(check.startedAt).getHours()
       const slot = hours.get(hour) ?? { checks: 0, ok: 0 }
       slot.checks += 1
       if (check.outcome === 'ok' || check.outcome === 'no_price') slot.ok += 1
       hours.set(hour, slot)
     }
-    durations.sort((a, b) => a - b)
     const lane = input.lanes.get(laneKey)
     const floorMs = lane
       ? storeFloorMs(lane, laneFloorMs(settings.pacing))
@@ -233,8 +222,7 @@ export function buildAdvisorInput(input: {
       blocked: daily?.blocked ?? 0,
       aiUsed: daily?.aiUsed ?? 0,
       failureCodes,
-      latencyMsP50: percentile(durations, 0.5),
-      latencyMsP95: percentile(durations, 0.95),
+      usualLoadMs: lane ? usualLoadMs(lane) : null,
       byHour: [...hours]
         .sort(([a], [b]) => a - b)
         .map(([hour, slot]) => ({
@@ -602,7 +590,7 @@ export const ADVISOR_SCHEMA = {
 
 const ADVISOR_PROMPT = [
   'You help a personal app check product prices in online stores gently, so the stores do not block it.',
-  'You get statistics per store for the last days: checks, how many the store answered, failures by code (challenge = bot check, http = error status, timeout, network), latency, success rate by hour of day (server time), the current gap between two checks at the store in seconds, its minimum, and recent circuit-breaker openings.',
+  'You get statistics per store for the last days: checks, how many the store answered, failures by code (challenge = bot check, http = error status, timeout, network), usualLoadMs (how long the store usually takes to load a page; null while unknown), success rate by hour of day (server time), the current gap between two checks at the store in seconds, its minimum, and recent circuit-breaker openings.',
   'recent holds the last 24 hours, newest outcome first: weigh it above the older totals. A store whose recent checks all came through has recovered: leave it out, even if it had bot checks or timeouts days ago.',
   'Suggest changes only for stores that need them, as JSON: {"stores": [{"store", "minGapSeconds", "cooldownMinutes", "quietHours", "strategy", "reason"}]}.',
   'minGapSeconds: a longer gap between checks at that store, at most its maxGapSeconds (a longer gap would leave its sources overdue), or null. cooldownMinutes: pause the store now for this long (at most 2880), or null.',

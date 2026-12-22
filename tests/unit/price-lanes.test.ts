@@ -220,12 +220,12 @@ describe('soft blocks', () => {
 })
 
 describe('slow checks per store', () => {
-  it('uses 15 s until a store has its own usual check time', () => {
+  it('uses 15 s until a store has its own usual load time', () => {
     expect(isSlowCheck(lane(), 14_000)).toBe(false)
     expect(isSlowCheck(lane(), 16_000)).toBe(true)
   })
 
-  it('learns the usual check time and judges by it', () => {
+  it('learns the usual load time and judges by it', () => {
     let state = lane()
     for (let i = 0; i < DURATION_SAMPLES; i += 1)
       state = apply(state, outcome('success', { durationMs: 20_000 })).lane
@@ -251,7 +251,7 @@ describe('slow checks per store', () => {
     ).toBe(2 * MIN)
   })
 
-  it('searches (duration 0) leave the usual check time alone', () => {
+  it('searches (duration 0) leave the usual load time alone', () => {
     const state = lane({ typicalMs: 3_000, durationSamples: 2 })
     const next = apply(state, outcome('success', { durationMs: 0 })).lane
     expect(next.typicalMs).toBe(3_000)

@@ -821,12 +821,13 @@ const AI_SLOWED_LANES = [
 /**
  * Schema 22: before it, the time AI took to review a page counted as the
  * store answering slowly, and stretched these stores' gaps to an hour or
- * more. Resets them once, like schema 14, with the usual check time learned
- * from the same numbers. Paused (open) stores and stores whose last request
- * failed or was throttled keep their gap. The next check slot (ready_at)
- * stays too: it may hold a robots.txt delay or the Minimum gap setting.
+ * more. Resets them once, like schema 14. Paused (open) stores and stores
+ * whose last request failed or was throttled keep their gap. The next check
+ * slot (ready_at) stays too: it may hold a robots.txt delay or the Minimum
+ * gap setting. Every store learns its usual load time (typical_ms) anew,
+ * since the old one includes AI work.
  */
-function resetAiSlowedLaneGaps(database: Database.Database) {
+function removeAiTimeFromPacing(database: Database.Database) {
   const exists = database
     .prepare(
       "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'price_host_state'",
@@ -836,13 +837,16 @@ function resetAiSlowedLaneGaps(database: Database.Database) {
   database
     .prepare(
       `UPDATE price_host_state
-          SET min_gap_ms = 60000,
-              typical_ms = NULL,
-              duration_samples = 0
+          SET min_gap_ms = 60000
         WHERE circuit = 'closed' AND failure_streak = 0 AND min_gap_ms > 60000
           AND lane_key IN (${AI_SLOWED_LANES.map(() => '?').join(', ')})`,
     )
     .run(...AI_SLOWED_LANES)
+  database
+    .prepare(
+      'UPDATE price_host_state SET typical_ms = NULL, duration_samples = 0',
+    )
+    .run()
 }
 
 /**
@@ -1747,7 +1751,7 @@ function initSchema(database: Database.Database) {
   )
   if (currentSchemaVersion < 14) resetOtherStoreLaneGaps(database)
   if (currentSchemaVersion < 15) recheckRejectedSearches(database)
-  if (currentSchemaVersion < 22) resetAiSlowedLaneGaps(database)
+  if (currentSchemaVersion < 22) removeAiTimeFromPacing(database)
   if (currentSchemaVersion < LOCAL_DB_SCHEMA_VERSION) {
     database.pragma(`user_version = ${LOCAL_DB_SCHEMA_VERSION}`)
   }
