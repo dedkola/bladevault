@@ -3,13 +3,18 @@
    Price Drops meanings: drop green = on sale, stock amber = stock news. */
 [data-wishlist] {
   container: wishlist / inline-size;
+  width: 100%;
+}
+/* The store menu opens outside the page's element. */
+[data-wishlist],
+[data-wishlist-store-menu] {
   --wl-sale: var(--price-drop, #2f7d46);
+  --wl-good-text: var(--wl-sale);
   --wl-stock: var(--price-stock, #a16207);
   --wl-neutral: var(--price-neutral, #9a958b);
   --wl-up: var(--destructive, #b4232a);
   --wl-low: var(--wl-sale);
   --wl-save: var(--bladevault-gold, var(--primary));
-  width: 100%;
 }
 
 [data-wishlist] [data-wishlist-signal] {
@@ -559,20 +564,28 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
   border-radius: 50%;
   background: var(--wl-dot, var(--wl-neutral));
 }
-/* brand tabs, on the right of the first group header */
-[data-wishlist-brand-tabs] {
+/* store picker and brand tabs, on the right of the first group header */
+[data-wishlist-tools] {
   display: flex;
   align-self: center;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   max-width: 100%;
   margin-left: auto;
+}
+[data-wishlist-brand-tabs] {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
 [data-wishlist-brand-tabs]::-webkit-scrollbar {
   display: none;
 }
-[data-wishlist-brand-tab] {
+[data-wishlist-brand-tab],
+[data-wishlist-store-pick] {
   display: inline-flex;
   flex: none;
   align-items: baseline;
@@ -588,16 +601,28 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
   white-space: nowrap;
   cursor: pointer;
 }
-[data-wishlist-brand-tab]:hover {
+[data-wishlist-store-pick] {
+  align-items: center;
+}
+[data-wishlist-store-pick] [data-wishlist-store-dot] {
+  margin-right: 0;
+}
+[data-wishlist-brand-tab]:hover,
+[data-wishlist-store-pick]:is(:hover, [data-popup-open]) {
   color: var(--foreground);
   background: var(--accent);
 }
-[data-wishlist-brand-tab][aria-selected='true'] {
+[data-wishlist-brand-tab][aria-selected='true'],
+[data-wishlist-store-pick][data-active] {
   border-color: var(--foreground);
   background: var(--foreground);
   color: var(--background);
 }
-[data-wishlist-brand-tab][aria-selected='true'] [data-wishlist-sub] {
+:is(
+    [data-wishlist-brand-tab][aria-selected='true'],
+    [data-wishlist-store-pick][data-active]
+  )
+  [data-wishlist-sub] {
   color: inherit;
   opacity: 0.7;
 }
@@ -609,6 +634,72 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
 [data-wishlist] [data-wishlist-brand-tab][aria-selected='true']:focus-visible {
   outline-color: var(--background);
   outline-offset: -4px;
+}
+/* The picker's list: store, knives in stock, extra over the best prices. */
+[data-wishlist-store-menu-head],
+[data-wishlist-store-option] {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 54px 76px;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 9px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+[data-wishlist-store-menu-head] {
+  padding-block: 5px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+[data-wishlist-store-option] {
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+}
+[data-wishlist-store-option][data-checked] {
+  background: color-mix(in srgb, var(--primary) 11%, transparent);
+  font-weight: 600;
+}
+[data-wishlist-store-option][data-highlighted] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+/* Arrow keys and Tab need more than the hover tint. */
+[data-wishlist-store-option]:focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
+  outline-offset: -2px;
+}
+[data-wishlist-store-menu-head] > :nth-child(n + 3),
+[data-wishlist-store-option] > :nth-child(n + 3) {
+  text-align: right;
+}
+[data-wishlist-store-option] > [data-extra] {
+  color: var(--muted-foreground);
+}
+[data-wishlist-store-option]:is([data-highlighted], [data-checked])
+  > [data-extra=''] {
+  color: color-mix(in srgb, var(--muted-foreground) 60%, var(--foreground));
+}
+[data-wishlist-store-option] > [data-extra='none'] {
+  color: color-mix(in srgb, var(--wl-good-text) 85%, var(--foreground));
+}
+/* The chosen brand has nothing at the chosen store. */
+[data-wishlist-none] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0 2px 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+[data-wishlist-group='here'] {
+  --wl-dot: var(--wl-sale);
+}
+[data-wishlist-group='elsewhere'] {
+  --wl-dot: var(--wl-stock);
 }
 [data-wishlist-group='sale'] {
   --wl-dot: var(--wl-sale);
@@ -631,13 +722,58 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
 [data-wishlist-row] {
   display: grid;
   grid-template-columns:
-    60px minmax(240px, 310px) 150px minmax(270px, 310px)
-    minmax(260px, 1fr);
+    var(--wl-lead, 60px) minmax(240px, 310px) var(--wl-price, 150px)
+    minmax(270px, 310px) minmax(260px, 1fr);
   gap: 20px;
   align-items: center;
   padding: 12px 16px;
   border-top: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
+}
+/* Ordering from one store: a checkbox before the photo, and room for
+   "+$4.00 over Amazon" under the price. */
+[data-ticks] [data-wishlist-row] {
+  --wl-lead: 90px;
+  --wl-price: 170px;
+}
+[data-wishlist-lead] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+[data-wishlist] [data-wishlist-tick] {
+  width: 18px;
+  height: 18px;
+  background: var(--card);
+  border-color: color-mix(in srgb, var(--foreground) 55%, transparent);
+}
+[data-wishlist] [data-wishlist-tick]:focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
+  outline-offset: 2px;
+  box-shadow: none;
+}
+[data-wishlist] [data-wishlist-tick][data-checked] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+[data-wishlist-row][data-ticked] {
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+[data-wishlist] [data-ticked] [data-wishlist-spark-chip='flat'] {
+  color: color-mix(in srgb, var(--muted-foreground) 60%, var(--foreground));
+}
+[data-wishlist] [data-wishlist-order-extra] {
+  color: color-mix(in srgb, var(--wl-good-text) 85%, var(--foreground));
+  font-size: 12px;
+  font-weight: 600;
+}
+[data-wishlist] [data-wishlist-order-extra][data-extra] {
+  color: color-mix(in srgb, var(--wl-stock) 88%, var(--foreground));
+}
+[data-wishlist-best-stores] li[data-picked] > * {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--foreground) 30%, transparent);
 }
 [data-wishlist-row]:first-child {
   border-top: 0;
@@ -660,6 +796,103 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
 [data-wishlist-row-trend] {
   min-width: 0;
 }
+/* "Not in this order: 13 sold out" */
+[data-wishlist-left-out] {
+  margin: 0 2px 14px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  line-height: 19px;
+}
+[data-wishlist-left-out] summary {
+  width: fit-content;
+  border-radius: 3px;
+  cursor: pointer;
+}
+[data-wishlist-left-out] summary:hover {
+  color: var(--foreground);
+}
+[data-wishlist-left-out] summary:focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
+  outline-offset: 2px;
+}
+[data-wishlist-left-out] ul {
+  margin: 6px 0 0 16px;
+  list-style: disc;
+}
+
+/* What the order costs, in view while the list scrolls. */
+[data-wishlist] {
+  --wl-bar-bottom: 14px;
+}
+[data-wishlist-order-bar] {
+  position: sticky;
+  z-index: 15;
+  bottom: var(--wl-bar-bottom);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+  margin-top: 6px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+  border-radius: calc(var(--radius, 0.625rem) + 4px);
+  background: var(--popover);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 14%);
+  color: var(--popover-foreground);
+  font-variant-numeric: tabular-nums;
+}
+[data-wishlist-order-bar]:focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
+  outline-offset: 2px;
+}
+[data-wishlist-order-store] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 650;
+}
+[data-wishlist-order-total] {
+  margin-left: auto;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+[data-wishlist-order-bar] [data-wishlist-order-extra] {
+  font-size: 13px;
+  line-height: 18px;
+}
+/* Tab stops scroll into view above the bar, also when it wraps. */
+[data-wishlist]:has([data-wishlist-order-bar])
+  :focus-visible:not([data-wishlist-order-bar], [data-wishlist-order-bar] *) {
+  scroll-margin-bottom: calc(var(--wl-bar-bottom) + 150px);
+}
+/* Classic and Alloy keep a footer over the bottom of the page. Atrium's page
+   already ends above its dock. */
+html:not([data-theme-style='modern']) [data-wishlist] {
+  --wl-bar-bottom: 46px;
+}
+html[data-theme-variant='atrium'] [data-wishlist] {
+  --wl-bar-bottom: 0px;
+}
+/* The Undo note after removing a knife sits above the bar. */
+html:has([data-wishlist-order-bar]) [data-undo-toast] {
+  bottom: 128px;
+}
+html[data-theme-variant='atrium']:has([data-wishlist-order-bar])
+  [data-undo-toast] {
+  bottom: 226px;
+}
+@media (max-width: 1100px) {
+  html:has([data-wishlist-order-bar]) [data-undo-toast] {
+    bottom: 188px;
+  }
+  html[data-theme-variant='atrium']:has([data-wishlist-order-bar])
+    [data-undo-toast] {
+    bottom: 276px;
+  }
+}
+
 /* Widths follow the page column, not the window, so the sidebar counts.
    Deal cards put the photo on top. */
 @container wishlist (max-width: 1180px) {
@@ -698,7 +931,9 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
    then stores and chart. */
 @container wishlist (max-width: 1180px) or (min-width: 2000px) {
   [data-wishlist-row] {
-    grid-template-columns: 60px minmax(240px, 310px) minmax(0, 1fr) 150px;
+    grid-template-columns:
+      var(--wl-lead, 60px) minmax(240px, 310px) minmax(0, 1fr)
+      var(--wl-price, 150px);
     row-gap: 10px;
   }
   [data-wishlist-row-info] {
@@ -732,7 +967,7 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
     height: 72px;
   }
   [data-wishlist-row] {
-    grid-template-columns: 60px minmax(0, 1fr) auto;
+    grid-template-columns: var(--wl-lead, 60px) minmax(0, 1fr) auto;
   }
   [data-wishlist-row-info] {
     grid-column: 2;
@@ -760,6 +995,25 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
     grid-template-columns: 52px minmax(0, 1fr);
     align-items: start;
   }
+  [data-wishlist-lead] {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+  }
+  [data-wishlist-tools] {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+  [data-wishlist-order-bar] {
+    gap: 2px 14px;
+    padding: 10px 13px;
+  }
+  [data-wishlist-order-total] {
+    font-size: 19px;
+  }
+  [data-wishlist-order-hint] {
+    display: none;
+  }
   [data-wishlist-row-info],
   [data-wishlist-row-price],
   [data-wishlist-row-stores],
@@ -786,9 +1040,11 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
   font-weight: 650;
 }
 
-/* Classic has no green: sale pills, chips, charts and cards take its gold,
-   and the savings amount its deep title brown. */
-html[data-theme-style='classic'] [data-wishlist] {
+/* Classic has no green: sale pills, chips, charts and cards take its gold.
+   The savings amount and small "best price" text take its deep title brown. */
+html[data-theme-style='classic']
+  :is([data-wishlist], [data-wishlist-store-menu]) {
   --wl-sale: var(--primary);
+  --wl-good-text: var(--bladevault-title);
   --wl-save: var(--bladevault-title);
 }

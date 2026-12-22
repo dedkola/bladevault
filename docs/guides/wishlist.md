@@ -49,7 +49,7 @@ From top to bottom the page shows:
 | **Out of stock**       | No store you monitor has the knife in stock; BladeVault watches for a restock.  |
 | **No store price yet** | No store shows a price: the knife has no store link yet, or none has been read. |
 
-With knives from two or more brands, brand tabs above the first group filter the page by brand.
+With knives from two or more brands, brand tabs above the first group filter the page by brand. The **Any store** menu beside them plans [an order from one store](#order-from-one-store).
 
 ### What changed since your last visit
 
@@ -59,6 +59,19 @@ The strip at the top of the page compares each knife's best in-stock price now w
 - The strip clears itself. A new visit starts when you open the page after more than an hour away, so the news stays while you come and go.
 - When nothing changed, the strip is one line. Select **Last 7 days** there to see the changes of the past week.
 - The time of your last visit is kept in your vault, so it is shared by every device that opens the same BladeVault server.
+
+### Order from one store
+
+To see what you could buy in a single order, open **Any store** above the first group and choose a store. The menu lists the stores that have your Wishlist knives in stock, with how many each has and how much more they cost there than at their best prices.
+
+With a store chosen:
+
+- The page lists only the knives that store has in stock, at its price: first **Best price here**, then **Cheaper elsewhere**, where each row says how much more the store asks and which store is cheapest. **Summary**, **Best deals** and the brand tabs follow the store too.
+- A bar at the bottom shows what the knives cost together and how much that is over buying each one at its best price. It says how many of those prices are older than three days, so you can check them before you order. A knife priced in another currency than the rest of the list stays on the page but not in the total, and the bar says so.
+- Tick knives to count only those. With nothing ticked, the bar counts every knife on the page. **Clear** removes the ticks, and so does choosing another store.
+- **Not in this order** under the list names the knives left out: for example those that are sold out there, have no price now, or are sold only as another variant.
+
+BladeVault doesn't know shipping or tax, so the total leaves them out. Choose **Any store** to go back to the full list.
 
 ### One Wishlist row
 

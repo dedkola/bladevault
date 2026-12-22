@@ -7,7 +7,6 @@ import {
   useEffectEvent,
   useMemo,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from 'react'
 import Link from 'next/link'
@@ -42,7 +41,6 @@ import { RowPriceChart } from '@/components/price-drops/row-price-chart'
 import {
   cachedRowChartStores,
   rowChartDirection,
-  storeColor,
   type RowChartStore,
 } from '@/components/price-drops/row-price-chart-model'
 import { useMinuteClock } from '@/components/price-drops/price-ui'
@@ -52,7 +50,14 @@ import { useWishlist } from '@/components/providers/wishlist-provider'
 import { MarkBoughtDialog } from '@/components/wishlist/mark-bought-dialog'
 import { PlannedPurchaseHint } from '@/components/wishlist/planned-purchase-hint'
 import { WishlistNewsStrip } from '@/components/wishlist/wishlist-news'
+import {
+  LeftOutKnives,
+  OrderBar,
+  StoreDot,
+  StorePicker,
+} from '@/components/wishlist/wishlist-store-order'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -68,6 +73,7 @@ import {
   type KnifeMarketSummary,
 } from '@/lib/market-status'
 import { parseStoredPrice, toMinorUnits } from '@/lib/price-monitor/money'
+import type { KnifeStoreEntry } from '@/lib/price-monitor/shared'
 import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import {
   WISHLIST_DEAL_LABELS,
@@ -89,6 +95,12 @@ import {
   type WishlistStorePrice,
   type WishlistTrend,
 } from '@/lib/wishlist'
+import {
+  leftOutReason,
+  orderStores,
+  storeOrder,
+  storePriceFor,
+} from '@/lib/wishlist-order'
 import {
   knifeSpecLine,
   ownedByModel,
@@ -120,6 +132,10 @@ type Row = {
   owned: Knife[]
   /** What this one would add to them: "first in S35VN". */
   novelty: string
+  /** Stores selling it now in `currency`, cheapest first. */
+  prices: WishlistStorePrice[]
+  /** Set by `atStore`: the row shows this store's price, not the best one. */
+  pick?: { price: WishlistStorePrice; best: WishlistStorePrice; base: Row }
 }
 
 const DEFAULT_CURRENCY = 'USD'
@@ -130,6 +146,7 @@ function buildRow(
   summary: KnifeMarketSummary | undefined,
   trend: WishlistTrend | undefined,
   owned: Knife[],
+  stores: readonly KnifeStoreEntry[] | undefined,
 ): Row {
   let priceMinor: number | null = null,
     currency: string | null = null,
@@ -182,7 +199,42 @@ function buildRow(
     }),
     owned,
     novelty: versionNovelty(knife, owned),
+    prices: wishlistStorePrices(stores, currency),
   }
+}
+
+/**
+ * The row as an order from one store: its price, discount and deal are that
+ * store's. The 90-day range stays the one of the best prices, and so does
+ * the chart, which draws `pick.base`.
+ */
+function atStore(base: Row, price: WishlistStorePrice): Row {
+  const best = base.prices[0]
+  const vsRegular = priceChange(price.priceMinor, base.regularMinor)
+  return {
+    ...base,
+    pick: { price, best, base },
+    // Drops and restocks are news about the best price.
+    summary:
+      base.summary && price.priceMinor > best.priceMinor
+        ? { ...base.summary, droppedAt: null, restockedAt: null }
+        : base.summary,
+    priceMinor: price.priceMinor,
+    live: true,
+    vsRegular,
+    rangePos: rangePosition(price.priceMinor, base.rangeLow, base.rangeHigh),
+    deal: wishlistDeal({ live: true, outOfStock: false, vsRegular }),
+  }
+}
+
+/** The knives `store` sells now, at its prices; all rows when it has none. */
+function rowsAtStore(rows: Row[], store: string | null): Row[] {
+  if (store === null) return rows
+  const sold = rows.flatMap((row) => {
+    const price = storePriceFor(row, store)
+    return price ? [atStore(row, price)] : []
+  })
+  return sold.length ? sold : rows
 }
 
 /** Biggest discount first, then closest to the 90-day low, then newest. */
@@ -213,6 +265,11 @@ function pct(value: number): string {
 
 function knifeTitle(knife: Knife) {
   return [knife.brand, knife.name].filter(Boolean).join(' ')
+}
+
+/** "Benchmade Bugout, 535 · S30V", which names one version. */
+function orderTitle(knife: Knife) {
+  return [knifeTitle(knife), knifeSpecLine(knife)].filter(Boolean).join(', ')
 }
 
 /** "A4502 · 154CM · Titanium · Stonewash", which tells versions apart. */
@@ -704,10 +761,13 @@ function BestStores({ row }: { row: Row }) {
   const { stores } = useWishlist()
   const now = useMinuteClock()
   const entries = stores[row.knife.id]
-  const prices = wishlistStorePrices(entries, row.currency)
+  const { prices } = row
   const gone = wishlistGonePrices(entries, row.live ? row.currency : null)
   const best = prices[0]?.priceMinor
   const shown = prices.slice(0, BEST_STORES)
+  // The store being ordered from takes the last line when it is not cheap.
+  const picked = prices.find((price) => price.key === row.pick?.price.key)
+  if (picked && !shown.includes(picked)) shown[BEST_STORES - 1] = picked
   const listed = shown.length + gone.length
   const more = (entries?.length ?? listed) - listed
   const storeLine = (price: WishlistStorePrice, isGone: boolean) => {
@@ -717,16 +777,7 @@ function BestStores({ row }: { row: Row }) {
     const content = (
       <>
         <span data-wishlist-store-name>
-          <i
-            data-wishlist-store-dot
-            aria-hidden
-            style={
-              {
-                '--store-light': storeColor(price.key),
-                '--store-dark': storeColor(price.key, true),
-              } as CSSProperties
-            }
-          />
+          <StoreDot storeKey={price.key} />
           <span>{price.label}</span>
           <ArrowUpRight aria-hidden className="size-3 shrink-0" />
         </span>
@@ -746,6 +797,7 @@ function BestStores({ row }: { row: Row }) {
         key={price.key}
         data-best={(!isGone && !diff) || undefined}
         data-gone={isGone || undefined}
+        data-picked={price.key === picked?.key || undefined}
       >
         {url ? (
           <a
@@ -826,6 +878,20 @@ function PriceNote({ row }: { row: Row }) {
   if (row.deal === 'above')
     return <>regular {money(row.regularMinor, row.currency)}</>
   return <>regular price</>
+}
+
+/** Under the price while ordering from one store: "+$4.00 over Amazon". */
+function BestPriceGap({ row }: { row: Row }) {
+  if (!row.pick) return null
+  const { price, best } = row.pick
+  const extra = price.priceMinor - best.priceMinor
+  return (
+    <span data-wishlist-order-extra data-extra={extra > 0 || undefined}>
+      {extra > 0
+        ? `+${money(extra, row.currency)} over ${best.label}`
+        : 'best price'}
+    </span>
+  )
 }
 
 function PriceDetailsLink({ row }: { row: Row }) {
@@ -918,38 +984,97 @@ function RemoveButton({ row }: { row: Row }) {
   )
 }
 
-/* ---------- grouped by deal ---------- */
+/* ---------- groups ---------- */
 
-function DealGroups({ rows, tabs }: { rows: Row[]; tabs?: ReactNode }) {
-  // The brand tabs ride on the first group that actually renders.
-  const firstDeal = WISHLIST_DEALS.find((deal) =>
-    rows.some((row) => row.deal === deal),
-  )
+type RowGroup = { key: string; title: string; hint: string; rows: Row[] }
+
+function dealGroups(rows: Row[]): RowGroup[] {
+  return WISHLIST_DEALS.map((deal) => ({
+    key: deal,
+    ...WISHLIST_DEAL_LABELS[deal],
+    rows: rows.filter((row) => row.deal === deal),
+  }))
+}
+
+/** For an order from one store: which knives are worth buying there. */
+function orderGroups(rows: Row[], storeLabel: string): RowGroup[] {
+  const dearer = (row: Row) =>
+    row.pick !== undefined &&
+    row.pick.price.priceMinor > row.pick.best.priceMinor
+  return [
+    {
+      key: 'here',
+      title: 'Best price here',
+      hint: `No store is cheaper than ${storeLabel}`,
+      rows: rows.filter((row) => !dearer(row)),
+    },
+    {
+      key: 'elsewhere',
+      title: 'Cheaper elsewhere',
+      hint: 'Another store has a lower price',
+      rows: rows.filter(dearer),
+    },
+  ]
+}
+
+/**
+ * The rows in their groups; empty groups are left out and `tools` (the store
+ * picker and brand tabs) ride on the first one. With `onTick`, each row has
+ * a checkbox that adds it to the order.
+ */
+function RowGroups({
+  groups,
+  tools,
+  ticked,
+  onTick,
+}: {
+  groups: RowGroup[]
+  tools?: ReactNode
+  ticked: ReadonlySet<string>
+  onTick?: (knifeId: string, ticked: boolean) => void
+}) {
+  const filled = groups.filter((group) => group.rows.length)
   return (
-    <div data-wishlist-groups>
-      {WISHLIST_DEALS.map((deal) => {
-        const groupRows = rows
-          .filter((row) => row.deal === deal)
-          .sort(compareDeals)
-        if (!groupRows.length) return null
-        const { title, hint } = WISHLIST_DEAL_LABELS[deal]
+    <div data-wishlist-groups data-ticks={onTick ? true : undefined}>
+      {filled.map(({ key, title, hint, rows }, index) => {
+        const groupRows = [...rows].sort(compareDeals)
         return (
+          // Keyed by place: the tools in the first header keep their focus
+          // when a filter changes which group comes first.
           <section
-            key={deal}
-            data-wishlist-group={deal}
-            aria-labelledby={`wishlist-group-${deal}`}
+            key={index}
+            data-wishlist-group={key}
+            aria-labelledby={`wishlist-group-${key}`}
           >
             <header>
-              <h2 id={`wishlist-group-${deal}`}>{title}</h2>
+              <h2 id={`wishlist-group-${key}`}>{title}</h2>
               <span data-wishlist-sub>
                 {hint} · {groupRows.length}
               </span>
-              {deal === firstDeal && tabs}
+              {index === 0 && tools}
             </header>
             <ul data-wishlist-list>
               {groupRows.map((row) => (
-                <li key={row.knife.id} data-wishlist-row>
-                  <Thumb knife={row.knife} size="sm" />
+                <li
+                  key={row.knife.id}
+                  data-wishlist-row
+                  data-ticked={ticked.has(row.knife.id) || undefined}
+                >
+                  {onTick ? (
+                    <div data-wishlist-lead>
+                      <Checkbox
+                        data-wishlist-tick
+                        checked={ticked.has(row.knife.id)}
+                        onCheckedChange={(checked) =>
+                          onTick(row.knife.id, checked)
+                        }
+                        aria-label={`Order ${orderTitle(row.knife)}`}
+                      />
+                      <Thumb knife={row.knife} size="sm" />
+                    </div>
+                  ) : (
+                    <Thumb knife={row.knife} size="sm" />
+                  )}
                   <div data-wishlist-row-info className="min-w-0">
                     <div data-wishlist-title-line>
                       <Link
@@ -974,6 +1099,7 @@ function DealGroups({ rows, tabs }: { rows: Row[]; tabs?: ReactNode }) {
                   </div>
                   <div data-wishlist-row-price>
                     <b>{money(row.priceMinor, row.currency)}</b>
+                    <BestPriceGap row={row} />
                     <span data-wishlist-sub>
                       <PriceNote row={row} />
                     </span>
@@ -983,7 +1109,7 @@ function DealGroups({ rows, tabs }: { rows: Row[]; tabs?: ReactNode }) {
                     <BestStores row={row} />
                   </div>
                   <div data-wishlist-row-trend>
-                    <Sparkline row={row} />
+                    <Sparkline row={row.pick?.base ?? row} />
                   </div>
                 </li>
               ))}
@@ -1006,10 +1132,10 @@ function brandKey(knife: Knife): string {
   return knife.brand?.trim() || NO_BRAND
 }
 
-/** Brands present in the wishlist, most knives first. */
-function wishlistBrands(rows: Row[]): BrandTab[] {
-  const counts = new Map<string, number>()
-  for (const row of rows) {
+/** Brands of the wishlist with their knives among `shown`, most first. */
+function wishlistBrands(rows: Row[], shown: Row[]): BrandTab[] {
+  const counts = new Map(rows.map((row) => [brandKey(row.knife), 0]))
+  for (const row of shown) {
     const key = brandKey(row.knife)
     counts.set(key, (counts.get(key) ?? 0) + 1)
   }
@@ -1039,7 +1165,11 @@ function BrandTabs({
   onChange: (brand: string | null) => void
 }) {
   if (brands.length < 2) return null
-  const tabs = [{ key: null, label: 'All', count: total }, ...brands]
+  const tabs = [
+    { key: null, label: 'All', count: total },
+    // The chosen store may have none of a brand.
+    ...brands.filter((tab) => tab.count > 0 || tab.key === active),
+  ]
   return (
     <div
       role="tablist"
@@ -1127,7 +1257,6 @@ const DEAL_EYEBROWS = ['Best deal right now', '2nd best deal', '3rd best deal']
 
 /** The biggest discounts as compact cards; each opens the knife's prices. */
 function BestDeals({ rows }: { rows: Row[] }) {
-  const { stores } = useWishlist()
   const now = useMinuteClock()
   const best = rows
     .filter((row) => row.deal === 'sale' && row.regularMinor !== null)
@@ -1140,7 +1269,7 @@ function BestDeals({ rows }: { rows: Row[] }) {
         const title = knifeTitle(row.knife)
         const price = money(row.priceMinor, row.currency)
         const specs = knifeSpecLine(row.knife)
-        const store = wishlistStorePrices(stores[row.knife.id], row.currency)[0]
+        const store = row.pick?.price ?? row.prices[0]
         const seen = store?.seenAt
           ? ` at ${store.label}, seen ${relativeTime(store.seenAt, now)}${store.queued ? ', checking now' : ''}`
           : ''
@@ -1369,7 +1498,7 @@ function useQueuedChecks() {
 export function WishlistView() {
   const { knives, isLoading: knivesLoading } = useKnives()
   const { byId } = useMarket()
-  const { available, items, trends, loading, error } = useWishlist()
+  const { available, items, trends, stores, loading, error } = useWishlist()
   // Reloads with the wishlist's own trends (after a check or an edit).
   const sourceTrends = useSourceTrends(available ? trends : null)
   useQueuedChecks()
@@ -1388,25 +1517,66 @@ export function WishlistView() {
               byId.get(knife.id),
               trends[knife.id],
               ownedVersions(knife, owned),
+              stores[knife.id],
             ),
           ]
         : []
     })
-  }, [items, knives, byId, trends])
+  }, [items, knives, byId, trends, stores])
   const currency = useMemo(() => mostCommonCurrency(rows), [rows])
   const [brand, setBrand] = useState<string | null>(null)
-  const brands = useMemo(() => wishlistBrands(rows), [rows])
+  const [store, setStore] = useState<string | null>(null)
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const allStores = useMemo(() => orderStores(rows, currency), [rows, currency])
+  // A store that sells none of the knives any more falls back to any store.
+  const picked = allStores.find(({ key }) => key === store) ?? null
+  const storeRows = useMemo(() => rowsAtStore(rows, store), [rows, store])
+  const brands = useMemo(
+    () => wishlistBrands(rows, storeRows),
+    [rows, storeRows],
+  )
   // A brand whose last knife left the wishlist falls back to All.
   const activeBrand =
     brand !== null && brands.length > 1 && brands.some((b) => b.key === brand)
       ? brand
       : null
-  const visibleRows = useMemo(
-    () =>
-      activeBrand === null
-        ? rows
-        : rows.filter((row) => brandKey(row.knife) === activeBrand),
-    [rows, activeBrand],
+  const inBrand = (row: Row) =>
+    activeBrand === null || brandKey(row.knife) === activeBrand
+  const visibleRows = storeRows.filter(inBrand)
+  const tickedRows = visibleRows.filter((row) => ticked.has(row.knife.id))
+  // Nothing ticked orders everything the store has.
+  const ordered = tickedRows.length ? tickedRows : visibleRows
+  const tick = (knifeId: string, checked: boolean) =>
+    setTicked((current) => {
+      const next = new Set(current)
+      if (checked) next.add(knifeId)
+      else next.delete(knifeId)
+      return next
+    })
+
+  const tools = (
+    <div data-wishlist-tools>
+      <StorePicker
+        stores={orderStores(rows.filter(inBrand), currency)}
+        active={
+          picked && {
+            ...picked,
+            ...storeOrder(visibleRows, picked.key, currency),
+          }
+        }
+        currency={currency}
+        onChange={(key) => {
+          setStore(key)
+          setTicked(new Set())
+        }}
+      />
+      <BrandTabs
+        brands={brands}
+        total={storeRows.length}
+        active={activeBrand}
+        onChange={setBrand}
+      />
+    </div>
   )
 
   const header = (
@@ -1471,17 +1641,48 @@ export function WishlistView() {
             <WishlistNewsStrip knives={visibleRows.map((row) => row.knife)} />
             <Summary rows={visibleRows} currency={currency} />
             <BestDeals rows={visibleRows} />
-            <DealGroups
-              rows={visibleRows}
-              tabs={
-                <BrandTabs
-                  brands={brands}
-                  total={rows.length}
-                  active={activeBrand}
-                  onChange={setBrand}
-                />
-              }
-            />
+            {visibleRows.length ? (
+              <RowGroups
+                groups={
+                  picked
+                    ? orderGroups(visibleRows, picked.label)
+                    : dealGroups(visibleRows)
+                }
+                tools={tools}
+                ticked={ticked}
+                onTick={picked ? tick : undefined}
+              />
+            ) : (
+              <div data-wishlist-none>
+                <p>{picked?.label} sells none of these knives now.</p>
+                {tools}
+              </div>
+            )}
+            {picked && (
+              <LeftOutKnives
+                knives={rows.filter(inBrand).flatMap((row) => {
+                  if (storePriceFor(row, picked.key)) return []
+                  const { knife } = row
+                  const reason = leftOutReason(stores[knife.id], picked.key)
+                  return reason
+                    ? [{ id: knife.id, title: orderTitle(knife), reason }]
+                    : []
+                })}
+              />
+            )}
+            {picked && visibleRows.length > 0 && (
+              <OrderBar
+                store={picked}
+                order={storeOrder(ordered, picked.key, currency)}
+                prices={ordered.flatMap((row) =>
+                  row.pick && row.currency === currency ? [row.pick.price] : [],
+                )}
+                currency={currency}
+                listed={visibleRows.length}
+                ticked={tickedRows.length}
+                onClear={() => setTicked(new Set())}
+              />
+            )}
           </>
         )}
         <AddKnivesDialog open={adding} onOpenChange={setAdding} />
