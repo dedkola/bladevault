@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useState,
   type CSSProperties,
@@ -16,6 +17,7 @@ import {
   ChartLine,
   Heart,
   Plus,
+  RefreshCw,
   ShoppingBag,
   X,
 } from 'lucide-react'
@@ -27,6 +29,7 @@ import {
   knifeStoresLabel,
 } from '@/components/price-drops/knife-stores-list'
 import {
+  durationLabel,
   money,
   relativeTime,
   wholeMoney,
@@ -60,15 +63,20 @@ import {
 import { Input } from '@/components/ui/input'
 import { getImageUrl, type Knife } from '@/lib/data'
 import { getSafeExternalUrl } from '@/lib/external-url'
-import { type KnifeMarketSummary } from '@/lib/market-status'
+import {
+  announcePriceDataUpdated,
+  type KnifeMarketSummary,
+} from '@/lib/market-status'
 import { parseStoredPrice, toMinorUnits } from '@/lib/price-monitor/money'
 import { revealFocusedItem } from '@/lib/reveal-focused-item'
 import {
   WISHLIST_DEAL_LABELS,
   WISHLIST_DEALS,
+  isOldPrice,
   priceChange,
   rangePosition,
   wishlistDeal,
+  wishlistGonePrices,
   wishlistMoves,
   wishlistStorePrices,
   wishlistDayTicks,
@@ -78,8 +86,15 @@ import {
   type WishlistDeal,
   type WishlistItem,
   type WishlistMove,
+  type WishlistStorePrice,
   type WishlistTrend,
 } from '@/lib/wishlist'
+import {
+  knifeSpecLine,
+  ownedByModel,
+  ownedVersions,
+  versionNovelty,
+} from '@/lib/wishlist-variants'
 import './wishlist.css'
 
 type Row = {
@@ -101,6 +116,10 @@ type Row = {
   /** Where today's price sits in that range, 0 = low, 1 = high. */
   rangePos: number | null
   deal: WishlistDeal
+  /** Other versions of the model in the collection. */
+  owned: Knife[]
+  /** What this one would add to them: "first in S35VN". */
+  novelty: string
 }
 
 const DEFAULT_CURRENCY = 'USD'
@@ -110,6 +129,7 @@ function buildRow(
   knife: Knife,
   summary: KnifeMarketSummary | undefined,
   trend: WishlistTrend | undefined,
+  owned: Knife[],
 ): Row {
   let priceMinor: number | null = null,
     currency: string | null = null,
@@ -160,6 +180,8 @@ function buildRow(
       outOfStock: Boolean(summary?.outOfStock),
       vsRegular,
     }),
+    owned,
+    novelty: versionNovelty(knife, owned),
   }
 }
 
@@ -193,6 +215,12 @@ function knifeTitle(knife: Knife) {
   return [knife.brand, knife.name].filter(Boolean).join(' ')
 }
 
+/** "A4502 · 154CM · Titanium · Stonewash", which tells versions apart. */
+function SpecLine({ knife }: { knife: Knife }) {
+  const line = knifeSpecLine(knife)
+  return line ? <span data-wishlist-specs>{line}</span> : null
+}
+
 function storesLabel(sources: number) {
   return `${sources} ${sources === 1 ? 'store' : 'stores'}`
 }
@@ -216,17 +244,40 @@ function StoresButton({ row, label }: { row: Row; label?: string }) {
     )
   const storesText = knifeStoresLabel(entries)
   return (
+    <RowPopover
+      trigger={label ?? storesText}
+      triggerLabel={
+        label
+          ? `${label} stores for ${knifeTitle(row.knife)}: show each store`
+          : `${storesText} for ${knifeTitle(row.knife)}: show each store`
+      }
+      title={`Stores for ${row.knife.name}`}
+    >
+      <KnifeStoresList entries={entries} now={now} />
+    </RowPopover>
+  )
+}
+
+/** A dotted text button in a row that opens a small list. */
+function RowPopover({
+  trigger,
+  triggerLabel,
+  title,
+  children,
+}: {
+  trigger: string
+  triggerLabel: string
+  title: string
+  children: ReactNode
+}) {
+  return (
     <Popover.Root>
       <Popover.Trigger
         type="button"
         data-wishlist-stores
-        aria-label={
-          label
-            ? `${label} stores for ${knifeTitle(row.knife)}: show each store`
-            : `${storesText} for ${knifeTitle(row.knife)}: show each store`
-        }
+        aria-label={triggerLabel}
       >
-        {label ?? storesText}
+        {trigger}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
@@ -240,9 +291,9 @@ function StoresButton({ row, label }: { row: Row; label?: string }) {
             className="max-h-[min(28rem,calc(100vh-2rem))] w-80 max-w-[calc(100vw-2rem)] overflow-auto rounded-xl border border-[var(--bladevault-line)] bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
           >
             <Popover.Title className="mb-2 text-sm font-semibold">
-              Stores for {row.knife.name}
+              {title}
             </Popover.Title>
-            <KnifeStoresList entries={entries} now={now} />
+            {children}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -250,9 +301,42 @@ function StoresButton({ row, label }: { row: Row; label?: string }) {
   )
 }
 
+/**
+ * "You own 3, first in S35VN": the versions of this model already in the
+ * collection, with their photos, and what this one would add.
+ */
+function OwnedVersions({ row }: { row: Row }) {
+  const { owned, novelty, knife } = row
+  if (!owned.length) return null
+  return (
+    <>
+      {' · '}
+      <RowPopover
+        trigger={`You own ${owned.length}`}
+        triggerLabel={`You own ${owned.length} of ${knifeTitle(knife)}: show ${owned.length === 1 ? 'it' : 'them'}`}
+        title={`${knifeTitle(knife)} you own`}
+      >
+        <ul data-wishlist-owned>
+          {owned.map((other) => (
+            <li key={other.id}>
+              <Link href={`/collection/${encodeURIComponent(other.id)}`}>
+                <Thumb knife={other} size="xs" />
+                <span>
+                  {knifeSpecLine(other, { finish: false }) || other.name}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </RowPopover>
+      {novelty && `, ${novelty}`}
+    </>
+  )
+}
+
 /* ---------- small pieces ---------- */
 
-function Thumb({ knife, size }: { knife: Knife; size: 'sm' | 'md' | 'lg' }) {
+function Thumb({ knife, size }: { knife: Knife; size: 'xs' | 'sm' | 'lg' }) {
   const image = knife.images[0]
   return (
     <span data-wishlist-thumb={size} data-photo-stage>
@@ -410,7 +494,12 @@ function Sparkline({ row }: { row: Row }) {
   const moves = wishlistMoves(trend)
   const change = moves.at(-1)
   const current = trend.steps[trend.steps.length - 1].price
-  const stockNote = current === null ? ', out of stock now' : ''
+  const stockNote =
+    current !== null
+      ? ''
+      : row.summary?.outOfStock
+        ? ', out of stock now'
+        : ', no price now'
   const net = priced.length
     ? priced[priced.length - 1].price - priced[0].price
     : 0
@@ -503,75 +592,205 @@ function Sparkline({ row }: { row: Row }) {
   )
 }
 
+/** "4 d", "37 h", "12 min", or "now" in the first minute. */
+function ageLabel(seenAt: string, now: number): string {
+  const age = now - Date.parse(seenAt)
+  return age < 60_000 ? 'now' : durationLabel(age)
+}
+
+/** "4 d ago", or "just now" in the first minute. */
+function agoLabel(seenAt: string, now: number): string {
+  const label = ageLabel(seenAt, now)
+  return label === 'now' ? 'just now' : `${label} ago`
+}
+
+/** How long ago the store showed its price; brown once that is old. */
+function StoreAge({ price, now }: { price: WishlistStorePrice; now: number }) {
+  if (!price.seenAt) return <span data-wishlist-store-age />
+  return (
+    <span
+      data-wishlist-store-age
+      data-old={isOldPrice(price.seenAt, now) || undefined}
+      title={`Price seen ${relativeTime(price.seenAt, now)}`}
+    >
+      <span aria-hidden>{ageLabel(price.seenAt, now)}</span>
+      <span className="sr-only">
+        price seen {relativeTime(price.seenAt, now)}
+        {price.queued && ', waiting for a new check'}
+      </span>
+    </span>
+  )
+}
+
+/**
+ * Checks every store of the knife now. Stores are asked at their own pace,
+ * so the count goes down and the prices update as each one answers.
+ */
+function CheckNowButton({ row }: { row: Row }) {
+  const { stores, refresh } = useWishlist()
+  const { showFeedback } = useKnives()
+  const [starting, setStarting] = useState(false)
+  const title = knifeTitle(row.knife)
+  const sources = (stores[row.knife.id] ?? []).flatMap((entry) =>
+    entry.source ? [entry.source] : [],
+  )
+  if (!sources.length) return null
+  const queued = sources.filter((source) => source.queued).length
+  const busy = starting || queued > 0
+  const count = queued || sources.length
+  const check = async () => {
+    if (busy) return
+    setStarting(true)
+    try {
+      const response = await fetch('/api/prices/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'knife', id: row.knife.id }),
+      })
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as {
+          error?: string
+        }
+        throw new Error(data.error ?? 'Could not start the check.')
+      }
+      // The stores now read as queued, which starts `useQueuedChecks`.
+      await refresh()
+    } catch (error) {
+      showFeedback(
+        error instanceof Error ? error.message : 'Could not start the check.',
+        'error',
+      )
+    } finally {
+      setStarting(false)
+    }
+  }
+  const checking = `Checking ${count} ${count === 1 ? 'store' : 'stores'}…`
+  return (
+    <button
+      type="button"
+      data-wishlist-check
+      aria-disabled={busy || undefined}
+      aria-label={
+        busy ? `${checking} ${title}` : `Check now: every store of ${title}`
+      }
+      title={
+        busy
+          ? 'Each store is checked at its own pace'
+          : 'Check every store of this knife now'
+      }
+      onClick={() => void check()}
+    >
+      <RefreshCw
+        aria-hidden
+        className={
+          busy ? 'size-3 animate-spin motion-reduce:animate-none' : 'size-3'
+        }
+      />
+      {busy ? checking : 'Check now'}
+    </button>
+  )
+}
+
 /** How many of the cheapest stores a row lists. */
 const BEST_STORES = 3
 
 /**
  * The cheapest stores selling the knife now, each linking to its store
- * page, with the gap to the cheapest; "+N more" opens every store.
+ * page, with the gap to the cheapest and how old the price is. Stores that
+ * no longer show their price follow, crossed out; "+N more" opens every
+ * store.
  */
 function BestStores({ row }: { row: Row }) {
   const { stores } = useWishlist()
+  const now = useMinuteClock()
   const entries = stores[row.knife.id]
   const prices = wishlistStorePrices(entries, row.currency)
-  if (!prices.length)
-    return (
-      <span data-wishlist-sub>
-        {entries?.length || row.summary?.sources
-          ? 'No store has it in stock'
-          : 'Add a store link to compare'}
-      </span>
-    )
-  const best = prices[0].priceMinor
+  const gone = wishlistGonePrices(entries, row.live ? row.currency : null)
+  const best = prices[0]?.priceMinor
   const shown = prices.slice(0, BEST_STORES)
-  const more = (entries?.length ?? prices.length) - shown.length
+  const listed = shown.length + gone.length
+  const more = (entries?.length ?? listed) - listed
+  const storeLine = (price: WishlistStorePrice, isGone: boolean) => {
+    const url = getSafeExternalUrl(price.url)
+    const diff = isGone ? 0 : price.priceMinor - best
+    const amount = money(price.priceMinor, price.currency)
+    const content = (
+      <>
+        <span data-wishlist-store-name>
+          <i
+            data-wishlist-store-dot
+            aria-hidden
+            style={
+              {
+                '--store-light': storeColor(price.key),
+                '--store-dark': storeColor(price.key, true),
+              } as CSSProperties
+            }
+          />
+          <span>{price.label}</span>
+          <ArrowUpRight aria-hidden className="size-3 shrink-0" />
+        </span>
+        {isGone ? <s>{amount}</s> : <b>{amount}</b>}
+        <span data-wishlist-store-diff>
+          {isGone
+            ? 'no price'
+            : diff
+              ? `+${money(diff, row.currency)}`
+              : 'best'}
+        </span>
+        <StoreAge price={price} now={now} />
+      </>
+    )
+    return (
+      <li
+        key={price.key}
+        data-best={(!isGone && !diff) || undefined}
+        data-gone={isGone || undefined}
+      >
+        {url ? (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={
+              isGone
+                ? `${price.label} no longer shows a price`
+                : `Open ${price.label}`
+            }
+          >
+            {content}
+          </a>
+        ) : (
+          <span>{content}</span>
+        )}
+      </li>
+    )
+  }
   return (
     <div data-wishlist-best-stores>
-      <ul aria-label={`Cheapest stores for ${knifeTitle(row.knife)}`}>
-        {shown.map((price) => {
-          const url = getSafeExternalUrl(price.url)
-          const diff = price.priceMinor - best
-          const content = (
-            <>
-              <span data-wishlist-store-name>
-                <i
-                  data-wishlist-store-dot
-                  aria-hidden
-                  style={
-                    {
-                      '--store-light': storeColor(price.key),
-                      '--store-dark': storeColor(price.key, true),
-                    } as CSSProperties
-                  }
-                />
-                {price.label}
-                <ArrowUpRight aria-hidden className="size-3 shrink-0" />
-              </span>
-              <b>{money(price.priceMinor, row.currency)}</b>
-              <span data-wishlist-store-diff>
-                {diff ? `+${money(diff, row.currency)}` : 'best'}
-              </span>
-            </>
-          )
-          return (
-            <li key={price.key} data-best={!diff || undefined}>
-              {url ? (
-                <a
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={`Open ${price.label}`}
-                >
-                  {content}
-                </a>
-              ) : (
-                <span>{content}</span>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-      {more > 0 && <StoresButton row={row} label={`+${more} more`} />}
+      <div data-wishlist-stores-head>
+        <span>
+          {prices.length
+            ? 'Cheapest stores'
+            : row.summary?.outOfStock
+              ? 'No store has it in stock'
+              : entries?.length || row.summary?.sources
+                ? 'No store shows a price now'
+                : 'Add a store link to compare'}
+        </span>
+        <CheckNowButton row={row} />
+      </div>
+      {listed > 0 && (
+        <ul
+          aria-label={`${prices.length ? 'Cheapest stores' : 'Stores without a price now'} for ${knifeTitle(row.knife)}`}
+        >
+          {shown.map((price) => storeLine(price, false))}
+          {gone.map((price) => storeLine(price, true))}
+        </ul>
+      )}
+      {listed > 0 && more > 0 && (
+        <StoresButton row={row} label={`+${more} more`} />
+      )}
     </div>
   )
 }
@@ -743,9 +962,11 @@ function DealGroups({ rows, tabs }: { rows: Row[]; tabs?: ReactNode }) {
                       {row.knife.wishlistOnly && <BoughtButton row={row} />}
                       <RemoveButton row={row} />
                     </div>
-                    <span data-wishlist-sub className="block truncate">
+                    <SpecLine knife={row.knife} />
+                    <span data-wishlist-sub className="block">
                       {row.knife.brand ? `${row.knife.brand} · ` : ''}
                       <StoresButton row={row} />
+                      <OwnedVersions row={row} />
                     </span>
                     <div data-wishlist-pills>
                       <DealPills row={row} />
@@ -906,6 +1127,8 @@ const DEAL_EYEBROWS = ['Best deal right now', '2nd best deal', '3rd best deal']
 
 /** The biggest discounts as compact cards; each opens the knife's prices. */
 function BestDeals({ rows }: { rows: Row[] }) {
+  const { stores } = useWishlist()
+  const now = useMinuteClock()
   const best = rows
     .filter((row) => row.deal === 'sale' && row.regularMinor !== null)
     .sort(compareDeals)
@@ -916,17 +1139,26 @@ function BestDeals({ rows }: { rows: Row[] }) {
       {best.map((row, index) => {
         const title = knifeTitle(row.knife)
         const price = money(row.priceMinor, row.currency)
+        const specs = knifeSpecLine(row.knife)
+        const store = wishlistStorePrices(stores[row.knife.id], row.currency)[0]
+        const seen = store?.seenAt
+          ? ` at ${store.label}, seen ${relativeTime(store.seenAt, now)}${store.queued ? ', checking now' : ''}`
+          : ''
+        const owned = row.owned.length
+          ? [`You own ${row.owned.length}`, row.novelty].filter(Boolean)
+          : []
         return (
           <Link
             key={row.knife.id}
             href={`/price-drops?knife=${encodeURIComponent(row.knife.id)}`}
             data-wishlist-deal
-            aria-label={`${DEAL_EYEBROWS[index]}: ${title}, ${price}. See store prices`}
+            aria-label={`${DEAL_EYEBROWS[index]}: ${[title, specs, price].filter(Boolean).join(', ')}${seen}. ${owned.length ? `${owned.join(', ')}. ` : ''}See store prices`}
           >
             <Thumb knife={row.knife} size="lg" />
             <div className="min-w-0">
               <div data-wishlist-eyebrow>{DEAL_EYEBROWS[index]}</div>
               <h2>{title}</h2>
+              <SpecLine knife={row.knife} />
               <div data-wishlist-deal-price>
                 <span data-wishlist-big>{price}</span>
                 <s data-wishlist-sub>{money(row.regularMinor, row.currency)}</s>
@@ -940,6 +1172,18 @@ function BestDeals({ rows }: { rows: Row[] }) {
                 </span>{' '}
                 below regular price
               </div>
+              {store?.seenAt && (
+                <div
+                  data-wishlist-sub
+                  data-old={isOldPrice(store.seenAt, now) || undefined}
+                >
+                  {store.label} · {agoLabel(store.seenAt, now)}
+                  {store.queued && ' · checking…'}
+                </div>
+              )}
+              {owned.length > 0 && (
+                <div data-wishlist-sub>{owned.join(' · ')}</div>
+              )}
             </div>
           </Link>
         )
@@ -1061,20 +1305,91 @@ function AddKnivesDialog({
 
 /* ---------- page ---------- */
 
+/** How often to look whether a store finished a Check now. */
+const CHECK_POLL_MS = 4000
+
+/**
+ * While Check now requests wait for their stores, reloads the prices each
+ * time one is done. Slow stores can take many minutes, so this asks the
+ * light queue endpoint and reloads the wishlist only when it moved.
+ */
+function useQueuedChecks() {
+  const { stores, refresh } = useWishlist()
+  const waiting = useMemo(
+    () =>
+      Object.values(stores).some((entries) =>
+        entries.some((entry) => entry.source?.queued),
+      ),
+    [stores],
+  )
+  const reload = useEffectEvent(() => {
+    announcePriceDataUpdated()
+    void refresh()
+  })
+  useEffect(() => {
+    if (!waiting) return
+    const controller = new AbortController()
+    let timer = 0
+    let seen = ''
+    const poll = async () => {
+      try {
+        const response =
+          document.visibilityState === 'visible'
+            ? await fetch('/api/prices/queue', {
+                cache: 'no-store',
+                signal: controller.signal,
+              })
+            : null
+        if (response?.ok) {
+          const { queue } = (await response.json()) as {
+            queue: { lanes: Array<{ laneKey: string; manual: number }> }
+          }
+          const left = queue.lanes
+            .filter((lane) => lane.manual)
+            .map((lane) => `${lane.laneKey} ${lane.manual}`)
+            .join()
+          // Nothing left while a row still reads as queued: reload it too.
+          if (!controller.signal.aborted && (left !== seen || !left)) reload()
+          seen = left
+        }
+      } catch {
+        // The next poll retries.
+      }
+      if (!controller.signal.aborted)
+        timer = window.setTimeout(poll, CHECK_POLL_MS)
+    }
+    timer = window.setTimeout(poll, CHECK_POLL_MS)
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+    }
+  }, [waiting])
+}
+
 export function WishlistView() {
   const { knives, isLoading: knivesLoading } = useKnives()
   const { byId } = useMarket()
   const { available, items, trends, loading, error } = useWishlist()
   // Reloads with the wishlist's own trends (after a check or an edit).
   const sourceTrends = useSourceTrends(available ? trends : null)
+  useQueuedChecks()
   const [adding, setAdding] = useState(false)
 
   const rows = useMemo(() => {
     const knivesById = new Map(knives.map((knife) => [knife.id, knife]))
+    const owned = ownedByModel(knives)
     return items.flatMap((item) => {
       const knife = knivesById.get(item.knifeId)
       return knife
-        ? [buildRow(item, knife, byId.get(knife.id), trends[knife.id])]
+        ? [
+            buildRow(
+              item,
+              knife,
+              byId.get(knife.id),
+              trends[knife.id],
+              ownedVersions(knife, owned),
+            ),
+          ]
         : []
     })
   }, [items, knives, byId, trends])

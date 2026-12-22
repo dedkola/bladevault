@@ -19,7 +19,7 @@ Each knife record can hold specifications, pricing, provenance, notes, links, an
 ## Finding things
 
 - [Search, filter, and sort your collection](search-and-filter.md) by model name, saved field values, or measurement ranges.
-- Use **global search** to find a model name or enter `/model A4301` to search model numbers.
+- Use **global search** to find a knife by name, brand, steel, or model number, or enter `/model A4301` to search only model numbers.
 
   ![Find a knife in model-number mode, with the matching record](../images/collection-global-search.png)
 

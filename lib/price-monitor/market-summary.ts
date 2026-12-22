@@ -4,6 +4,7 @@ import {
   type EligibilitySettings,
 } from '@/lib/price-monitor/eligibility'
 import { parseStoredPrice, toMinorUnits } from '@/lib/price-monitor/money'
+import { readPriceSightings } from '@/lib/price-monitor/price-seen'
 import { withMonitorScope } from '@/lib/price-monitor/scope'
 import {
   classifyPriceMoves,
@@ -200,6 +201,7 @@ export function buildMarketSummaries(
     ).map((row) => [row.source_id, row.at]),
   )
 
+  const sightings = readPriceSightings(database, { now })
   const scoped = withMonitorScope(database, settings)
   const result: Record<string, KnifeMarketSummary> = {}
   for (const [knifeId, list] of sourcesByKnife) {
@@ -217,7 +219,11 @@ export function buildMarketSummaries(
       (source) =>
         source.last_checked_at && source.last_availability !== 'out_of_stock',
     )
-    const priced = inStock.filter(
+    // A price its page no longer shows is not an offer: the next store's is.
+    const offering = inStock.filter(
+      (source) => !sightings.get(source.id)?.goneSince,
+    )
+    const priced = offering.filter(
       (source) => source.last_price_minor !== null && source.last_currency,
     )
     const currency = mostCommon(priced.map((source) => source.last_currency!))
@@ -273,7 +279,7 @@ export function buildMarketSummaries(
       dropPct: outOfStock ? null : (drop?.deltaPct ?? null),
       restockedAt: outOfStock
         ? null
-        : latest(inStock.map((source) => restockedAt.get(source.id))),
+        : latest(offering.map((source) => restockedAt.get(source.id))),
       lastCheckedAt: latest(list.map((source) => source.last_checked_at)),
     }
   }

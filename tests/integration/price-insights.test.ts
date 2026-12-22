@@ -24,6 +24,7 @@ import { getSettings, saveSettings } from '@/lib/settings'
 import { DEFAULT_PRICE_MONITORING } from '@/lib/settings-shared'
 import { monitorWholeCollection } from '@/tests/helpers/monitor-whole-collection'
 import { createTempVault, type TempVault } from '@/tests/helpers/temp-vault'
+import { buildPriceTrends } from '@/lib/wishlist-storage'
 import { getVaultAccessState } from '@/lib/vault-access'
 
 const mocks = vi.hoisted(() => ({ browser: vi.fn() }))
@@ -847,6 +848,99 @@ describe('price history', () => {
     expect(
       week.sources.every((source) => source.unconfirmed.length === 0),
     ).toBe(true)
+  })
+
+  it('takes the next store once a page no longer shows its price', async () => {
+    const chief = await createKnife('Chief', '215.00 USD', [
+      'https://shop.example/chief',
+      'https://dealer.example/chief',
+    ])
+    const [shop, dealer] = chief.sources
+    const stats = async () => (await history(chief.id, 'all')).history.stats
+    const gone = async () =>
+      (await getWatch(chief.id)).sources.map((source) => !!source.priceGone)
+    const summary = () =>
+      buildKnifeSummaries(getLocalDb(), getSettings().priceMonitoring).find(
+        (row) => row.knife.id === chief.id,
+      )
+
+    await checkAt(0, shop, offer(120))
+    await checkAt(0, dealer, offer(160))
+    await checkAt(1, shop, offer(null, 'in_stock'))
+    expect((await stats()).bestNow).toMatchObject({
+      priceMinor: 12000,
+      sourceId: shop,
+    })
+    expect(await gone()).toEqual([false, false])
+
+    await checkAt(3.5, shop, offer(null, 'in_stock'))
+    expect(await stats()).toMatchObject({
+      currency: 'USD',
+      lowest: { priceMinor: 12000, sourceId: shop }, // history keeps it
+      bestNow: { priceMinor: 16000, sourceId: dealer },
+      gapMinor: -5500,
+    })
+    expect(await gone()).toEqual([true, false])
+    expect(summary()).toMatchObject({
+      bestPriceMinor: 16000,
+      outOfStock: false,
+    })
+
+    // The knife is off the schedule: its row there follows the same rule.
+    await priceWatchRoute.PUT(
+      json('http://localhost/x', 'PUT', { mode: 'off' }),
+      { params: Promise.resolve({ id: chief.id }) },
+    )
+    expect(
+      (await unmonitored()).find((row) => row.knife.id === chief.id),
+    ).toMatchObject({ bestPriceMinor: 16000 })
+  })
+
+  it('compares offers, not lost prices, for the change over a month', async () => {
+    const chief = await createKnife('Chief', '215.00 USD', [
+      'https://shop.example/chief',
+      'https://dealer.example/chief',
+    ])
+    const [shop, dealer] = chief.sources
+    const emptyPage = async (dayOffset: number) => {
+      vi.setSystemTime(START + dayOffset * DAY)
+      mocks.browser.mockResolvedValueOnce({
+        offer: null, // no snapshot: the last one still has the old price
+        serverOffer: null,
+        finalUrl: 'https://shop.example/p',
+        isShopify: false,
+      })
+      await checkPriceSource(shop, { trigger: 'manual' })
+    }
+    await checkAt(0, shop, offer(120))
+    await checkAt(0, dealer, offer(160))
+    await emptyPage(1)
+    await emptyPage(3.5)
+    const trend = buildPriceTrends(getLocalDb()).knives[chief.id]
+    expect(trend.daily.filter((price) => price !== null)).toEqual([
+      12000, 16000, 16000, 16000,
+    ])
+    // The line keeps every price shown.
+    expect(trend.steps.map((step) => step.price)).toEqual([12000])
+    expect(trend.readings?.map((reading) => reading.price)).toEqual([
+      12000, 16000,
+    ])
+  })
+
+  it('has no best price when the only page no longer shows one', async () => {
+    const chief = await createKnife('Chief', '215.00 USD', [
+      'https://shop.example/chief',
+    ])
+    const [shop] = chief.sources
+    await checkAt(0, shop, offer(120))
+    await checkAt(1, shop, offer(null, 'in_stock'))
+    await checkAt(3.5, shop, offer(null, 'in_stock'))
+    expect((await history(chief.id, 'all')).history.stats).toMatchObject({
+      currency: 'USD',
+      bestNow: null,
+      paidMinor: 21500,
+      gapMinor: null,
+    })
   })
 
   it('keeps AI-unconfirmed readings out of the line', async () => {

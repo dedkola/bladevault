@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { getImageUrl } from '@/lib/data'
 import type { ChangeEvent, KnifeRef } from '@/lib/price-monitor/insights'
+import type { PriceSourceView } from '@/lib/price-monitor/shared'
 import { cn } from '@/lib/utils'
-import { deltaLabel, type StatusTone } from './price-format'
+import { deltaLabel, money, type StatusTone } from './price-format'
 
 /** Shared small pieces of the Price Drops page and the Market tab. */
 
@@ -120,6 +121,30 @@ export function CurrencyMismatch({
     >
       {currency} price
       <span className="sr-only"> — {title}</span>
+    </span>
+  )
+}
+
+/** A store link's last price, crossed out once its page no longer shows it. */
+export function SourcePrice({
+  source,
+}: {
+  source: Pick<
+    PriceSourceView,
+    'enabled' | 'lastPriceMinor' | 'lastCurrency' | 'priceGone'
+  >
+}) {
+  const price = money(source.lastPriceMinor, source.lastCurrency)
+  if (!source.priceGone) return <>{price}</>
+  return (
+    <span
+      data-price-gone
+      // Paused links are dimmed already.
+      className={source.enabled ? 'text-muted-foreground' : undefined}
+      title="The page no longer shows this price"
+    >
+      <span className="sr-only">no price now, was </span>
+      <s>{price}</s>
     </span>
   )
 }

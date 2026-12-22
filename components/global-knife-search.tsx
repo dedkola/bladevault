@@ -8,8 +8,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useKnives } from '@/components/providers/knives-provider'
 import {
   getImageUrl,
-  matchesGlobalKnifeSearch,
+  matchedKnifeSpec,
   parseGlobalKnifeSearchQuery,
+  searchKnives,
   type Knife,
 } from '@/lib/data'
 import { cn } from '@/lib/utils'
@@ -69,10 +70,10 @@ export function GlobalKnifeSearch({
     : !pageOwnsSearch || footerSearchPath === pathname
   const parsedQuery = useMemo(() => parseGlobalKnifeSearchQuery(query), [query])
 
-  const matchingKnives = useMemo(() => {
-    if (!parsedQuery.value) return []
-    return knives.filter((knife) => matchesGlobalKnifeSearch(knife, query))
-  }, [knives, parsedQuery.value, query])
+  const matchingKnives = useMemo(
+    () => searchKnives(knives, query),
+    [knives, query],
+  )
   const results = matchingKnives.slice(0, MAX_RESULTS)
 
   const closeSearch = useCallback((restoreFocus = false) => {
@@ -234,8 +235,8 @@ export function GlobalKnifeSearch({
                 setActiveIndex(0)
               }}
               onKeyDown={handleInputKeyDown}
-              placeholder="Find a model…"
-              aria-label="Find a knife by model name"
+              placeholder="Name, maker, steel, model…"
+              aria-label="Find a knife by name, maker, steel or model number"
               aria-describedby={searchHintId}
               aria-autocomplete="list"
               aria-controls={hasSearchTerm ? listboxId : undefined}
@@ -338,6 +339,7 @@ export function GlobalKnifeSearch({
             ) : results.length > 0 ? (
               results.map((knife, index) => {
                 const isActive = index === activeIndex
+                const matchedSpec = matchedKnifeSpec(knife, query)
 
                 return (
                   <button
@@ -394,9 +396,9 @@ export function GlobalKnifeSearch({
                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                           {knife.name}
                         </span>
-                        {isModelNumberSearch && knife.specs.modelNumber && (
-                          <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                            {knife.specs.modelNumber}
+                        {matchedSpec && (
+                          <span className="max-w-[45%] shrink-0 truncate font-mono text-[10px] text-muted-foreground">
+                            {matchedSpec}
                           </span>
                         )}
                       </span>
@@ -414,7 +416,7 @@ export function GlobalKnifeSearch({
               })
             ) : (
               <div className="px-3 py-8 text-center text-sm text-muted-foreground">
-                No {isModelNumberSearch ? 'model number' : 'model'} matches “
+                No {isModelNumberSearch ? 'model number' : 'knife'} matches “
                 {parsedQuery.value}”.
               </div>
             )}

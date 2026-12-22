@@ -19,7 +19,7 @@ import {
   STATUS_LABEL,
   storeLabel,
 } from './price-format'
-import { CurrencyMismatch } from './price-ui'
+import { CurrencyMismatch, SourcePrice } from './price-ui'
 import { RetireHintNotice } from './retire-hint'
 import { storeColor } from './row-price-chart-model'
 import { SOLVE_UNAVAILABLE_TEXT } from './solve-in-browser'
@@ -102,6 +102,8 @@ export function PaneBestPrice({
   const listed = (sources ?? []).filter((source) => source.enabled)
   const soldOut = sources
     ? !best &&
+      // A store that only lost its price may still have the knife.
+      !listed.some((source) => source.priceGone) &&
       listed.some((source) => source.lastAvailability === 'out_of_stock')
     : Boolean(summary?.outOfStock)
   const moved = price ? benchChange(monthChange) : null
@@ -139,6 +141,8 @@ export function PaneBestPrice({
             'Loading stores…'
           ) : soldOut ? (
             'No store has it right now.'
+          ) : sources.some((source) => source.priceGone) ? (
+            'No store shows a price now.'
           ) : listed.length ? (
             'No store price yet.'
           ) : (
@@ -275,6 +279,8 @@ function stockState(source: PriceSourceView): {
       tone: source.status === 'price_unavailable' ? 'stock' : 'bad',
       title: source.lastError ?? STATUS_LABEL[source.status],
     }
+  // The status moves on while a check runs; the price is still gone.
+  if (source.priceGone) return { text: 'No price', tone: 'stock' }
   if (isOut(source))
     return {
       text: 'Out of stock',
@@ -288,12 +294,12 @@ function stockState(source: PriceSourceView): {
   return { text: AVAILABILITY_LABEL[source.lastAvailability] ?? 'In stock' }
 }
 
-/** Cheapest in stock first, then sold out, unread and paused links. */
+/** Cheapest in stock first, then sold out, without a price, and paused. */
 function byOffer(currency: string | null) {
   const rank = (source: PriceSourceView) =>
     !source.enabled
       ? 4
-      : source.lastPriceMinor === null
+      : source.lastPriceMinor === null || source.priceGone
         ? 3
         : isOut(source)
           ? 2
@@ -353,7 +359,9 @@ export function PaneStores({
             <Fragment key={source.id}>
               <tr
                 data-price-source-line
-                data-muted={out || !source.enabled || undefined}
+                data-muted={
+                  out || !source.enabled || source.priceGone || undefined
+                }
                 data-has-note={retire ? true : undefined}
               >
                 <th scope="row">
@@ -372,10 +380,16 @@ export function PaneStores({
                   </span>
                 </th>
                 <td title={out ? 'Listed price while out of stock' : undefined}>
-                  {money(source.lastPriceMinor, source.lastCurrency)}
+                  <SourcePrice source={source} />
                 </td>
                 <td>
-                  <Change share={out ? null : monthChanges?.get(source.id)} />
+                  <Change
+                    share={
+                      out || source.priceGone
+                        ? null
+                        : monthChanges?.get(source.id)
+                    }
+                  />
                 </td>
                 <td data-tone={stock.tone} title={stock.title}>
                   {stock.text}

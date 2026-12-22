@@ -58,6 +58,7 @@ import {
   ChangePill,
   CurrencyMismatch,
   KnifeThumb,
+  SourcePrice,
   StatusDot,
   useMinuteClock,
   useStoredValue,
@@ -158,6 +159,7 @@ function bestOffer(
       source.lastPriceMinor !== null &&
       source.lastCurrency === currency &&
       source.lastAvailability !== 'out_of_stock' &&
+      !source.priceGone &&
       (!best || source.lastPriceMinor < best.lastPriceMinor!)
     )
       best = source
@@ -306,7 +308,7 @@ function SourceLine({
         <span
           className={cn(
             'text-sm font-semibold tabular-nums',
-            source.lastAvailability === 'out_of_stock' &&
+            (source.lastAvailability === 'out_of_stock' || source.priceGone) &&
               'text-muted-foreground',
           )}
           title={
@@ -315,9 +317,10 @@ function SourceLine({
               : undefined
           }
         >
-          {money(source.lastPriceMinor, source.lastCurrency)}
+          <SourcePrice source={source} />
         </span>
-        {source.lastAvailability &&
+        {!source.priceGone &&
+        source.lastAvailability &&
         AVAILABILITY_LABEL[source.lastAvailability] ? (
           <span
             data-price-availability
@@ -688,7 +691,8 @@ export function KnifePricePanel({
         (source) =>
           source.id === event.sourceId &&
           source.lastPriceMinor === event.priceMinor &&
-          source.lastAvailability !== 'out_of_stock',
+          source.lastAvailability !== 'out_of_stock' &&
+          !source.priceGone,
       ),
   )
   // The regular price is always shown; it is compared only in one currency.
@@ -696,7 +700,7 @@ export function KnifePricePanel({
   // Stores priced only in other currencies than the regular price.
   const storeCurrencies = new Set(
     ownSources
-      .filter((source) => source.lastPriceMinor !== null)
+      .filter((source) => source.lastPriceMinor !== null && !source.priceGone)
       .map((source) => source.lastCurrency)
       .filter((value): value is string => Boolean(value)),
   )
@@ -1058,6 +1062,10 @@ export function KnifePricePanel({
                     {AVAILABILITY_LABEL[best.availability]}
                   </span>
                 ) : null}
+              </div>
+            ) : ownSources.some((source) => source.priceGone) ? (
+              <div className="text-xs text-muted-foreground">
+                No store shows a price now
               </div>
             ) : null}
             {otherCurrency && paid ? (

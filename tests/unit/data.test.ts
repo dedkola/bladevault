@@ -8,9 +8,11 @@ import {
   maintenanceTypeLabel,
   matchesGlobalKnifeSearch,
   matchesKnifeSearch,
+  matchedKnifeSpec,
   parseGlobalKnifeSearchQuery,
   prioritizePinnedKnives,
   toKnifeListItem,
+  searchKnives,
 } from '@/lib/data'
 import { createKnife } from '@/tests/fixtures/knife'
 
@@ -91,6 +93,44 @@ describe('collection data helpers', () => {
     )
     expect(matchesGlobalKnifeSearch(matchingNumber, 'Pyrite')).toBe(true)
     expect(matchesGlobalKnifeSearch(matchingNumber, '/model')).toBe(false)
+  })
+
+  it('searches names, makers, model numbers and steel globally', () => {
+    const knife = (
+      id: string,
+      name: string,
+      brand: string,
+      modelNumber: string,
+      bladeMaterial: string,
+    ) =>
+      createKnife({
+        id,
+        name,
+        brand,
+        description: 'Not searched: M390 raccoon',
+        specs: { ...createKnife().specs, modelNumber, bladeMaterial },
+      })
+    const porcupine = knife('porcupine', 'Porcupine', 'Raccoon', 'A1', 'D2')
+    const raccoon = knife('raccoon', 'Raccoon', 'Vosteed', 'A4509', 'S35VN')
+    const corgi = knife('corgi', 'Corgi', 'Vosteed', 'A4801', 'M390')
+    const all = [porcupine, raccoon, corgi]
+    const found = (query: string) => searchKnives(all, query).map((k) => k.id)
+
+    expect(found('m390')).toEqual(['corgi'])
+    expect(found(' VOSTEED ')).toEqual(['raccoon', 'corgi'])
+    expect(found('vosteed s35vn')).toEqual(['raccoon'])
+    expect(found('a48')).toEqual(['corgi'])
+    // The model itself comes before a maker with the same name.
+    expect(found('raccoon')).toEqual(['raccoon', 'porcupine'])
+    expect(found('vosteed d2')).toEqual([])
+    expect(found('/model a4801')).toEqual(['corgi'])
+    expect(found('  ')).toEqual([])
+    expect(found('/model')).toEqual([])
+
+    expect(matchedKnifeSpec(corgi, 'm390')).toBe('M390')
+    expect(matchedKnifeSpec(raccoon, 'vosteed a45')).toBe('A4509')
+    expect(matchedKnifeSpec(raccoon, 'raccoon')).toBe('')
+    expect(matchedKnifeSpec(raccoon, '/model a45')).toBe('A4509')
   })
 
   it('moves pinned knives first stably without mutating the source array', () => {

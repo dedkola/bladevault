@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { KnifeStoreEntry } from '@/lib/price-monitor/shared'
 import {
+  isOldPrice,
   priceChange,
   rangePosition,
   trendChange,
   wishlistDeal,
+  wishlistGonePrices,
   wishlistMoves,
   wishlistDayTicks,
   wishlistStorePrices,
@@ -187,6 +189,9 @@ describe('wishlist store prices', () => {
       currency: 'USD',
       availability: 'in_stock',
       enabled: true,
+      priceSeenAt: null,
+      priceGone: false,
+      queued: false,
       ...source,
     },
     variants: [],
@@ -211,6 +216,58 @@ describe('wishlist store prices', () => {
       ['Amazon', 13999],
     ])
     expect(prices[0].url).toBe('https://atlas.example.com/knife')
+  })
+
+  it('puts the price seen last first among equal ones', () => {
+    const prices = wishlistStorePrices(
+      [
+        entry('Atlas', { priceSeenAt: '2026-12-18T00:00:00.000Z' }),
+        entry('Blade HQ', { priceSeenAt: '2026-12-21T00:00:00.000Z' }),
+        entry('Never seen', {}),
+      ],
+      'USD',
+    )
+    expect(prices.map((price) => price.label)).toEqual([
+      'Blade HQ',
+      'Atlas',
+      'Never seen',
+    ])
+  })
+
+  it('keeps prices their page no longer shows apart', () => {
+    const entries = [
+      entry('Amazon', { priceMinor: 9000, priceGone: true }),
+      entry('Blade HQ', { priceMinor: 12000 }),
+      entry('Sold out', { priceGone: true, availability: 'out_of_stock' }),
+    ]
+    expect(
+      wishlistStorePrices(entries, 'USD').map((price) => price.label),
+    ).toEqual(['Blade HQ'])
+    expect(
+      wishlistGonePrices(entries, 'USD').map((price) => price.label),
+    ).toEqual(['Amazon'])
+  })
+
+  it('lists lost prices of any currency when no store has a live one', () => {
+    const entries = [
+      entry('Amazon', { priceMinor: 9000, priceGone: true }),
+      entry('Euro', { priceMinor: 8000, currency: 'EUR', priceGone: true }),
+    ]
+    const listed = (currency: string | null) =>
+      wishlistGonePrices(entries, currency).map((price) => [
+        price.label,
+        price.currency,
+      ])
+    expect(listed('USD')).toEqual([['Amazon', 'USD']])
+    expect(listed(null)).toHaveLength(2)
+    expect(listed(null)).toContainEqual(['Euro', 'EUR'])
+  })
+
+  it('calls a price old after three days', () => {
+    const now = Date.parse('2026-12-22T12:00:00.000Z')
+    expect(isOldPrice('2026-12-19T12:00:00.000Z', now)).toBe(false)
+    expect(isOldPrice('2026-12-19T11:59:00.000Z', now)).toBe(true)
+    expect(isOldPrice(null, now)).toBe(false)
   })
 
   it('leaves out stores that are not selling it now', () => {

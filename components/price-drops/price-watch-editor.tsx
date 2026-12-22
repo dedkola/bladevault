@@ -35,12 +35,12 @@ import type {
 } from '@/lib/price-monitor/shared'
 import { cn } from '@/lib/utils'
 import {
-  money,
   relativeTime,
   STATUS_LABEL,
   STATUS_TONE,
   storeLabel,
 } from './price-format'
+import { SourcePrice } from './price-ui'
 import './price-drops.css'
 
 const MODE_OPTIONS: Array<{
@@ -120,10 +120,7 @@ function SourceRow({
   const waiting = queued && source.status !== 'checking'
   const status: PriceSourceStatus = waiting ? 'checking' : source.status
   const statusLabel = waiting ? 'Queued' : STATUS_LABEL[status]
-  const price =
-    source.lastPriceMinor !== null && source.lastCurrency
-      ? money(source.lastPriceMinor, source.lastCurrency)
-      : null
+  const priced = source.lastPriceMinor !== null && source.lastCurrency
 
   return (
     <li
@@ -192,8 +189,10 @@ function SourceRow({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        {price ? (
-          <span className="font-medium text-foreground">{price}</span>
+        {priced ? (
+          <span className="font-medium text-foreground">
+            <SourcePrice source={source} />
+          </span>
         ) : null}
         {source.lastCheckedAt ? (
           <span>Checked {relativeTime(source.lastCheckedAt)}</span>
@@ -471,10 +470,8 @@ export function PriceWatchEditor({
                 queued.has(source.id) && source.status !== 'checking'
                   ? 'checking'
                   : source.status
-              const price =
+              const priced =
                 source.lastPriceMinor !== null && source.lastCurrency
-                  ? money(source.lastPriceMinor, source.lastCurrency)
-                  : null
               const problem =
                 STATUS_TONE[status] === 'bad' || STATUS_TONE[status] === 'warn'
               return (
@@ -489,8 +486,10 @@ export function PriceWatchEditor({
                   <span className="min-w-0 flex-1 truncate">
                     {storeLabel(source.storeName)}
                   </span>
-                  {price ? (
-                    <span className="font-medium tabular-nums">{price}</span>
+                  {priced ? (
+                    <span className="font-medium tabular-nums">
+                      <SourcePrice source={source} />
+                    </span>
                   ) : null}
                   <span
                     className={cn(

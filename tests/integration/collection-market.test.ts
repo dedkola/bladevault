@@ -230,6 +230,63 @@ describe('collection market summaries', () => {
     expect(muchLater.get(raccoon.knife.id)?.droppedAt).toBeNull()
   })
 
+  it('moves on to the next store once a page has shown no price for days', async () => {
+    const chief = await createKnife('Chief', '215.00 USD', [
+      'https://shop.example/chief',
+      'https://dealer.example/chief',
+    ])
+    const [shop, dealer] = chief.sources
+    const best = async (dayOffset: number) =>
+      (await market(dayOffset)).get(chief.knife.id)?.bestPriceMinor
+    const entry = async () => {
+      const response = await priceWatchRoute.GET(
+        new Request('http://localhost/x'),
+        { params: Promise.resolve({ id: chief.knife.id }) },
+      )
+      const { watch } = (await response.json()) as { watch: PriceWatchView }
+      return watch.stores?.find((store) => store.source?.id === shop)?.source
+    }
+
+    await checkAt(0, shop, offer(150))
+    await checkAt(1, shop, offer(120)) // a drop, while the page shows it
+    await checkAt(1, dealer, offer(160))
+    // The page loads without a price: it may be back tomorrow.
+    await checkAt(2, shop, offer(null, 'in_stock'))
+    expect(await best(3)).toBe(12000)
+    expect(await entry()).toMatchObject({
+      priceMinor: 12000,
+      priceSeenAt: at(1),
+      priceGone: false,
+    })
+
+    // One empty page says nothing, however old the price is by now: checks
+    // may have been off in between.
+    expect(await best(4.5)).toBe(12000)
+    expect(await entry()).toMatchObject({ priceGone: false })
+
+    await checkAt(4.6, shop, offer(null, 'in_stock'))
+    const later = (await market(4.6)).get(chief.knife.id)
+    expect(later).toMatchObject({
+      bestPriceMinor: 16000,
+      outOfStock: false,
+      droppedAt: null,
+    })
+    expect(await entry()).toMatchObject({ priceGone: true })
+
+    // A check that never loaded the page does not bring the price back.
+    vi.setSystemTime(START + 5 * DAY)
+    mocks.browser.mockRejectedValueOnce(new Error('Timed out'))
+    await checkPriceSource(shop, { trigger: 'manual' })
+    expect(await best(5)).toBe(16000)
+
+    // The page shows a price again.
+    await checkAt(6, shop, offer(125))
+    expect(await best(6)).toBe(12500)
+    // An old price is still the store's price while no check says otherwise.
+    expect(await best(20)).toBe(12500)
+    expect(await entry()).toMatchObject({ priceGone: false })
+  })
+
   it('ignores noise and drops a later increase undid, and skips paused links', async () => {
     const raccoon = await createKnife('Raccoon', '129.00 USD', [
       'https://shop.example/raccoon',

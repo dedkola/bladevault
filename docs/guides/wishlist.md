@@ -38,16 +38,16 @@ From top to bottom the page shows:
 
 - **New since …** — the knives whose best price or stock changed since your last visit. See [What changed since your last visit](#what-changed-since-your-last-visit).
 - **Summary** — **All of it today** (what every Wishlist knife costs at its best price now), **On sale now** (how much you save on the knives below their regular price), and **Price Drops watches** (how many Wishlist knives price monitoring covers, and how many store pages it checks).
-- **Best deals** — up to three cards for the biggest discounts: **Best deal right now**, **2nd best deal**, and **3rd best deal**. Select a card to see its store prices on Price Drops.
+- **Best deals** — up to three cards for the biggest discounts: **Best deal right now**, **2nd best deal**, and **3rd best deal**. A card names the cheapest store and how long ago its price was seen. Select a card to see its store prices on Price Drops.
 - **Deal groups** — every knife sorted into one of these groups, biggest discount first:
 
-| Group                  | Meaning                                                                            |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| **On sale now**        | The best in-stock store price is below the knife's regular price.                  |
-| **Regular price**      | The best price is within half a percent of the regular price.                      |
-| **Above regular**      | Stores ask more than the regular price, so it is better to wait.                   |
-| **Out of stock**       | No store you monitor has the knife in stock; BladeVault watches for a restock.     |
-| **No store price yet** | The knife has no store link yet, or none has been checked. Add a store to compare. |
+| Group                  | Meaning                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| **On sale now**        | The best in-stock store price is below the knife's regular price.               |
+| **Regular price**      | The best price is within half a percent of the regular price.                   |
+| **Above regular**      | Stores ask more than the regular price, so it is better to wait.                |
+| **Out of stock**       | No store you monitor has the knife in stock; BladeVault watches for a restock.  |
+| **No store price yet** | No store shows a price: the knife has no store link yet, or none has been read. |
 
 With knives from two or more brands, brand tabs above the first group filter the page by brand.
 
@@ -66,9 +66,14 @@ Each row shows:
 
 - The knife's name (opens its **Market** tab), a chart button that opens it on **Price Drops**, and the store count, such as **3 of 6 stores**, which lists every store and what [Other stores](price-drops.md#find-knives-at-other-stores-with-ai) found there.
 - Badges: **On sale −20%**, **+5% above regular**, **90-day low** (the price is at its lowest in-stock price of the last 90 days), a recent drop such as **↓ 12% 2 d**, **Back in stock**, or **Out of stock**.
+- The variant: model number, steel, handle, and blade coating, so similar knives are easy to tell apart.
+- **You own 1** (or more) when your collection already has another version of the same model. Select it to see those versions and open one. When the planned knife brings a steel or handle material you don't have yet, the row says so, such as **first in S35VN**.
 - The best price, with the regular price crossed out and **save** the difference when it is on sale, and the **90-day** range the price moved in.
-- The three cheapest stores with their prices, each linking to its store page, and **+N more** for the rest.
+- The three cheapest stores with their prices, each linking to its store page, and **+N more** for the rest. The age beside each price, such as **2 h** or **4 d**, shows when the store last showed it; it is highlighted once it is older than three days.
+- **Check now**, which queues a price check for all of the knife's stores. Each store still keeps its minimum time between checks, so a slow store can take a while to answer.
 - A price chart of the best store price since the knife was first tracked, with a dot for each store reading. Above it, how far the price is from your regular price and the **Last move**.
+
+When a store's page still opens but has shown no price for more than three days, its old price no longer counts as the best price: the next cheapest store takes its place, and the old price is listed crossed out as **no price**. It counts again as soon as the store shows a price.
 
 The **regular price** is the **Price** stored in the knife's specifications. Store prices never change it. Prices in another currency than the regular price are not compared.
 

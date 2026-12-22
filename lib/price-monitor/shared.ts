@@ -101,6 +101,8 @@ export type PriceSourceView = {
   retireHint?: RetireHint | null
   /** AI doubts the price: what it saw on the page, next to the knife. */
   review?: SourceReview | null
+  /** The page no longer shows `lastPriceMinor`: it is not an offer now. */
+  priceGone?: boolean
 }
 
 /**
@@ -187,8 +189,13 @@ export type KnifeStoreVariant = {
     currency: string | null
     availability: Availability | null
     enabled: boolean
+    /** The page no longer shows a price: `priceMinor` is not an offer. */
+    priceGone: boolean
   }
 }
+
+/** A store price last seen longer ago than this is old. */
+export const OLD_PRICE_MS = 3 * 24 * 60 * 60 * 1000
 
 export type KnifeStoreEntry = {
   /** The store's lane: one entry per store. */
@@ -204,6 +211,12 @@ export type KnifeStoreEntry = {
     currency: string | null
     availability: Availability | null
     enabled: boolean
+    /** When the page last showed `priceMinor`. */
+    priceSeenAt: string | null
+    /** The page no longer shows a price: `priceMinor` is not an offer. */
+    priceGone: boolean
+    /** Check now waits for this store's turn, or runs. */
+    queued: boolean
   } | null
   variants: KnifeStoreVariant[]
   /** Why there is no listing: the last search's explanation. */

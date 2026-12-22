@@ -16,7 +16,10 @@ export type KnifeMarketSummary = {
   monitored: boolean
   /** Enabled store links. */
   sources: number
-  /** Lowest in-stock price in the most common currency among the stores. */
+  /**
+   * Lowest in-stock price in the most common currency among the stores,
+   * leaving out prices their pages no longer show.
+   */
   bestPriceMinor: number | null
   currency: string | null
   /** The store with that price. */
