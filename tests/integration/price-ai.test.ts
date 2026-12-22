@@ -444,6 +444,54 @@ describe('AI extraction fallback in a check', () => {
     expect(aiFetch).toHaveBeenCalledTimes(1)
   })
 
+  it('reports the store’s page load apart from the time AI took', async () => {
+    enableAi()
+    const { source } = await createKnife()
+    const wait = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms))
+    mocks.browser.mockImplementationOnce(async () => {
+      await wait(50)
+      return {
+        offer: null,
+        serverOffer: null,
+        finalUrl: PRODUCT_URL,
+        isShopify: false,
+        html: PAGE,
+      }
+    })
+    aiFetch.mockImplementationOnce(async () => {
+      await wait(400)
+      return chat({
+        price: '$118.50',
+        currency: 'USD',
+        availability: 'in_stock',
+        confidence: 0.9,
+      })
+    })
+    const summary = await checkPriceSource(source.id, { trigger: 'manual' })
+    if (summary.status !== 'done') throw new Error('The check did not run.')
+    expect(aiFetch).toHaveBeenCalledTimes(1)
+    expect(summary.storeMs).toBeGreaterThanOrEqual(45)
+    // AI's 400 ms count for the check, never for the store.
+    expect(summary.durationMs - summary.storeMs).toBeGreaterThanOrEqual(390)
+    // The check history keeps the whole time.
+    expect(rows('SELECT duration_ms FROM price_check_log')).toEqual([
+      { duration_ms: summary.durationMs },
+    ])
+  })
+
+  it('counts a page load that failed as the store’s time', async () => {
+    const { source } = await createKnife()
+    mocks.browser.mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      throw new ScrapeError('timeout', 'The page took too long.')
+    })
+    const summary = await checkPriceSource(source.id, { trigger: 'manual' })
+    if (summary.status !== 'done') throw new Error('The check did not run.')
+    expect(summary.outcome).not.toBe('ok')
+    expect(summary.storeMs).toBeGreaterThanOrEqual(45)
+  })
+
   it('asks AI again on the next check in Unlimited mode', async () => {
     enableAi({
       usage: { ...DEFAULT_PRICE_MONITORING.ai.usage, mode: 'unlimited' },

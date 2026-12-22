@@ -139,6 +139,78 @@ describe('local database migrations', () => {
     expect(gaps()['bladehq.com']).toBe(120_000)
   })
 
+  it('resets the gaps AI reviews stretched once, keeping throttled, failing and paused stores', async () => {
+    vault = await createTempVault()
+    const insert = getLocalDb().prepare(
+      `INSERT INTO price_host_state
+         (lane_key, min_gap_ms, ready_at, circuit, failure_streak, typical_ms,
+          duration_samples, updated_at)
+       VALUES (?, ?, ?, ?, ?, 40000, 5, 't')`,
+    )
+    const farReadyAt = new Date(Date.now() + 3 * 3_600_000).toISOString()
+    type Lane = {
+      lane_key: string
+      min_gap_ms: number
+      ready_at: string
+      typical_ms: number | null
+      duration_samples: number
+    }
+    const lanes = () =>
+      Object.fromEntries(
+        (
+          getLocalDb()
+            .prepare(
+              `SELECT lane_key, min_gap_ms, ready_at, typical_ms,
+                      duration_samples
+                 FROM price_host_state`,
+            )
+            .all() as Lane[]
+        ).map(({ lane_key, ...lane }) => [lane_key, lane]),
+      )
+    const reopenAt21 = () => {
+      getLocalDb().pragma('user_version = 21')
+      closeLocalDb()
+      return lanes()
+    }
+
+    insert.run('dlttrading.com', 6_072_000, farReadyAt, 'closed', 0)
+    // Stores that failed last or are paused keep their gap.
+    insert.run('bladehq.com', 2_874_000, farReadyAt, 'closed', 1)
+    insert.run('whitemountainknives.com', 1_500_000, farReadyAt, 'open', 0)
+    // These stores really asked BladeVault to slow down.
+    insert.run('amazon', 786_000, farReadyAt, 'closed', 0)
+    insert.run('knifejoy.com', 900_000, farReadyAt, 'closed', 0)
+    const before = lanes()
+
+    const after = reopenAt21()
+    // The next check slot stays: it may hold a robots.txt delay.
+    expect(after['dlttrading.com']).toEqual({
+      min_gap_ms: 60_000,
+      ready_at: farReadyAt,
+      typical_ms: null,
+      duration_samples: 0,
+    })
+    for (const kept of [
+      'bladehq.com',
+      'whitemountainknives.com',
+      'amazon',
+      'knifejoy.com',
+    ])
+      expect(after[kept]).toEqual(before[kept])
+    expect(getLocalDb().pragma('user_version', { simple: true })).toBe(
+      LOCAL_DB_SCHEMA_VERSION,
+    )
+
+    // Once only: a gap the store earns later survives a restart.
+    getLocalDb()
+      .prepare(
+        "UPDATE price_host_state SET min_gap_ms = 120000 WHERE lane_key = 'dlttrading.com'",
+      )
+      .run()
+    closeLocalDb()
+    expect(lanes()['dlttrading.com'].min_gap_ms).toBe(120_000)
+  })
+
   it('makes turned-down Other stores searches due once and adds the variants table', async () => {
     vault = await createTempVault()
     const later = new Date(Date.now() + 20 * 3_600_000).toISOString()

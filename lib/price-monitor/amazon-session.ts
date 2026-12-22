@@ -299,6 +299,8 @@ export type AmazonHttpPage = {
   finalUrl: string
   /** Amazon still delivers somewhere other than the US postcode. */
   deliveryBlocked: boolean
+  /** The slower product page load, without the pauses and the form. */
+  loadMs: number
 }
 
 /**
@@ -329,7 +331,14 @@ export async function readAmazonPageViaHttp(
     await saveBrowserState(laneKey, stateWithJar(saved, jar)).catch(() => {})
   }
 
-  let page = await productPage(url, operation, jar)
+  let loadMs = 0
+  const load = async () => {
+    const startedAt = Date.now()
+    const loaded = await productPage(url, operation, jar)
+    loadMs = Math.max(loadMs, Date.now() - startedAt)
+    return loaded
+  }
+  let page = await load()
   let blocked = usHost && amazonDeliveryBlocked(page.body)
   if (blocked) {
     let chosen = false
@@ -341,10 +350,15 @@ export async function readAmazonPageViaHttp(
     if (chosen) {
       await save()
       await pause(AMAZON_PAGE_PAUSE_MS, operation)
-      page = await productPage(url, operation, jar)
+      page = await load()
       blocked = amazonDeliveryBlocked(page.body)
     }
   }
   await save()
-  return { html: page.body, finalUrl: page.finalUrl, deliveryBlocked: blocked }
+  return {
+    html: page.body,
+    finalUrl: page.finalUrl,
+    deliveryBlocked: blocked,
+    loadMs,
+  }
 }

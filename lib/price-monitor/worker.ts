@@ -876,7 +876,9 @@ export class PriceMonitorWorker {
           normalizeLane(current, context.settings.pacing),
           {
             kind: summary.laneOutcome,
-            durationMs: summary.durationMs,
+            // Only the store's own time: AI reviewing the page takes far
+            // longer than loading it and says nothing about the store.
+            durationMs: summary.storeMs,
             retryAfterMs: summary.retryAfterMs,
             suspect: summary.suspect,
             priced: summary.outcome === 'ok',

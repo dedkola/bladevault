@@ -202,7 +202,7 @@ export function OtherStoresSettings({
       <SettingsRow
         inline
         label="Look for knives at other stores"
-        description="Covers every knife that price monitoring covers, also knives without a product link. Each turned-on store searches for knives it has no listing for in its own queue, between its price checks: What to monitor first, then the knife that waited longest. A store that does not have a knife is searched again at most once a day. AI gets the knife’s brand, name and specs and the store’s listing titles; never the regular price, notes or photos."
+        description="Covers every knife that price monitoring covers, also knives without a product link. Each turned-on store searches for knives it has no listing for in its own queue, between its price checks: What to monitor first, then the knife that waited longest. A store that does not have a knife is searched again after 1, 2 and 4 days, then once a week. AI gets the knife’s brand, name and specs and the store’s listing titles; never the regular price, notes or photos."
       >
         <SettingsSwitch
           aria-label="Look for knives at other stores"

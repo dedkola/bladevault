@@ -11,12 +11,14 @@ import {
   type BrowseInput,
   type DiscoveryDeps,
 } from '@/lib/price-monitor/discovery'
+import { recordDiscovery } from '@/lib/price-monitor/discovery-store'
 import type { PriceWatchView } from '@/lib/price-monitor/shared'
 import { getPriceMonitorWorker } from '@/lib/price-monitor/worker'
 import { networkBlockError } from '@/lib/scrape'
 import { ScrapeError } from '@/lib/scrape-errors'
 import { getSettings, saveSettings } from '@/lib/settings'
 import { DEFAULT_PRICE_MONITORING } from '@/lib/settings-shared'
+import { getVaultAccessState } from '@/lib/vault-access'
 import { monitorWholeCollection } from '@/tests/helpers/monitor-whole-collection'
 import { createTempVault, type TempVault } from '@/tests/helpers/temp-vault'
 
@@ -568,6 +570,37 @@ describe('Other stores discovery', () => {
     )
     expect(removed.status).toBe(200)
     expect(nextDiscoveryKnife(getSettings().priceMonitoring)).toBeNull()
+  })
+
+  it('waits longer after each miss in a row, not after blocked searches', async () => {
+    const knifeId = await createKnife({ specs: { price: '$150' } })
+    const now = Date.parse('2026-11-18T12:00:00Z')
+    const daysUntilNext = async (
+      status: 'blocked' | 'not_found' | 'variant' | 'rejected',
+    ) => {
+      await recordDiscovery({
+        generation: getVaultAccessState().generation,
+        knifeId,
+        store: 'bladehq',
+        marketplace: 'us',
+        status,
+        now,
+      })
+      const row = getLocalDb()
+        .prepare(
+          'SELECT next_attempt_at FROM price_discovery WHERE knife_id = ?',
+        )
+        .get(knifeId) as { next_attempt_at: string }
+      return (Date.parse(row.next_attempt_at) - now) / (24 * 3_600_000)
+    }
+    for (let search = 0; search < 3; search += 1)
+      expect(await daysUntilNext('blocked')).toBe(0.5)
+    // The first search that really looked is repeated a day later.
+    expect(await daysUntilNext('not_found')).toBe(1)
+    expect(await daysUntilNext('variant')).toBe(2)
+    expect(await daysUntilNext('rejected')).toBe(4)
+    expect(await daysUntilNext('not_found')).toBe(7)
+    expect(await daysUntilNext('not_found')).toBe(7)
   })
 
   it('records a rejected product page and searches again later', async () => {

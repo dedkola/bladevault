@@ -71,6 +71,7 @@ export type LaneState = {
  */
 export type LaneOutcome = {
   kind: 'success' | 'throttled' | 'blocked' | 'failed' | 'neutral'
+  /** How long the store took to answer, without AI work; 0 when unknown. */
   durationMs: number
   retryAfterMs: number | null
   /**

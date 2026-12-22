@@ -58,14 +58,24 @@ const COMPLETED_STATUSES: ReadonlySet<DiscoveryStatus> = new Set([
   'rejected',
 ])
 
+/** A completed search that did not find the knife itself. */
+const MISSED_STATUSES: ReadonlySet<DiscoveryStatus> = new Set([
+  'variant',
+  'not_found',
+  'rejected',
+])
+
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 /**
  * No match, only other variants, or a match the checks turned down: looked
- * for again every day, since the store may list it (or show its model
- * number) any day.
+ * for again a day later, since the store may list it (or show its model
+ * number) any day. A knife that keeps missing is looked for after 2, 4 and
+ * then every 7 days, so searches do not take the store's turns from its
+ * price checks.
  */
 export const DISCOVERY_RETRY_NOT_FOUND_MS = DAY_MS
+export const DISCOVERY_RETRY_NOT_FOUND_MAX_MS = 7 * DAY_MS
 /** The knife has nothing to search for; only a later edit changes that. */
 export const DISCOVERY_RETRY_SKIPPED_MS = 30 * DAY_MS
 export const DISCOVERY_RETRY_BLOCKED_MS = 12 * HOUR_MS
@@ -84,7 +94,13 @@ export function nextDiscoveryAttempt(
     case 'variant':
     case 'not_found':
     case 'rejected':
-      return new Date(now + DISCOVERY_RETRY_NOT_FOUND_MS).toISOString()
+      return new Date(
+        now +
+          Math.min(
+            DISCOVERY_RETRY_NOT_FOUND_MS * 2 ** Math.max(0, attempts - 1),
+            DISCOVERY_RETRY_NOT_FOUND_MAX_MS,
+          ),
+      ).toISOString()
     case 'skipped':
       return new Date(now + DISCOVERY_RETRY_SKIPPED_MS).toISOString()
     case 'blocked':
@@ -228,13 +244,18 @@ export async function recordDiscovery(
       if (!exists) return { status: record.status, sourceId: null }
       const previous = database
         .prepare(
-          `SELECT attempts FROM price_discovery
+          `SELECT status, attempts FROM price_discovery
            WHERE knife_id = ? AND store = ? AND marketplace = ?`,
         )
         .get(record.knifeId, record.store, record.marketplace) as
-        { attempts: number } | undefined
-      const attempts = (previous?.attempts ?? 0) + 1
+        { status: DiscoveryStatus; attempts: number } | undefined
       let status = record.status
+      // Blocked and failed searches say nothing about what the store sells:
+      // the first miss after them is looked for again a day later.
+      const firstMiss =
+        MISSED_STATUSES.has(status) &&
+        !(previous && MISSED_STATUSES.has(previous.status))
+      const attempts = firstMiss ? 1 : (previous?.attempts ?? 0) + 1
       let detail = record.detail ?? null
       let sourceId: number | null = null
 
