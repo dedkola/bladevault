@@ -29,7 +29,6 @@ export type AdvisorRows = {
   checks: Array<{
     laneKey: string
     startedAt: string
-    durationMs: number
     outcome: string
     errorCode: string | null
   }>
@@ -59,7 +58,7 @@ export function readAdvisorRows(
   const checks = database
     .prepare(
       `SELECT lane_key AS laneKey, started_at AS startedAt,
-              duration_ms AS durationMs, outcome, error_code AS errorCode
+              outcome, error_code AS errorCode
        FROM price_check_log WHERE started_at >= ?
        ORDER BY started_at DESC LIMIT 20000`,
     )

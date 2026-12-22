@@ -179,11 +179,16 @@ describe('Amazon price sources', () => {
       html: fixture('amazon-delivery-90210'),
       finalUrl: 'https://www.amazon.com/dp/B07B4JJZ5W',
       deliveryBlocked: false,
+      loadMs: 800,
     })
 
     const summary = await checkPriceSource(id, { trigger: 'manual' })
 
-    expect(summary).toMatchObject({ status: 'done', outcome: 'ok' })
+    expect(summary).toMatchObject({
+      status: 'done',
+      outcome: 'ok',
+      storeMs: 800,
+    })
     expect(mocks.http).toHaveBeenCalledWith(BUGOUT, expect.anything(), 'amazon')
     expect(mocks.browser).not.toHaveBeenCalled()
     expect(
@@ -208,6 +213,7 @@ describe('Amazon price sources', () => {
       html: gated,
       finalUrl: 'https://www.amazon.com/dp/B07B4JJZ5W',
       deliveryBlocked: true,
+      loadMs: 800,
     })
     mocks.browser.mockResolvedValueOnce({
       offer: null,

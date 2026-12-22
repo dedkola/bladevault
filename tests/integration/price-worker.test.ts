@@ -137,6 +137,7 @@ function harness(extra: Partial<WorkerDeps> = {}) {
               errorCode: null,
               laneOutcome: 'success',
               durationMs: 3000,
+              storeMs: 3000,
               retryAfterMs: null,
               ...summary,
             } as CheckSummary)
@@ -1016,6 +1017,39 @@ describe('Other stores searches', () => {
     await worker.idle()
     expect(discover).toHaveBeenCalledTimes(4)
     expect(minGap()).toBe(2 * MIN)
+  })
+})
+
+describe('a store’s pace after a check', () => {
+  it('counts only the store’s page load as slow, not AI reviewing the page', async () => {
+    await knife([
+      'https://shop.example/a',
+      'https://shop.example/b',
+      'https://shop.example/c',
+    ])
+    const { worker, pending, finish, advance } = harness()
+    const minGap = () =>
+      (
+        getLocalDb()
+          .prepare(
+            "SELECT min_gap_ms FROM price_host_state WHERE lane_key = 'shop.example'",
+          )
+          .get() as { min_gap_ms: number }
+      ).min_gap_ms
+    worker.start({ scheduled: true })
+    await worker.pass()
+
+    // The page loaded in 3 s; AI then took more than a minute.
+    expect(pending).toHaveLength(1)
+    await finish(0, { durationMs: 70_000, storeMs: 3_000 })
+    expect(minGap()).toBe(MIN)
+
+    // The page itself took 20 s: the store is slow and gets more room.
+    advance(5 * MIN)
+    await worker.pass()
+    expect(pending).toHaveLength(1)
+    await finish(0, { durationMs: 21_000, storeMs: 20_000 })
+    expect(minGap()).toBe(1.25 * MIN)
   })
 })
 

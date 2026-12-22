@@ -444,6 +444,54 @@ describe('AI extraction fallback in a check', () => {
     expect(aiFetch).toHaveBeenCalledTimes(1)
   })
 
+  it('reports the store’s page load apart from the time AI took', async () => {
+    enableAi()
+    const { source } = await createKnife()
+    const wait = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms))
+    mocks.browser.mockImplementationOnce(async () => {
+      await wait(50)
+      return {
+        offer: null,
+        serverOffer: null,
+        finalUrl: PRODUCT_URL,
+        isShopify: false,
+        html: PAGE,
+      }
+    })
+    aiFetch.mockImplementationOnce(async () => {
+      await wait(400)
+      return chat({
+        price: '$118.50',
+        currency: 'USD',
+        availability: 'in_stock',
+        confidence: 0.9,
+      })
+    })
+    const summary = await checkPriceSource(source.id, { trigger: 'manual' })
+    if (summary.status !== 'done') throw new Error('The check did not run.')
+    expect(aiFetch).toHaveBeenCalledTimes(1)
+    expect(summary.storeMs).toBeGreaterThanOrEqual(45)
+    // AI's 400 ms count for the check, never for the store.
+    expect(summary.durationMs - summary.storeMs).toBeGreaterThanOrEqual(390)
+    // The check history keeps the whole time.
+    expect(rows('SELECT duration_ms FROM price_check_log')).toEqual([
+      { duration_ms: summary.durationMs },
+    ])
+  })
+
+  it('counts a page load that failed as the store’s time', async () => {
+    const { source } = await createKnife()
+    mocks.browser.mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      throw new ScrapeError('timeout', 'The page took too long.')
+    })
+    const summary = await checkPriceSource(source.id, { trigger: 'manual' })
+    if (summary.status !== 'done') throw new Error('The check did not run.')
+    expect(summary.outcome).not.toBe('ok')
+    expect(summary.storeMs).toBeGreaterThanOrEqual(45)
+  })
+
   it('asks AI again on the next check in Unlimited mode', async () => {
     enableAi({
       usage: { ...DEFAULT_PRICE_MONITORING.ai.usage, mode: 'unlimited' },
@@ -1222,6 +1270,37 @@ describe('AI pacing advisor', () => {
     await checkPriceSource(source.id, { trigger: 'manual' })
     return source
   }
+
+  it('gives the advisor the store’s page load time, not the time AI took', async () => {
+    const source = await seedChecks()
+    // AI reviewed the page for more than a minute; the store took 1.2 s.
+    getLocalDb().prepare('UPDATE price_check_log SET duration_ms = 71234').run()
+    await writeLaneState(
+      {
+        laneKey: source.lane_key,
+        minGapMs: 60_000,
+        readyAt: Date.now(),
+        circuit: 'closed',
+        cooldownUntil: null,
+        openCount: 0,
+        successStreak: 0,
+        failureStreak: 0,
+        lastRequestAt: null,
+        typicalMs: 1200,
+        durationSamples: 5,
+      },
+      getVaultAccessState().generation,
+    )
+    enableAi()
+    aiFetch.mockResolvedValueOnce(chat({ stores: [] }))
+    await runPriceAdvisor({ trigger: 'manual' })
+    const body = String(aiFetch.mock.calls[0][1]?.body)
+    const sent = JSON.parse(JSON.parse(body).messages[1].content)
+    expect(sent.stores).toEqual([
+      expect.objectContaining({ store: 'shop.example', usualLoadMs: 1200 }),
+    ])
+    expect(body).not.toContain('71234')
+  })
 
   it('sends statistics without URLs or names and applies clamped advice', async () => {
     await seedChecks()

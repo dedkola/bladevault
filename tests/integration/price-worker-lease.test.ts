@@ -96,6 +96,7 @@ const done: CheckSummary = {
   errorCode: null,
   laneOutcome: 'success',
   durationMs: 1000,
+  storeMs: 1000,
   retryAfterMs: null,
 } as CheckSummary
 

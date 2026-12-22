@@ -52,7 +52,7 @@ import {
   discoveryAvailability,
   laneAvailability,
   laneFloorMs,
-  DURATION_SAMPLES,
+  usualLoadMs,
   type LaneAvailability,
   type LaneState,
 } from '@/lib/price-monitor/lanes'
@@ -876,7 +876,9 @@ export class PriceMonitorWorker {
           normalizeLane(current, context.settings.pacing),
           {
             kind: summary.laneOutcome,
-            durationMs: summary.durationMs,
+            // Only the store's own time: AI reviewing the page takes far
+            // longer than loading it and says nothing about the store.
+            durationMs: summary.storeMs,
             retryAfterMs: summary.retryAfterMs,
             suspect: summary.suspect,
             priced: summary.outcome === 'ok',
@@ -1183,7 +1185,7 @@ export type QueueLaneView = {
   } | null
   /** The store's robots.txt Crawl-delay, when it sets one. */
   robotsDelayMs: number | null
-  /** The store's usual check time, once it has a few checks. */
+  /** The store's usual page load time, once it has a few checks. */
   typicalMs: number | null
   /** Why the store is cooling down, when pages loaded without prices. */
   openReason: 'soft_block' | null
@@ -1365,10 +1367,7 @@ export function buildQueueSnapshot(now = Date.now()): QueueSnapshot {
           }
         : null,
       robotsDelayMs: raw?.robotsDelayMs ?? null,
-      typicalMs:
-        raw && (raw.durationSamples ?? 0) >= DURATION_SAMPLES
-          ? (raw.typicalMs ?? null)
-          : null,
+      typicalMs: raw ? usualLoadMs(raw) : null,
       openReason:
         availability.state === 'cooling' ? (lane.openReason ?? null) : null,
       last24h: health.get(laneKey) ?? emptyLaneHealth(),

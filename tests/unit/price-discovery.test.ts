@@ -256,11 +256,17 @@ describe('Other stores scheduling and settings', () => {
   const hoursLater = (iso: string | null) =>
     iso === null ? null : (Date.parse(iso) - now) / 3_600_000
 
-  it('never searches again for found knives, retries misses daily and backs off failures', () => {
+  it('never searches again for found knives, backs off repeated misses and failures', () => {
     expect(nextDiscoveryAttempt('found', 1, now)).toBeNull()
     expect(hoursLater(nextDiscoveryAttempt('not_found', 1, now))).toBe(24)
     expect(hoursLater(nextDiscoveryAttempt('rejected', 1, now))).toBe(24)
     expect(hoursLater(nextDiscoveryAttempt('variant', 1, now))).toBe(24)
+    for (const miss of ['not_found', 'rejected', 'variant'] as const) {
+      expect(hoursLater(nextDiscoveryAttempt(miss, 2, now))).toBe(48)
+      expect(hoursLater(nextDiscoveryAttempt(miss, 3, now))).toBe(96)
+      expect(hoursLater(nextDiscoveryAttempt(miss, 4, now))).toBe(168)
+      expect(hoursLater(nextDiscoveryAttempt(miss, 40, now))).toBe(168)
+    }
     expect(hoursLater(nextDiscoveryAttempt('skipped', 1, now))).toBe(720)
     expect(hoursLater(nextDiscoveryAttempt('blocked', 1, now))).toBe(12)
     expect(hoursLater(nextDiscoveryAttempt('failed', 1, now))).toBe(6)

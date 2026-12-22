@@ -227,6 +227,12 @@ class CheckFlow {
   /** The store's solver recipe, replayed on every browser reading. */
   recipe: SolverAction[] | null
   recipeUsed = false
+  /**
+   * The check's slowest single page load: how fast the store answers. AI
+   * work and the pauses between loads are not the store's time; the page
+   * steps remembered for the store are part of its load.
+   */
+  storeMs = 0
 
   constructor(
     readonly source: SourceRow,
@@ -236,6 +242,20 @@ class CheckFlow {
   ) {
     this.shopify = source.provider === 'shopify'
     this.recipe = parseRecipe(hostState.solverRecipe)
+  }
+
+  private noteLoad(ms: number) {
+    this.storeMs = Math.max(this.storeMs, ms)
+  }
+
+  /** Runs one page load and counts its time as the store's, failed or not. */
+  private async timed<T>(load: () => Promise<T>): Promise<T> {
+    const startedAt = Date.now()
+    try {
+      return await load()
+    } finally {
+      this.noteLoad(Date.now() - startedAt)
+    }
   }
 
   async browser(): Promise<Reading> {
@@ -256,20 +276,24 @@ class CheckFlow {
       : undefined
     let page
     try {
-      page = await checkViaBrowser(this.source.url, this.operation, {
-        storageState,
-        interact,
-      })
+      page = await this.timed(() =>
+        checkViaBrowser(this.source.url, this.operation, {
+          storageState,
+          interact,
+        }),
+      )
     } catch (error) {
       if (toScrapeError(error).code !== 'challenge' || !headedRetryAvailable())
         throw error
       // Docker's Xvfb lets a headed browser try once; no windows on desktop.
       method = 'headed'
-      page = await checkViaBrowser(this.source.url, this.operation, {
-        storageState,
-        headless: false,
-        interact,
-      })
+      page = await this.timed(() =>
+        checkViaBrowser(this.source.url, this.operation, {
+          storageState,
+          headless: false,
+          interact,
+        }),
+      )
     }
     // A recipe may end on the store's product data rather than a page.
     if (recipeOffer && !page.offer?.amount) page.offer = recipeOffer
@@ -306,6 +330,7 @@ class CheckFlow {
         this.operation,
         this.source.lane_key,
       )
+      this.noteLoad(page.loadMs)
       return {
         check: {
           offer: page.deliveryBlocked
@@ -318,10 +343,12 @@ class CheckFlow {
         method: 'http',
       }
     }
-    const check = await checkViaHttp(this.source.url, this.operation, {
-      shopify: this.shopify,
-      currencyHint: this.currencyHint,
-    })
+    const check = await this.timed(() =>
+      checkViaHttp(this.source.url, this.operation, {
+        shopify: this.shopify,
+        currencyHint: this.currencyHint,
+      }),
+    )
     if (check.isShopify) this.shopify = true
     return { check, method: 'http' }
   }
@@ -437,9 +464,11 @@ class CheckFlow {
       timeoutMs: CHECK_BUDGET_MS,
     })
     try {
-      const page = await checkViaBrowser(this.source.url, operation, {
-        headless: headedRetryAvailable() ? false : undefined,
-      })
+      const page = await this.timed(() =>
+        checkViaBrowser(this.source.url, operation, {
+          headless: headedRetryAvailable() ? false : undefined,
+        }),
+      )
       if (page.isShopify) this.shopify = true
       if (page.offer && page.storageState)
         await saveBrowserState(this.source.lane_key, page.storageState).catch(
@@ -464,10 +493,12 @@ class CheckFlow {
       return null
     }
     url.searchParams.set('variant', variantId)
-    const check = await checkViaHttp(url.href, this.operation, {
-      shopify: true,
-      currencyHint: this.currencyHint,
-    }).catch(() => null)
+    const check = await this.timed(() =>
+      checkViaHttp(url.href, this.operation, {
+        shopify: true,
+        currencyHint: this.currencyHint,
+      }),
+    ).catch(() => null)
     return check ? { check, method: 'http' } : null
   }
 
@@ -992,7 +1023,13 @@ export type CheckSummary =
        * last check: maybe a bot wall (lanes.ts, SOFT_BLOCK_AFTER).
        */
       suspect: boolean
+      /** The whole check, AI work included (for the check history). */
       durationMs: number
+      /**
+       * The slowest single page load, for the store's pacing (lanes.ts),
+       * without AI work. 0 when no page was loaded.
+       */
+      storeMs: number
       retryAfterMs: number | null
     }
 
@@ -1168,6 +1205,7 @@ export async function checkPriceSource(
         source.status,
       ),
       durationMs,
+      storeMs: flow.storeMs,
       retryAfterMs: extra.retryAfterMs ?? null,
     }
   }

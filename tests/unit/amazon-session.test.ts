@@ -214,6 +214,8 @@ describe('readAmazonPageViaHttp', () => {
 
     expect(page.deliveryBlocked).toBe(false)
     expect(page.html).toBe(US)
+    // The pauses around the postcode form are ours, not Amazon's time.
+    expect(page.loadMs).toBe(0)
     const calls = mocks.fetch.mock.calls as Array<
       [URL, RequestInit & { headers: Record<string, string> }, unknown]
     >
@@ -251,6 +253,21 @@ describe('readAmazonPageViaHttp', () => {
     const page = await run(URL_US)
     expect(page.deliveryBlocked).toBe(false)
     expect(mocks.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports how long the slower product page took', async () => {
+    const slow = (body: string, ms: number) => async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+      return reply(body)
+    }
+    mocks.fetch
+      .mockImplementationOnce(slow(UKRAINE, 700))
+      .mockImplementationOnce(slow(MODAL, 1_500))
+      .mockResolvedValueOnce(reply(ACCEPTED))
+      .mockImplementationOnce(slow(US, 400))
+    const page = await run(URL_US)
+    expect(page.deliveryBlocked).toBe(false)
+    expect(page.loadMs).toBe(700)
   })
 
   it('reports the page as gated when Amazon refuses the postcode', async () => {
