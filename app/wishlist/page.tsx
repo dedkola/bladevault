@@ -10,6 +10,7 @@ export default function WishlistPage() {
   return (
     <div
       data-wishlist-page
+      data-page-gutter
       className="flex w-full flex-1 flex-col p-4 sm:p-6 lg:p-8"
     >
       <WishlistView />

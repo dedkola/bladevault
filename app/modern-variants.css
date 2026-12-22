@@ -745,7 +745,8 @@ html[data-theme-variant='phosphor'][data-theme-variant] {
   --price-restock: #7fb0d8;
 }
 
-html[data-theme-variant='field'] :is(.page-title, [data-workspace-brand] b) {
+html[data-theme-variant='field']
+  :is(.page-title, .id-page-head h1, [data-workspace-brand] b) {
   font-family: var(--font-field-display), var(--font-sans), sans-serif;
   letter-spacing: -0.02em;
 }

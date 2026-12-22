@@ -165,17 +165,11 @@
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: #79824a;
+  background: var(--bv-chart-2);
   min-width: 2px;
 }
-.dark .id-fill {
-  background: #947535;
-}
 .id-fill.id-leader {
-  background: var(--bladevault-olive);
-}
-.dark .id-fill.id-leader {
-  background: var(--bladevault-gold);
+  background: var(--bv-chart-1);
 }
 .id-bar-row > strong,
 .id-directory-row > strong {
@@ -450,21 +444,15 @@
   cursor: default;
 }
 .id-bin i {
-  background: #79824a;
+  background: var(--bv-chart-2);
   border-radius: 4px 4px 0 0;
   min-height: 2px;
   flex-shrink: 0;
   width: 100%;
   display: block;
 }
-.dark .id-bin i {
-  background: #947535;
-}
 .id-bin:hover:enabled i {
-  background: var(--bladevault-olive);
-}
-.dark .id-bin:hover:enabled i {
-  background: var(--bladevault-gold);
+  background: var(--bv-chart-1);
 }
 .id-bin strong {
   font-size: 10px;
@@ -621,7 +609,7 @@
   min-width: 0;
 }
 .id-growth-item i {
-  background: #79824a;
+  background: var(--bv-chart-2);
   width: 100%;
   border-radius: 5px 5px 0 0;
   min-height: 2px;

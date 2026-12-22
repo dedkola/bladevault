@@ -16,6 +16,7 @@ export default async function ChatPage({
   return (
     <div
       data-chat-route
+      data-page-gutter
       className="flex w-full flex-1 flex-col p-3 sm:p-4 lg:p-6"
     >
       <ChatView

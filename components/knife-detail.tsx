@@ -449,7 +449,10 @@ export default function KnifeDetail({
 
   if (isEditing) {
     return (
-      <div className="flex flex-col min-h-0 flex-1 p-6 lg:p-8 w-full">
+      <div
+        data-page-gutter
+        className="flex flex-col min-h-0 flex-1 p-6 lg:p-8 w-full"
+      >
         <KnifeScrapeEditor
           mode="edit"
           initialData={knifeToFormData(knife, customFields)}
@@ -576,7 +579,7 @@ export default function KnifeDetail({
     .filter(Boolean)
 
   return (
-    <div className="flex-1 p-6 lg:p-8 w-full">
+    <div data-page-gutter className="flex-1 p-6 lg:p-8 w-full">
       <PageHeader
         title={
           <span className="inline-flex flex-wrap items-center gap-2">

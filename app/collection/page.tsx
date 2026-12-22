@@ -2067,7 +2067,7 @@ export default function CollectionPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex-1 p-6 lg:p-8 w-full">
+        <div data-page-gutter className="flex-1 p-6 lg:p-8 w-full">
           <PageHeader title="Your collection." />
           <div className="h-96 rounded-xl border border-dashed bg-muted/50" />
         </div>

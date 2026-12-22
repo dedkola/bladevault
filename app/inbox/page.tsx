@@ -12,6 +12,7 @@ export default function InboxPage() {
   return (
     <div
       data-inbox-content
+      data-page-gutter
       className="flex w-full flex-1 flex-col p-4 sm:p-6 lg:p-8"
     >
       <PageHeader
