@@ -166,7 +166,7 @@ function NewsTile({ item, knife }: { item: WishlistNewsItem; knife: Knife }) {
 const TILE_LIMITS = { wide: 8, medium: 4, narrow: 3 } as const
 
 /**
- * "New since …" at the top of the Wishlist: one tile per knife whose best
+ * "New since …" below the summary on the Wishlist: one tile per knife whose best
  * price or stock changed since the last visit, or one quiet line when
  * nothing did. `knives` are the ones the page shows (its brand tab).
  */

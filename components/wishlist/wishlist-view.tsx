@@ -1638,9 +1638,9 @@ export function WishlistView() {
           />
         ) : (
           <>
-            <WishlistNewsStrip knives={visibleRows.map((row) => row.knife)} />
-            <Summary rows={visibleRows} currency={currency} />
             <BestDeals rows={visibleRows} />
+            <Summary rows={visibleRows} currency={currency} />
+            <WishlistNewsStrip knives={visibleRows.map((row) => row.knife)} />
             {visibleRows.length ? (
               <RowGroups
                 groups={

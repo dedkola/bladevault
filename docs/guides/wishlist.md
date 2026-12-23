@@ -36,9 +36,9 @@ The **Wishlist** link in the navigation shows how many Wishlist knives are on sa
 
 From top to bottom the page shows:
 
-- **New since …** — the knives whose best price or stock changed since your last visit. See [What changed since your last visit](#what-changed-since-your-last-visit).
-- **Summary** — **All of it today** (what every Wishlist knife costs at its best price now), **On sale now** (how much you save on the knives below their regular price), and **Price Drops watches** (how many Wishlist knives price monitoring covers, and how many store pages it checks).
 - **Best deals** — up to three cards for the biggest discounts: **Best deal right now**, **2nd best deal**, and **3rd best deal**. A card names the cheapest store and how long ago its price was seen. Select a card to see its store prices on Price Drops.
+- **Summary** — **All of it today** (what every Wishlist knife costs at its best price now), **On sale now** (how much you save on the knives below their regular price), and **Price Drops watches** (how many Wishlist knives price monitoring covers, and how many store pages it checks).
+- **New since …** — the knives whose best price or stock changed since your last visit. See [What changed since your last visit](#what-changed-since-your-last-visit).
 - **Deal groups** — every knife sorted into one of these groups, biggest discount first:
 
 | Group                  | Meaning                                                                         |
@@ -53,7 +53,7 @@ With knives from two or more brands, brand tabs above the first group filter the
 
 ### What changed since your last visit
 
-The strip at the top of the page compares each knife's best in-stock price now with its best price when you last opened the page. Each knife appears once, however many of its stores changed: price drops first, then knives **Back in stock**, price rises, and **Sold out** knives. Under the price is the store behind the change, such as **at Amazon** or **Blade HQ sold out**. Select a knife to see its store prices on Price Drops.
+The strip below the summary compares each knife's best in-stock price now with its best price when you last opened the page. Each knife appears once, however many of its stores changed: price drops first, then knives **Back in stock**, price rises, and **Sold out** knives. Under the price is the store behind the change, such as **at Amazon** or **Blade HQ sold out**. Select a knife to see its store prices on Price Drops.
 
 - Price changes under 2% are left out, and so are changes at a store that doesn't affect the knife's best price. A price that moved and came back is not news.
 - The strip clears itself. A new visit starts when you open the page after more than an hour away, so the news stays while you come and go.
