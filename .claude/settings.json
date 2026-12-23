@@ -28,10 +28,6 @@
     ],
     "ask": [
       "Bash(gh pr merge *)",
-      "Bash(git push)",
-      "Bash(git push *)",
-      "Bash(gh pr create)",
-      "Bash(gh pr create *)",
       "Bash(npm run deploy:static*)",
       "Bash(wrangler deploy*)",
       "Bash(npx wrangler deploy*)",
