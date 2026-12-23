@@ -10,7 +10,7 @@
 
 Permission rules and the `.claude/hooks/guard.mjs` hook enforce these; `AGENTS.md` has the full rules. If one stops a step you think is needed, tell the user instead of working around it.
 
-- Pushing, opening or merging a PR, deploying, publishing, watching CI and running the whole test suite ask the user first.
+- Merging a PR, deploying, publishing, watching CI and running the whole test suite ask the user first. Pushing a `dev/` branch and opening a PR do not ask again once the user has requested them.
 - Use npm: yarn, pnpm and bun are denied.
 - Stage reviewed paths by name: `git add -A`, `git add .`, `git add -u`, `git add -f` and `git commit -a` are blocked.
 - Commit and push on a `dev/` branch: committing on `main` and pushing to `main` are blocked.
