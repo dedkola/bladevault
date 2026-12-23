@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest'
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -16,6 +17,7 @@ import { CarryLog } from '@/components/carry/carry-log'
 import { CarryProvider } from '@/components/providers/carry-provider'
 import { StudioSpotlight } from '@/components/studio-spotlight'
 import type { CarryEntry } from '@/lib/carry'
+import type { MaintenanceEvent, MaintenanceType } from '@/lib/data'
 import { createKnife } from '@/tests/fixtures/knife'
 
 const bugout = createKnife()
@@ -33,15 +35,28 @@ vi.mock('@/components/providers/knives-provider', () => ({
 }))
 
 let stored: CarryEntry[]
+let maintenance: MaintenanceEvent[]
 let failSaves: boolean
+
+const care = (
+  knifeId: string,
+  type: MaintenanceType,
+  day: string,
+): MaintenanceEvent => {
+  const occurredAt = new Date(`${day}T12:00:00`).toISOString()
+  return { id: 1, knifeId, type, occurredAt, notes: '', createdAt: occurredAt }
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 22, 12) })
   stored = []
+  maintenance = []
   failSaves = false
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_url: string, init?: RequestInit) => {
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/maintenance/events')
+        return Response.json({ events: maintenance })
       if (init?.method !== 'POST') return Response.json({ entries: stored })
       if (failSaves)
         return Response.json({ error: 'Vault is busy' }, { status: 409 })
@@ -203,32 +218,146 @@ describe('Carry log on Insights', () => {
     expect(await screen.findByText(/No carries logged yet/)).toBeVisible()
   })
 
-  it('shows who was carried on a day and switches rankings', async () => {
+  const lane = (name: RegExp) => screen.findByRole('group', { name })
+  const day = async (knife: string, date: string) =>
+    within(await lane(new RegExp(`^${knife}`))).getByRole('button', {
+      name: new RegExp(`${date}[:,]`),
+    })
+
+  it('shows a lane per knife with its care and no prices', async () => {
+    stored = [
+      { knifeId: 'mini', day: '2026-12-10' },
+      ...['18', '19', '20', '21', '22'].map((date) => ({
+        knifeId: bugout.id,
+        day: `2026-12-${date}`,
+      })),
+    ]
+    maintenance = [care(bugout.id, 'sharpening', '2026-12-18')]
+    show()
+    expect(
+      await screen.findByText(/^Bugout has been in your pocket every day/),
+    ).toBeVisible()
+    const lanes = screen.getAllByRole('listitem')
+    expect(lanes).toHaveLength(2)
+    expect(lanes[0]).toHaveTextContent('5 days')
+    await waitFor(() =>
+      expect(lanes[0]).toHaveTextContent('4 carries since sharpening'),
+    )
+    expect(lanes[1]).toHaveTextContent('Sharpening not logged')
+    expect(await day('Benchmade Bugout', 'Dec 18')).toHaveAccessibleName(
+      'Bugout, Fri, Dec 18, 5 days in a row: carried. Sharpened',
+    )
+    expect(document.body).not.toHaveTextContent('$')
+  })
+
+  it('logs a day with a click and takes it back with Undo', async () => {
+    const user = userEvent.setup()
+    stored = [{ knifeId: bugout.id, day: '2026-12-20' }]
+    show()
+    await user.click(await day('Benchmade Bugout', 'Dec 18'))
+    await user.click(
+      await screen.findByRole('button', { name: 'Undo adding Dec 18' }),
+    )
+    await waitFor(() =>
+      expect(posted()).toEqual([
+        { knifeId: bugout.id, day: '2026-12-18', carried: true },
+        { knifeId: bugout.id, day: '2026-12-18', carried: false },
+      ]),
+    )
+    expect(await day('Benchmade Bugout', 'Dec 18')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
+  it('logs every day of a drag and skips the ones already there', async () => {
+    stored = [{ knifeId: bugout.id, day: '2026-12-16' }]
+    show()
+    const first = await day('Benchmade Bugout', 'Dec 14')
+    const track = await lane(/^Benchmade Bugout/)
+    // 35 days of 10px each, ending today, December 22.
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 350, 40)
+    fireEvent.pointerDown(first, { button: 0 })
+    fireEvent.pointerMove(track, { clientX: 295 })
+    expect(await day('Benchmade Bugout', 'Dec 17')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByText('Add Dec 14 – Dec 17')).toBeInTheDocument()
+    expect(posted()).toEqual([])
+    fireEvent.pointerUp(track)
+    await waitFor(() =>
+      expect(posted().map((change) => change.day)).toEqual([
+        '2026-12-14',
+        '2026-12-15',
+        '2026-12-17',
+      ]),
+    )
+    await waitFor(() =>
+      expect(mocks.showFeedback).toHaveBeenCalledExactlyOnceWith(
+        'Logged Benchmade Bugout as carried on 3 days',
+      ),
+    )
+  })
+
+  it('drops a drag on Escape', async () => {
+    stored = [{ knifeId: bugout.id, day: '2026-12-16' }]
+    show()
+    const first = await day('Benchmade Bugout', 'Dec 14')
+    fireEvent.pointerDown(first, { button: 0 })
+    expect(first).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.pointerUp(first)
+    fireEvent.click(first)
+    expect(first).toHaveAttribute('aria-pressed', 'false')
+    expect(posted()).toEqual([])
+  })
+
+  it('moves between days and logs one from the keyboard', async () => {
+    const user = userEvent.setup()
+    stored = [{ knifeId: bugout.id, day: '2026-12-22' }]
+    show()
+    const last = await day('Benchmade Bugout', 'Dec 22')
+    act(() => last.focus())
+    await user.keyboard('{ArrowRight}{ArrowLeft}')
+    expect(await day('Benchmade Bugout', 'Dec 21')).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await waitFor(() =>
+      expect(posted()).toEqual([
+        { knifeId: bugout.id, day: '2026-12-21', carried: true },
+      ]),
+    )
+  })
+
+  it('keeps a sold knife readable but not editable', async () => {
+    stored = [{ knifeId: 'sold', day: '2026-12-20' }]
+    show()
+    expect(
+      within(await lane(/Sold one, carried on 1 day/)).queryByRole('button'),
+    ).toBeNull()
+  })
+
+  it('reaches older days by period and by page', async () => {
     const user = userEvent.setup()
     stored = [
       { knifeId: 'mini', day: '2026-09-01' },
-      { knifeId: bugout.id, day: '2026-12-20' },
-      { knifeId: bugout.id, day: '2026-12-21' },
-      { knifeId: 'sold', day: '2026-12-21' },
+      { knifeId: bugout.id, day: '2026-12-22' },
     ]
+    maintenance = [care(bugout.id, 'sharpening', '2026-12-18')]
     show()
-    await user.click(
-      await screen.findByRole('button', { name: /December 21: Benchmade/ }),
+    await lane(/^Benchmade Bugout/)
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Previous 5 weeks' }))
+    expect(screen.getByText(/^Nothing logged from Oct 14/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '6 months' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    // Without day buttons, the care marks carry their own text.
+    expect(await lane(/^Benchmade Bugout/)).toHaveTextContent(
+      'Sharpened, Dec 18',
     )
-    expect(screen.getByRole('link', { name: 'Benchmade Bugout' })).toBeVisible()
-    await user.keyboard('{ArrowLeft}')
-    const previous = screen.getByRole('button', { name: /December 20/ })
-    await waitFor(() => expect(previous).toHaveFocus())
-    expect(previous).toHaveAttribute('aria-pressed', 'true')
-
-    await user.click(screen.getByRole('button', { name: 'Cost per carry' }))
-    const costs = within(screen.getByRole('list')).getAllByRole('listitem')
-    expect(costs[0]).toHaveTextContent('Bugout')
-    expect(costs[0]).toHaveTextContent('$90.00')
-    expect(costs[0]).toHaveTextContent('$180.00 ÷ 2')
-
-    await user.click(screen.getByRole('button', { name: 'Resting' }))
-    expect(screen.getByRole('list')).toHaveTextContent('112 days')
+    expect(
+      screen.queryByRole('button', { name: /Previous/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('reports a log that could not be loaded', async () => {

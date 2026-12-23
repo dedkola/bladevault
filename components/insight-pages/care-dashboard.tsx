@@ -15,7 +15,6 @@ import { CareReschedulePopover } from '@/components/maintenance/care-reschedule-
 import { InsightPanel } from '@/components/insight-pages/detail-primitives'
 import { careToneDotClass, careToneTextClass } from '@/components/care-badge'
 import { careFilterHref } from '@/components/care-status-summary'
-import { readJsonResponse } from '@/lib/api-response'
 import {
   CARE_SESSION_KINDS,
   buildCareTimeline,
@@ -41,7 +40,6 @@ import {
   type SharpeningDetails,
 } from '@/lib/data'
 import {
-  MAINTENANCE_UPDATED_EVENT,
   type CareStatusLevel,
   type KnifeCareStatus,
 } from '@/lib/maintenance-due'
@@ -50,10 +48,7 @@ import {
   CARE_TRACK_VERBS,
   type CareTrack,
 } from '@/lib/settings-shared'
-import {
-  getVaultClientState,
-  subscribeVaultClientState,
-} from '@/lib/vault-client-state'
+import { useMaintenanceHistory } from '@/lib/use-maintenance-history'
 import { cn } from '@/lib/utils'
 
 /** Days shown to the right of "today" in the Coming up timeline. */
@@ -93,53 +88,6 @@ function dueLabel(days: number) {
   if (days < 0) return `${-days}d overdue`
   if (days === 0) return 'today'
   return `in ${days}d`
-}
-
-/** Every maintenance entry in the vault, refreshed after edits and restores. */
-export function useMaintenanceHistory() {
-  const [events, setEvents] = useState<MaintenanceEvent[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [refreshKey, setRefreshKey] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    fetch('/api/maintenance/events', { cache: 'no-store' })
-      .then(async (response) => {
-        const data = await readJsonResponse<{ events?: MaintenanceEvent[] }>(
-          response,
-        )
-        if (!cancelled && response.ok && Array.isArray(data.events))
-          setEvents(data.events)
-      })
-      .catch(() => {
-        // Keep the last history until a later refresh succeeds.
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [refreshKey])
-
-  useEffect(() => {
-    const refresh = () => setRefreshKey((key) => key + 1)
-    window.addEventListener(MAINTENANCE_UPDATED_EVENT, refresh)
-    let lastGeneration = getVaultClientState().generation
-    const unsubscribe = subscribeVaultClientState(() => {
-      const generation = getVaultClientState().generation
-      if (generation !== lastGeneration) {
-        lastGeneration = generation
-        refresh()
-      }
-    })
-    return () => {
-      window.removeEventListener(MAINTENANCE_UPDATED_EVENT, refresh)
-      unsubscribe()
-    }
-  }, [])
-
-  return { events, isLoading }
 }
 
 function KnifeLink({

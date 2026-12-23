@@ -1,7 +1,4 @@
 import type { Knife } from '@/lib/data'
-import { USD_RATES } from '@/lib/collection-value'
-import { parsePrice, type ParsedPrice } from '@/lib/lumen-collection'
-import { purchasePrice } from '@/lib/purchase'
 
 /** One knife carried on one calendar day. A knife counts once per day. */
 export type CarryEntry = {
@@ -14,9 +11,6 @@ export type CarryChange = CarryEntry & {
   /** True logs the day, false removes it. Repeating a change is harmless. */
   carried: boolean
 }
-
-/** Days without a carry after which a knife counts as resting. */
-export const CARRY_REST_DAYS = 90
 
 const DAY_MS = 86_400_000
 // A browser can be up to 14 hours ahead of the server's UTC day.
@@ -79,140 +73,115 @@ export function carryAgo(days: number): string {
   return `${days} days ago`
 }
 
-/** The price behind cost per carry: the price paid, or the regular price. */
-function carryPrice(
-  knife: Pick<Knife, 'specs'>,
-  collectionCurrency: string,
-): ParsedPrice | null {
-  return (
-    purchasePrice(knife, collectionCurrency) ??
-    parsePrice(knife.specs.price, collectionCurrency)
+/** The calendar day `offset` days after `day`. */
+export function shiftCarryDay(day: string, offset: number): string {
+  return new Date((dayNumber(day) + offset) * DAY_MS).toISOString().slice(0, 10)
+}
+
+/** Every calendar day between two days, both included, oldest first. */
+export function carryDaysBetween(first: string, second: string): string[] {
+  const [from, to] = first <= second ? [first, second] : [second, first]
+  return Array.from({ length: dayNumber(to) - dayNumber(from) + 1 }, (_, i) =>
+    shiftCarryDay(from, i),
   )
 }
 
-export type CarryCost = {
-  price: number
-  perCarry: number
-  currency: string
-}
+/** Days in a row on which one knife was carried. */
+export type CarryRun = { start: string; end: string; days: number }
 
-function carryCost(
-  knife: Pick<Knife, 'specs'>,
-  count: number,
-  collectionCurrency: string,
-): CarryCost | null {
-  const price = carryPrice(knife, collectionCurrency)
-  if (!price || !(price.amount > 0)) return null
-  return {
-    price: price.amount,
-    perCarry: price.amount / count,
-    currency: price.currency || collectionCurrency,
+/** Joins single days into runs, oldest first. */
+export function carryRuns(days: Iterable<string>): CarryRun[] {
+  const runs: CarryRun[] = []
+  for (const day of [...new Set(days)].sort()) {
+    const last = runs.at(-1)
+    if (last && shiftCarryDay(last.end, 1) === day) {
+      last.end = day
+      last.days += 1
+    } else runs.push({ start: day, end: day, days: 1 })
   }
+  return runs
 }
 
-export type CarriedKnife<T> = {
+/** One carried knife with every day it was carried. */
+export type CarryLane<T> = {
   knife: T
-  count: number
+  days: ReadonlySet<string>
+  firstDay: string
   lastDay: string
-  daysSince: number
-  cost: CarryCost | null
 }
 
-export type CarrySummary<T> = {
-  /** Every carry of a knife still in the vault. */
-  carries: number
-  /** Days with at least one carry. */
-  days: number
-  /** Knives with a carry, most carried first. */
-  mostCarried: CarriedKnife<T>[]
-  /** Knives with a readable price, cheapest carry first. */
-  lowestCost: CarriedKnife<T>[]
-  /** Carried before, but not for CARRY_REST_DAYS; longest rest first. */
-  resting: CarriedKnife<T>[]
-  /** Knives that could be carried and never were. */
-  neverCarried: T[]
-  /** Knife ids per day, in the order they were logged. */
-  byDay: Map<string, string[]>
-}
-
-export function summarizeCarry<
-  T extends Pick<Knife, 'id' | 'name' | 'brand' | 'sold' | 'specs'> & {
-    wishlistOnly?: boolean
-  },
->(
+/** Knives with a carry, most recently carried first. */
+export function buildCarryLanes<T extends Pick<Knife, 'id'>>(
   knives: readonly T[],
   entries: readonly CarryEntry[],
-  today: string,
-  collectionCurrency: string = 'USD',
-): CarrySummary<T> {
-  const knivesById = new Map(knives.map((knife) => [knife.id, knife]))
-  const byDay = new Map<string, string[]>()
-  const totals = new Map<string, { count: number; lastDay: string }>()
-  let carries = 0
+): CarryLane<T>[] {
+  const daysById = new Map<string, Set<string>>()
   for (const { knifeId, day } of entries) {
-    if (!knivesById.has(knifeId)) continue
-    carries += 1
-    byDay.set(day, [...(byDay.get(day) ?? []), knifeId])
-    const total = totals.get(knifeId)
-    totals.set(knifeId, {
-      count: (total?.count ?? 0) + 1,
-      lastDay: total && total.lastDay > day ? total.lastDay : day,
+    const days = daysById.get(knifeId)
+    if (days) days.add(day)
+    else daysById.set(knifeId, new Set([day]))
+  }
+  return knives
+    .flatMap((knife) => {
+      const days = daysById.get(knife.id)
+      if (!days) return []
+      const sorted = [...days].sort()
+      return { knife, days, firstDay: sorted[0], lastDay: sorted.at(-1)! }
     })
-  }
-
-  const carried = [...totals].map(([id, { count, lastDay }]) => {
-    const knife = knivesById.get(id)!
-    return {
-      knife,
-      count,
-      lastDay,
-      daysSince: daysSinceCarry(lastDay, today),
-      cost: carryCost(knife, count, collectionCurrency),
-    }
-  })
-  // Prices are compared in one currency but always shown in their own.
-  const comparable = ({ cost }: CarriedKnife<T>) =>
-    cost!.perCarry * (USD_RATES[cost!.currency] ?? 1)
-
-  return {
-    carries,
-    days: byDay.size,
-    mostCarried: [...carried].sort(
+    .sort(
       (left, right) =>
-        right.count - left.count ||
         right.lastDay.localeCompare(left.lastDay) ||
+        right.days.size - left.days.size ||
         left.knife.id.localeCompare(right.knife.id),
-    ),
-    lowestCost: carried
-      .filter((item) => item.cost)
-      .sort(
-        (left, right) =>
-          comparable(left) - comparable(right) ||
-          left.knife.id.localeCompare(right.knife.id),
-      ),
-    resting: carried
-      .filter(
-        (item) => canCarry(item.knife) && item.daysSince >= CARRY_REST_DAYS,
-      )
-      .sort(
-        (left, right) =>
-          right.daysSince - left.daysSince ||
-          left.knife.id.localeCompare(right.knife.id),
-      ),
-    neverCarried: knives.filter(
-      (knife) => canCarry(knife) && !totals.has(knife.id),
-    ),
-    byDay,
-  }
+    )
 }
 
-export function formatCarryMoney(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency,
-    }).format(amount)
-  } catch {
-    return `${amount.toFixed(2)} ${currency}`.trim()
-  }
+/** "Dec 5" for a carry day. */
+export function formatCarryDay(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+/** What is in the pocket now and for how long, in a sentence or two. */
+export function describeCarry(
+  lanes: readonly CarryLane<Pick<Knife, 'id' | 'name'>>[],
+  today: string,
+): string {
+  const lastDay = lanes.reduce(
+    (last, lane) => (lane.lastDay > last ? lane.lastDay : last),
+    '',
+  )
+  if (!lastDay) return ''
+  const isToday = lastDay === today
+  const current = lanes
+    .filter((lane) => lane.lastDay === lastDay)
+    .map(({ knife, days }) => ({
+      name: knife.name || 'Untitled knife',
+      run: carryRuns(days).at(-1)!,
+    }))
+    .sort((left, right) => right.run.days - left.run.days)
+  const longest = current[0].run
+  const together = current.filter(({ run }) => run.days === longest.days)
+  const names =
+    together.length > 2
+      ? `${together[0].name} and ${together.length - 1} others`
+      : together.map(({ name }) => name).join(' and ')
+  const many = together.length > 1
+
+  const lead = isToday ? '' : 'Nothing logged for today yet. '
+  if (longest.days === 1)
+    return isToday
+      ? `${names} ${many ? 'are' : 'is'} in your pocket today.`
+      : `${lead}You last carried ${names} on ${formatCarryDay(lastDay)}.`
+
+  const joined = current
+    .slice(together.length, together.length + 2)
+    .map(({ name, run }) => ` ${name} joined on ${formatCarryDay(run.start)}.`)
+    .join('')
+  return isToday
+    ? `${names} ${many ? 'have' : 'has'} been in your pocket every day since ${formatCarryDay(longest.start)}, ${longest.days} days in a row.${joined}`
+    : `${lead}${names} ${many ? 'were' : 'was'} in your pocket ${longest.days} days in a row, until ${formatCarryDay(lastDay)}.`
 }

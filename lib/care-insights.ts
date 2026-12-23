@@ -122,7 +122,7 @@ function pad(value: number) {
   return String(value).padStart(2, '0')
 }
 
-function localDay(value: string): string | null {
+export function localDay(value: string): string | null {
   const date = new Date(value)
   if (!Number.isFinite(date.getTime())) return null
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`

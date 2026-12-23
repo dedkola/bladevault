@@ -12,7 +12,12 @@ import {
 } from 'react'
 import { useKnives } from '@/components/providers/knives-provider'
 import { readJsonResponse } from '@/lib/api-response'
-import { canCarry, type CarryChange, type CarryEntry } from '@/lib/carry'
+import {
+  canCarry,
+  formatCarryDay,
+  type CarryChange,
+  type CarryEntry,
+} from '@/lib/carry'
 import type { Knife } from '@/lib/data'
 import { spotlightDateKey } from '@/lib/spotlight'
 import { useVaultExternalChangeKey } from '@/lib/use-vault-external-change'
@@ -24,16 +29,24 @@ type CarryContextValue = {
   entries: readonly CarryEntry[]
   /** The collector's local day, YYYY-MM-DD; null while rendering on a server. */
   today: string | null
-  /** Logs or removes a day and reports the result to the user. */
-  setCarried: (change: CarryChange, knifeName: string) => Promise<void>
+  /**
+   * Logs or removes days of one knife, reports the result to the user once and
+   * returns the days that were saved.
+   */
+  setCarriedDays: (
+    change: CarryDaysChange,
+    knifeName: string,
+  ) => Promise<string[]>
 }
+
+type CarryDaysChange = Omit<CarryChange, 'day'> & { days: readonly string[] }
 
 const CarryContext = createContext<CarryContextValue>({
   available: false,
   status: 'loading',
   entries: [],
   today: null,
-  setCarried: async () => {
+  setCarriedDays: async () => {
     throw new Error('The carry log is unavailable here.')
   },
 })
@@ -63,11 +76,19 @@ function applyChange(
   return carried ? [...rest, { knifeId, day }] : rest
 }
 
-function formatDay(day: string): string {
-  return new Date(`${day}T00:00:00`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  })
+function describeSaved(
+  knifeName: string,
+  days: readonly string[],
+  carried: boolean,
+): string {
+  if (days.length > 1)
+    return carried
+      ? `Logged ${knifeName} as carried on ${days.length} days`
+      : `Removed ${days.length} days of ${knifeName} from the carry log`
+  const isToday = days[0] === currentDay()
+  return carried
+    ? `Logged ${knifeName} as carried ${isToday ? 'today' : `on ${formatCarryDay(days[0])}`}`
+    : `Removed ${knifeName} from the carry log ${isToday ? 'for today' : `on ${formatCarryDay(days[0])}`}`
 }
 
 export function CarryProvider({ children }: { children: React.ReactNode }) {
@@ -79,7 +100,7 @@ export function CarryProvider({ children }: { children: React.ReactNode }) {
   // Counts saved changes, so a load that started before one is not applied.
   const savedRef = useRef(0)
   // Changes are sent one at a time, so quick taps are saved in their order.
-  const queueRef = useRef<Promise<void>>(Promise.resolve())
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve())
 
   useEffect(() => {
     let cancelled = false
@@ -116,51 +137,57 @@ export function CarryProvider({ children }: { children: React.ReactNode }) {
     }
   }, [externalChange])
 
-  const saveChange = useCallback(
-    async (change: CarryChange, knifeName: string) => {
+  const saveDays = useCallback(
+    async (
+      { knifeId, days, carried }: CarryDaysChange,
+      knifeName: string,
+    ): Promise<string[]> => {
+      const saved: string[] = []
       try {
-        const response = await fetch('/api/carry', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(change),
-        })
-        const data = await readJsonResponse<{ error?: string }>(response)
-        if (!response.ok)
-          throw new Error(data.error || 'The carry log could not be saved.')
-        savedRef.current += 1
-        setEntries((current) => applyChange(current, change))
-        scheduleVaultBackup()
-        const when =
-          change.day === currentDay() ? 'today' : `on ${formatDay(change.day)}`
-        showFeedback(
-          change.carried
-            ? `Logged ${knifeName} as carried ${when}`
-            : `Removed ${knifeName} from the carry log ${when === 'today' ? 'for today' : when}`,
-        )
+        for (const day of days) {
+          const change = { knifeId, day, carried }
+          const response = await fetch('/api/carry', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(change),
+          })
+          const data = await readJsonResponse<{ error?: string }>(response)
+          if (!response.ok)
+            throw new Error(data.error || 'The carry log could not be saved.')
+          savedRef.current += 1
+          setEntries((current) => applyChange(current, change))
+          saved.push(day)
+        }
+        if (saved.length) showFeedback(describeSaved(knifeName, saved, carried))
       } catch (error) {
-        showFeedback(
+        const reason =
           error instanceof Error
             ? error.message
-            : 'The carry log could not be saved.',
+            : 'The carry log could not be saved.'
+        showFeedback(
+          saved.length
+            ? `${reason} Only ${saved.length} of ${days.length} days were saved.`
+            : reason,
           'error',
         )
       }
+      if (saved.length) scheduleVaultBackup()
+      return saved
     },
     [scheduleVaultBackup, showFeedback],
   )
-  const setCarried = useCallback(
-    (change: CarryChange, knifeName: string) => {
-      queueRef.current = queueRef.current.then(() =>
-        saveChange(change, knifeName),
-      )
-      return queueRef.current
+  const setCarriedDays = useCallback(
+    (change: CarryDaysChange, knifeName: string) => {
+      const result = queueRef.current.then(() => saveDays(change, knifeName))
+      queueRef.current = result
+      return result
     },
-    [saveChange],
+    [saveDays],
   )
 
   const value = useMemo<CarryContextValue>(
-    () => ({ available: true, status, entries, today, setCarried }),
-    [status, entries, today, setCarried],
+    () => ({ available: true, status, entries, today, setCarriedDays }),
+    [status, entries, today, setCarriedDays],
   )
   return <CarryContext.Provider value={value}>{children}</CarryContext.Provider>
 }
@@ -173,7 +200,7 @@ export function useCarry(): CarryContextValue {
 export function useCarryToday(
   knife: Pick<Knife, 'id' | 'name' | 'brand' | 'sold' | 'wishlistOnly'>,
 ) {
-  const { available, status, entries, today, setCarried } = useCarry()
+  const { available, status, entries, today, setCarriedDays } = useCarry()
   const [pending, setPending] = useState(0)
   // The latest choice per day while saves are queued, so a quick second tap
   // undoes the first instead of repeating it.
@@ -196,8 +223,8 @@ export function useCarryToday(
     queued.days.set(day, carried)
     setPending((count) => count + 1)
     try {
-      await setCarried(
-        { knifeId: knife.id, day, carried },
+      await setCarriedDays(
+        { knifeId: knife.id, days: [day], carried },
         `${knife.brand} ${knife.name}`.trim(),
       )
     } finally {

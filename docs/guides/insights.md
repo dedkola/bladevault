@@ -40,12 +40,15 @@ Open a knife and select **Carry today**. The button changes to **Carrying today*
 
 The knife's **Identity** details show how many times you carried it and when you last did. In [Studio](studio.md), **Knife of the day** has the same button.
 
-**Carry log** on Insights brings the days together:
+**Carry log** on Insights gives every carried knife its own lane, most recently carried first:
 
-- The calendar shows a photo of the knife you carried each day, with **+1** when there was more than one. Select a day to see their names.
-- **Most carried** ranks knives by number of carries.
-- **Cost per carry** divides what you paid for a knife by its carries, lowest first. Without a saved **Price paid**, it uses the regular price. Knives without either are left out.
-- **Resting** lists knives you have carried before but not for 90 days or more. Knives without any carry are counted separately; select **Show them** to list them.
+- A bar covers the days you carried the knife in a row. The knife's color comes from its photo; black and steel knives get a quiet color of their own.
+- Small marks show care logged for that knife: sharpening, lubrication, cleaning, and repairs or new parts. Point at a mark to read it. On a day you carried the knife, the mark sits on the bar.
+- **Carries** counts every logged day. **Since sharpening** counts the carries after the last sharpening. Stropping counts too when it resets the sharpening timer in your maintenance settings. Select either heading to sort by it, and again to go back.
+- Select a day on a lane to add or remove a carry, or press and drag to change many days at once. With a keyboard, use the arrow keys and Enter. **Undo** below the lanes takes back the last change.
+- Switch to **6 months** for the longer view. Its days are too narrow to edit. Arrows appear beside the switch when the log has older days.
+
+A knife gets its lane with its first **Carry today**.
 
 Carries are part of your vault: backups include them, and deleting a knife deletes its carries. They don't appear in History.
 

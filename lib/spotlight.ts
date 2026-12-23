@@ -16,7 +16,7 @@ export function spotlightDateKey(now: Date = new Date()): string {
   return `${now.getFullYear()}-${month}-${day}`
 }
 
-function hashString(value: string): number {
+export function hashString(value: string): number {
   // FNV-1a, 32-bit.
   let hash = 0x811c9dc5
   for (let index = 0; index < value.length; index += 1) {
