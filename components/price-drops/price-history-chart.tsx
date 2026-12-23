@@ -322,7 +322,6 @@ export function PriceHistoryChart({
       const lineColor = {
         down: cssColor('--price-drop', '#2f7d46'),
         up: cssColor('--price-rise', '#b4232a'),
-        flat: cssColor('--price-neutral', '#9a958b'),
       }
       const markerColor: Record<MarkerKind, string> = {
         drop: lineColor.down,
@@ -445,7 +444,7 @@ export function PriceHistoryChart({
         },
         ...(visualMap ? { visualMap } : {}),
         series: [
-          priceLineSeries(readings, lineColor.flat),
+          priceLineSeries(readings, lineColor.down),
           ...dots.map(({ store, points }) => ({
             type: 'scatter' as const,
             name: store.label,

@@ -108,11 +108,12 @@ export function rowChartReadings(
 /**
  * The price line: a smooth curve through the readings over a light fill in
  * the line's colours. Monotone along time, so the curve never swings past a
- * reading.
+ * reading. When every reading is the same price, that price is the lowest, so
+ * the line and fill take `lowColor` (green).
  */
 export function priceLineSeries(
   readings: Array<[number, number]>,
-  flatColor: string,
+  lowColor: string,
   width = 2,
 ) {
   const prices = readings.map((point) => point[1])
@@ -125,10 +126,10 @@ export function priceLineSeries(
     showSymbol: false,
     symbol: 'none',
     z: 2,
-    lineStyle: flat ? { width, color: flatColor } : { width },
-    itemStyle: flat ? { color: flatColor } : undefined,
+    lineStyle: flat ? { width, color: lowColor } : { width },
+    itemStyle: flat ? { color: lowColor } : undefined,
     // Without a colour of its own the fill takes the line's price gradient.
-    areaStyle: flat ? { color: flatColor, opacity: 0.12 } : { opacity: 0.12 },
+    areaStyle: flat ? { color: lowColor, opacity: 0.12 } : { opacity: 0.12 },
     data: readings,
   }
 }
@@ -136,7 +137,7 @@ export function priceLineSeries(
 /**
  * The line's colour by price, as in the ECharts line-gradient example:
  * green at the lowest reading, red at the highest. Null when every reading
- * is the same price (the line is then grey).
+ * is the same price (the line is then all green).
  */
 export function priceLineVisualMap(
   readings: Array<[number, number]>,
@@ -158,8 +159,8 @@ export function priceLineVisualMap(
 }
 
 /**
- * The colour of the area and line: the best price's latest move (down,
- * up), or flat when it never moved in the window.
+ * The best price's latest move (down, up), or flat when it never moved in
+ * the window.
  */
 export function rowChartDirection(
   trend: WishlistTrend,
@@ -217,7 +218,6 @@ export type RowChartInput = {
 export type RowChartColors = {
   down: string
   up: string
-  flat: string
   card: string
   foreground: string
   muted: string
@@ -345,7 +345,7 @@ export function rowChartOption(
     yAxis: { type: 'value', min: range.min, max: range.max, show: false },
     ...(visualMap ? { visualMap } : {}),
     series: [
-      priceLineSeries(readings, colors.flat),
+      priceLineSeries(readings, colors.down),
       ...dots.map(({ store, points }) => ({
         name: store.label,
         type: 'scatter' as const,

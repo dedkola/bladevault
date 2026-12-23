@@ -1,6 +1,6 @@
 /* Row price chart for Price Drops and Wishlist (an ECharts chart, see
-   row-price-chart-model.ts). The line takes --trend-down, --trend-up and
-   --trend-flat when an ancestor sets them. */
+   row-price-chart-model.ts). The line takes --trend-down and --trend-up
+   when an ancestor sets them. */
 [data-trend-spark] {
   position: relative;
   min-width: 0;
@@ -56,7 +56,7 @@
    readable without colour. */
 [data-trend-chip] {
   display: inline-block;
-  --trend-chip: var(--trend-flat, var(--price-neutral, #9a958b));
+  --trend-chip: var(--price-neutral, #9a958b);
   flex: none;
   min-width: 42px;
   padding: 2px 6px;
