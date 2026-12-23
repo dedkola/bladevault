@@ -1,23 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildCarryLanes,
+  carryDaysBetween,
+  carryRuns,
+  describeCarry,
   isCarryDay,
   parseCarryChange,
-  summarizeCarry,
   type CarryEntry,
 } from '@/lib/carry'
 import { createKnife } from '@/tests/fixtures/knife'
 
 const today = '2026-12-22'
-
-function knife(id: string, price: string, extra = {}) {
-  const base = createKnife()
-  return createKnife({
-    id,
-    name: id,
-    specs: { ...base.specs, price },
-    ...extra,
-  })
-}
 
 describe('carry changes', () => {
   it('accepts real calendar days only', () => {
@@ -43,99 +36,80 @@ describe('carry changes', () => {
   })
 })
 
-describe('summarizeCarry', () => {
+describe('carry lanes', () => {
   const knives = [
-    knife('daily', '90 USD'),
-    knife('cheap', '$30'),
-    knife('euro', '10 EUR'),
-    knife('unpriced', ''),
-    knife('rested', '50 USD'),
-    knife('gone', '50 USD', { sold: true }),
-    knife('shelf', '50 USD'),
-    knife('sold-shelf', '50 USD', { sold: true }),
+    createKnife({ id: 'daily', name: 'Daily' }),
+    createKnife({ id: 'second', name: 'Second' }),
+    createKnife({ id: 'old', name: 'Old', sold: true }),
+    createKnife({ id: 'shelf', name: 'Shelf' }),
   ]
-  const entries: CarryEntry[] = [
-    { knifeId: 'gone', day: '2026-06-01' },
-    { knifeId: 'rested', day: '2026-09-23' },
-    { knifeId: 'daily', day: '2026-12-20' },
-    { knifeId: 'daily', day: '2026-12-21' },
-    { knifeId: 'cheap', day: '2026-12-21' },
-    { knifeId: 'euro', day: '2026-12-21' },
-    { knifeId: 'daily', day: today },
-    { knifeId: 'unpriced', day: today },
-    { knifeId: 'deleted', day: today },
-  ]
-  const summary = summarizeCarry(knives, entries, today)
-  const ids = (items: { knife: { id: string } }[]) =>
-    items.map((item) => item.knife.id)
+  const log = (knifeId: string, ...days: string[]): CarryEntry[] =>
+    days.map((day) => ({ knifeId, day }))
+  const sentence = (entries: CarryEntry[]) =>
+    describeCarry(buildCarryLanes(knives, entries), today)
 
-  it('counts carries and days without knives that left the vault', () => {
-    expect(summary.carries).toBe(8)
-    expect(summary.days).toBe(5)
-    expect(summary.byDay.get('2026-12-21')).toEqual(['daily', 'cheap', 'euro'])
-    expect(summary.byDay.get(today)).toEqual(['daily', 'unpriced'])
-    expect(summary.mostCarried[0]).toMatchObject({
-      count: 3,
-      lastDay: today,
-      daysSince: 0,
-    })
-  })
-
-  it('ranks cost per carry across currencies and skips missing prices', () => {
-    expect(ids(summary.lowestCost)).toEqual([
-      'euro',
-      'cheap',
-      'daily',
-      'gone',
-      'rested',
-    ])
-    expect(summary.lowestCost[0].cost).toMatchObject({
-      perCarry: 10,
-      currency: 'EUR',
-    })
+  it('joins days in a row across months and keeps gaps', () => {
     expect(
-      summary.lowestCost.find((item) => item.knife.id === 'daily')?.cost
-        ?.perCarry,
-    ).toBe(30)
+      carryRuns(['2026-12-01', '2026-11-29', '2026-11-30', '2026-12-05']),
+    ).toEqual([
+      { start: '2026-11-29', end: '2026-12-01', days: 3 },
+      { start: '2026-12-05', end: '2026-12-05', days: 1 },
+    ])
   })
 
-  it('uses the price paid and falls back to the regular price', () => {
-    const priced = (id: string, price: string, pricePaid: string) => {
-      const base = knife(id, price)
-      return { ...base, specs: { ...base.specs, pricePaid } }
-    }
-    const { lowestCost } = summarizeCarry(
-      [
-        priced('discount', '$100', '$60'),
-        priced('bare', '100 EUR', '80'),
-        priced('blank', '$100', ' '),
-        priced('unreadable', '$100', 'gift'),
-        priced('paid-only', '', '$40'),
-      ],
-      ['discount', 'bare', 'blank', 'unreadable', 'paid-only'].flatMap(
-        (knifeId) => [
-          { knifeId, day: '2026-12-21' },
-          { knifeId, day: today },
-        ],
-      ),
-      today,
+  it('lists the days between two days in either direction', () => {
+    const days = ['2026-10-24', '2026-10-25', '2026-10-26']
+    expect(carryDaysBetween(days[0], days[2])).toEqual(days)
+    expect(carryDaysBetween(days[2], days[0])).toEqual(days)
+    expect(carryDaysBetween(today, today)).toEqual([today])
+  })
+
+  it('orders knives by last carry and skips the ones that left', () => {
+    const lanes = buildCarryLanes(knives, [
+      ...log('old', '2026-06-01'),
+      ...log('second', today),
+      ...log('daily', '2026-12-21', today, today),
+      ...log('deleted', today),
+    ])
+    expect(lanes.map(({ knife }) => knife.id)).toEqual([
+      'daily',
+      'second',
+      'old',
+    ])
+    expect(lanes[0]).toMatchObject({
+      firstDay: '2026-12-21',
+      lastDay: today,
+    })
+    expect(lanes[0].days.size).toBe(2)
+  })
+
+  it('describes the knives in the pocket today', () => {
+    expect(sentence(log('daily', today))).toBe('Daily is in your pocket today.')
+    expect(
+      sentence([
+        ...log('daily', '2026-12-20', '2026-12-21', today),
+        ...log('second', today),
+      ]),
+    ).toBe(
+      'Daily has been in your pocket every day since Dec 20, 3 days in a row. Second joined on Dec 22.',
     )
     expect(
-      Object.fromEntries(lowestCost.map((item) => [item.knife.id, item.cost])),
-    ).toEqual({
-      'paid-only': { price: 40, perCarry: 20, currency: 'USD' },
-      discount: { price: 60, perCarry: 30, currency: 'USD' },
-      bare: { price: 80, perCarry: 40, currency: 'EUR' },
-      blank: { price: 100, perCarry: 50, currency: 'USD' },
-      unreadable: { price: 100, perCarry: 50, currency: 'USD' },
-    })
-    expect(lowestCost[0].knife.id).toBe('paid-only')
+      sentence([
+        ...log('daily', '2026-12-21', today),
+        ...log('second', '2026-12-21', today),
+      ]),
+    ).toBe(
+      'Daily and Second have been in your pocket every day since Dec 21, 2 days in a row.',
+    )
   })
 
-  it('rests a knife from day 90 and keeps never-carried knives apart', () => {
-    expect(ids(summary.resting)).toEqual(['rested'])
-    expect(summary.resting[0].daysSince).toBe(90)
-    expect(summarizeCarry(knives, entries, '2026-12-21').resting).toEqual([])
-    expect(summary.neverCarried.map((item) => item.id)).toEqual(['shelf'])
+  it('keeps the last days in view until today is logged', () => {
+    expect(sentence(log('daily', '2026-12-20', '2026-12-21'))).toBe(
+      'Nothing logged for today yet. Daily was in your pocket 2 days in a row, until Dec 21.',
+    )
+    expect(sentence(log('daily', '2026-12-19'))).toBe(
+      'Nothing logged for today yet. You last carried Daily on Dec 19.',
+    )
+    expect(sentence([])).toBe('')
   })
 })

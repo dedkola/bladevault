@@ -8,173 +8,46 @@
   container-type: inline-size;
 }
 
-.facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--carry-line);
-  border-radius: 12px;
+/* A knife's own color, read from its photo, in three strengths. The plate
+ * stays light in dark styles too, because the photo is multiplied onto it. */
+.lane {
+  --lane-bar: oklch(
+    from var(--knife) clamp(0.42, l + 0.05, 0.53) min(c * 1.4, 0.14) h
+  );
+  --lane-on-bar: #fff;
+  --lane-plate: oklch(from var(--knife) 0.935 min(c * 0.42, 0.05) h);
 }
-.facts > div {
+:global(.dark) .lane {
+  --lane-bar: oklch(
+    from var(--knife) clamp(0.68, l + 0.18, 0.76) min(c * 1.2, 0.12) h
+  );
+  --lane-on-bar: oklch(from var(--knife) 0.2 min(c, 0.03) h);
+  --lane-plate: oklch(from var(--knife) 0.85 min(c * 0.42, 0.05) h);
+}
+
+.top {
   display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  min-width: 0;
-  padding: 11px 14px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 14px;
 }
-.facts > div:nth-child(even) {
-  border-left: 1px solid var(--carry-line);
-}
-.facts > div:nth-child(n + 3) {
-  border-top: 1px solid var(--carry-line);
-}
-.facts dt {
-  color: var(--muted-foreground);
-  font-size: var(--carry-small);
-}
-.facts dd {
+.sentence {
+  flex: 1 1 320px;
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
+  max-width: 90ch;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.45;
+  text-wrap: pretty;
 }
-
-.columns {
-  display: grid;
-  gap: 24px 26px;
-  margin-top: 18px;
-}
-.columns > div {
-  min-width: 0;
-}
-
-.monthHeader {
+.controls,
+.pager {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 9px;
-}
-.monthHeader h3 {
-  margin: 0;
-  font-size: var(--carry-text);
-  font-weight: 600;
-}
-.monthHeader > div {
-  display: flex;
-  gap: 4px;
-}
-.monthHeader button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--carry-line);
-  border-radius: 8px;
-}
-.monthHeader button:hover:not(:disabled) {
-  background: var(--accent);
-}
-.monthHeader button:disabled {
-  opacity: 0.35;
-}
-
-.calendar {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
-}
-.weekday {
-  color: var(--muted-foreground);
-  font-size: 11px;
-  text-align: center;
-}
-.day,
-.future {
-  position: relative;
-  aspect-ratio: 1.12;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--carry-line);
-  border-radius: 9px;
-}
-.day {
-  background: var(--carry-soft);
-  cursor: pointer;
-}
-.day:hover {
-  border-color: var(--muted-foreground);
-}
-.day[aria-pressed='true'] {
-  border-color: var(--bladevault-title);
-  box-shadow: inset 0 0 0 1px var(--bladevault-title);
-}
-.future {
-  border-style: dashed;
-  opacity: 0.5;
-}
-.dayNumber {
-  position: absolute;
-  top: 2px;
-  left: 5px;
-  z-index: 1;
-  color: var(--muted-foreground);
-  font-size: 10.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.dayPhoto {
-  position: absolute;
-  inset: 11px 2px 2px;
-  display: grid;
-  grid-template: 100% / 100%;
-  place-items: center;
-}
-/* Shrink the image box to the photo itself, so its own corners are rounded
- * whatever its shape. next/image sets the size inline. */
-.dayPhoto img {
-  position: static !important;
-  width: auto !important;
-  max-width: 100%;
-  height: auto !important;
-  max-height: 100%;
-  border-radius: 5px;
-}
-.dayMore {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  z-index: 1;
-  padding: 0 4px;
-  border-radius: 9px;
-  background: var(--foreground);
-  color: var(--background);
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 14px;
-}
-
-.readout {
-  margin: 10px 0 0;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: var(--carry-soft);
-  color: var(--muted-foreground);
-  font-size: var(--carry-small);
-  line-height: 1.5;
-}
-.readout strong,
-.readout a {
-  color: var(--foreground);
-}
-.readout strong {
-  font-weight: 600;
-}
-.readout a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  gap: 6px;
 }
 
 /* "range" in the name gives this the Modern variants' segmented control look,
@@ -182,16 +55,14 @@
 .rangeTabs {
   display: flex;
   gap: 2px;
-  margin-bottom: 8px;
   padding: 3px;
   border: 1px solid var(--carry-line);
   border-radius: 9px;
   background: var(--carry-soft);
 }
 .rangeTabs button {
-  flex: 1 1 auto;
-  min-height: 28px;
-  padding: 4px 6px;
+  min-height: 26px;
+  padding: 3px 10px;
   border-radius: 6px;
   color: var(--muted-foreground);
   font-size: var(--carry-small);
@@ -206,97 +77,322 @@
   color: var(--foreground);
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
 }
+/* Classic fills the chosen option, as its other switches on Insights do. */
+:global(html:not([data-theme-style='modern'], [data-theme-style='alloy']))
+  .rangeTabs
+  button[aria-pressed='true'] {
+  background: var(--bladevault-gold);
+  color: var(--bladevault-olive);
+}
 
-.list {
+/* Narrow panels stack each knife above its track. */
+.head,
+.lane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+}
+.head {
+  grid-template-areas: 'count since' 'axis axis';
+  row-gap: 6px;
+  padding-bottom: 4px;
+}
+.head button {
+  min-height: 24px;
+  color: var(--muted-foreground);
+  font-size: var(--carry-small);
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+.head button:hover {
+  color: var(--foreground);
+}
+.head button[aria-pressed='true'] {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.head button[data-sort='count'] {
+  grid-area: count;
+}
+.head button[data-sort='sharpening'] {
+  grid-area: since;
+}
+.axis {
+  position: relative;
+  grid-area: axis;
+  height: 18px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+.axis span {
+  position: absolute;
+  white-space: nowrap;
+}
+/* The last Monday has no room beside the one before it on a phone. */
+@container (max-width: 380px) {
+  .axis span[data-last] {
+    display: none;
+  }
+}
+
+.lanes {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.list[data-scroll] {
-  max-height: 460px;
-  overflow-y: auto;
-}
-.list > li + li {
+.lane {
+  grid-template-areas: 'who count' 'who since' 'track track';
+  padding: 10px 0;
   border-top: 1px solid var(--carry-line);
 }
-.row {
+.who {
   display: flex;
+  grid-area: who;
   align-items: center;
   gap: 10px;
-  padding: 8px 4px 8px 0;
+  min-width: 0;
 }
-.row:hover .identity strong {
+.who strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--carry-text);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.who:hover strong {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.thumb {
+.plate {
   position: relative;
   display: grid;
-  flex-shrink: 0;
+  flex: none;
   place-items: center;
-  width: 38px;
-  height: 34px;
+  width: 66px;
+  height: 40px;
   overflow: hidden;
-  border-radius: 7px;
-  background: var(--carry-soft);
-  color: var(--muted-foreground);
+  isolation: isolate;
+  border-radius: 9px;
+  background: var(--lane-plate);
+  color: #55555a;
 }
-.identity {
-  flex: 1;
-  min-width: 0;
+.cutout {
+  padding: 5px 7px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
 }
-.identity strong {
-  display: block;
-  overflow: hidden;
-  font-size: var(--carry-text);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.photo {
+  object-fit: cover;
 }
-.row small {
-  display: block;
-  color: var(--muted-foreground);
-  font-size: var(--carry-small);
-}
-/* A shared width keeps every meter track the same length, so bars compare. */
-.value {
-  flex-shrink: 0;
-  min-width: 84px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.value strong {
-  font-size: var(--carry-text);
-  font-weight: 600;
-}
-.meter,
-.meter > span {
-  display: block;
-  height: 5px;
-  border-radius: 4px;
-}
-.meter {
-  margin-top: 6px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-}
-.meter > span {
-  min-width: 2px;
-  background: var(--bv-chart-1);
+/* The photo appears trimmed, instead of jumping once it has been read. */
+.photo[data-reading] {
+  opacity: 0;
 }
 
-.note {
+.track {
+  position: relative;
+  grid-area: track;
+  height: 46px;
+  margin-top: 6px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(100% / var(--days) - 1px),
+    color-mix(in srgb, var(--foreground) 5%, transparent)
+      calc(100% / var(--days) - 1px) calc(100% / var(--days))
+  );
+}
+.track[data-far] {
+  background: none;
+}
+.bar {
+  position: absolute;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 30px;
+  overflow: hidden;
+  border: 0 solid transparent;
+  border-width: 0 1px;
+  border-radius: 8px;
+  background: var(--lane-bar) padding-box;
+  color: var(--lane-on-bar);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.length {
+  container-type: inline-size;
+  text-align: right;
+}
+.length > span {
+  padding-right: 9px;
+}
+/* A short bar has no room for its length; its days still name it. */
+@container (max-width: 57px) {
+  .length > span {
+    display: none;
+  }
+}
+.track[data-far] .bar {
+  top: 12px;
+  height: 24px;
+  min-width: 3px;
+  border-width: 0;
+  border-radius: 3px;
+}
+.track[data-far] .length {
+  display: none;
+}
+.mark {
+  position: absolute;
+  top: 50%;
+  left: clamp(11px, var(--at), 100% - 11px);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--lane-bar);
+  color: var(--lane-bar);
+}
+.mark svg {
+  width: 12px;
+  height: 12px;
+}
+/* On a carried day the mark is part of the bar, or is the whole bar when the
+ * knife was carried on that day only. */
+.mark[data-carried] {
+  left: var(--at);
+  width: max(14px, 100% / var(--days) - 2px);
+  height: 30px;
+  border-radius: 8px;
+  background: var(--lane-bar);
+  box-shadow: none;
+  color: var(--lane-on-bar);
+}
+.track[data-far] .mark {
+  top: 5px;
+  left: var(--at);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lane-bar);
+  box-shadow: none;
+}
+.track[data-far] .mark svg {
+  display: none;
+}
+/* The day buttons lie on top, so a day is picked anywhere on the lane. */
+.days {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--days), minmax(0, 1fr));
+  /* Swipe up and down to scroll the page, sideways to log days. */
+  touch-action: pan-y;
+  user-select: none;
+}
+.days button {
+  min-width: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .days button:hover {
+    background: color-mix(in srgb, var(--primary) 20%, transparent);
+  }
+}
+/* Names the day under the pointer or the focus, or the days being dragged. */
+.hint,
+.days button::after {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% - 4px);
+  padding: 3px 8px;
+  border: 1px solid var(--carry-line);
+  border-radius: 6px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.days button {
+  position: relative;
+}
+.days button::after {
+  left: 0;
+  display: none;
+  content: attr(data-hint);
+}
+.days button:nth-child(n + 19)::after {
+  right: 0;
+  left: auto;
+}
+.days button:focus-visible::after {
+  display: block;
+}
+@media (hover: hover) {
+  .days button:hover::after {
+    display: block;
+  }
+}
+
+.count,
+.since {
+  color: var(--muted-foreground);
+  font-size: var(--carry-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.count {
+  grid-area: count;
+  align-self: end;
+  color: var(--foreground);
+  font-weight: 600;
+}
+.since {
+  grid-area: since;
+  align-self: start;
+}
+
+.wideUnit {
+  display: none;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--carry-line);
+}
+
+.note,
+.empty {
   margin: 8px 0 0;
   color: var(--muted-foreground);
   font-size: var(--modern-font-secondary, 12px);
   line-height: 1.6;
 }
-.textButton {
-  padding: 4px 0;
-  color: var(--foreground);
-  font-size: var(--carry-small);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.empty {
+  margin: 0;
+  padding: 18px 0;
+  border-top: 1px solid var(--carry-line);
 }
 
 .root button:focus-visible,
@@ -304,54 +400,65 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-/* The day grid is tight, so its focus ring stays inside the cell. */
-.root .day:focus-visible {
-  outline-offset: -3px;
+/* Days are narrow, so the ring stays inside its own lane. The light line in it
+ * keeps it visible on a bar. */
+.root .days button:focus-visible {
+  outline-offset: -1px;
+  box-shadow: inset 0 0 0 2px var(--card);
 }
 
-/* Smallest phones: one row of rankings, since the variants slide a single
- * highlight, and a badge that leaves the day number readable. */
-@container (max-width: 300px) {
-  .rangeTabs {
-    gap: 0;
+/* Wide enough for one line per knife with days that can still be picked. */
+@container (min-width: 820px) {
+  .head,
+  .lane {
+    grid-template-columns: 190px minmax(0, 1fr) 52px 104px;
   }
-  .rangeTabs button {
-    padding-inline: 2px !important;
-    font-size: 11px !important;
+  .head {
+    grid-template-areas: '. axis count since';
   }
-  .dayMore {
-    top: auto;
-    right: 1px;
-    bottom: 1px;
-    padding: 0 3px;
-    font-size: 8px;
-    line-height: 12px;
+  .lane {
+    grid-template-areas: 'who track count since';
+    min-height: 62px;
+    padding: 0;
+  }
+  .who strong {
+    -webkit-line-clamp: 2;
+  }
+  .lane .plate {
+    width: 76px;
+    height: 42px;
+  }
+  .track {
+    margin-top: 0;
+  }
+  .count,
+  .since {
+    align-self: center;
+  }
+  .count {
+    font-size: 14px;
+  }
+  .wideUnit {
+    display: inline;
+  }
+  /* The column headings say what the numbers are. */
+  .unit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
-@container (min-width: 620px) {
-  .facts {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+@container (min-width: 1000px) {
+  .head,
+  .lane {
+    grid-template-columns: 230px minmax(0, 1fr) 62px 124px;
   }
-  .facts > div:nth-child(n + 2) {
-    border-top: 0;
-    border-left: 1px solid var(--carry-line);
-  }
-}
-@container (min-width: 760px) {
-  .columns {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  }
-  .calendar {
-    gap: 5px;
-  }
-  .dayPhoto {
-    inset: 16px 3px 3px;
-  }
-}
-/* Large screens: the calendar stops growing with the page, so a month still
- * fits on the screen, and the ranking takes the rest. */
-@container (min-width: 1300px) {
-  .columns {
-    grid-template-columns: clamp(720px, 36cqi, 960px) minmax(0, 1fr);
+  .lane .plate {
+    width: 92px;
+    height: 46px;
   }
 }
