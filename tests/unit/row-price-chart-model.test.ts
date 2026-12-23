@@ -55,7 +55,6 @@ const stores: RowChartStore[] = [
 const colors: RowChartColors = {
   down: 'green',
   up: 'red',
-  flat: 'grey',
   card: '#fff',
   foreground: '#111',
   muted: '#888',
@@ -228,14 +227,17 @@ describe('rowChartOption', () => {
     expect(y.max).toBeGreaterThan(5999)
   })
 
-  it('draws a grey line when every reading is the same price', () => {
+  it('draws a green line and fill when every reading is the same price', () => {
     const option = rowChartOption(
       { trend: kizer, stores: [], regularMinor: 4200 },
       colors,
     )
     const series = option.series as Array<Record<string, unknown>>
     expect(option.visualMap).toBeUndefined()
-    expect(series[0]).toMatchObject({ lineStyle: { color: 'grey' } })
+    expect(series[0]).toMatchObject({
+      lineStyle: { color: 'green' },
+      areaStyle: { color: 'green' },
+    })
   })
 
   it('fits the scale to the readings, not your price', () => {

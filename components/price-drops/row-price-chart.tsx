@@ -24,7 +24,6 @@ function rowChartColors(
   return {
     down: get('--trend-down', get('--price-drop', '#2f7d46')),
     up: get('--trend-up', get('--price-rise', '#b4232a')),
-    flat: get('--trend-flat', get('--price-neutral', '#9a958b')),
     card: palette.card,
     foreground: palette.foreground,
     muted: palette.muted,
