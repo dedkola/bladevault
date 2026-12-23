@@ -206,6 +206,13 @@ describe('Carry today in Studio', () => {
 })
 
 describe('Carry log on Insights', () => {
+  beforeEach(() => {
+    // Test events have no real pointer behind them, so capturing one throws.
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(
+      () => {},
+    )
+  })
+
   const show = () =>
     render(
       <CarryProvider>

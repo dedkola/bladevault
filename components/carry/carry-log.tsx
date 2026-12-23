@@ -192,8 +192,8 @@ function Lane({
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     const day = dayOf(event.target)
     if (event.button !== 0 || !day) return
+    event.currentTarget.setPointerCapture(event.pointerId)
     pressedRef.current = true
-    event.currentTarget.setPointerCapture?.(event.pointerId)
     setCursor(day)
     onDrag({ knifeId: knife.id, from: day, to: day, carried: !days.has(day) })
   }
