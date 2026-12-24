@@ -590,7 +590,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-/* Removed knives have no record to open. */
+/* Nothing to open: the record is gone and History has no link to it. */
 .id-activity-day > button:disabled,
 .id-event-row[data-removed] {
   cursor: default;

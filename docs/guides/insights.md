@@ -11,7 +11,7 @@ Insights summarize your collection: the makers you collect, the materials and si
 - **Makers** — how many knives you own from each maker.
 - **Materials and dimensions** — blade steels, handle materials, and size ranges across the collection.
 - **Data completeness** — missing fields, measurements that cannot be interpreted, and inconsistent labels.
-- **Activity** — additions, edits, maintenance, and removals over time. A deleted knife shows by name on the day you deleted it; its earlier activity goes with its record. Planned purchases you delete from the Wishlist are not counted.
+- **Activity** — additions, edits, maintenance, and removals over time. A deleted knife shows by name on the day you deleted it, and its earlier activity stays on its own days as far as History recorded it. Select it to open its entry in History. Planned purchases you delete from the Wishlist are not counted.
 - **Carry log** — which knives you carried, day by day.
 
 ## Explore an insight

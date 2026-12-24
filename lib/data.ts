@@ -88,13 +88,21 @@ export type KnifeActivityEvent = {
   occurredAt: string
 }
 
+export type RemovedKnifeActivity = Omit<KnifeActivityEvent, 'knifeId'> & {
+  /** History kept the day but not the hour, so the time says nothing. */
+  dateOnly?: true
+}
+
 /** A knife deleted from the collection, as History remembers it. */
 export type KnifeRemoval = {
   /** Id of the History entry; the knife's own id may be used again. */
   id: number
+  knifeId: string | null
   name: string
   brand: string
   occurredAt: string
+  /** What happened to the knife before it was deleted. */
+  activity: RemovedKnifeActivity[]
 }
 
 export type AuditLogEventType = 'created' | 'updated' | 'deleted' | 'system'
@@ -116,6 +124,20 @@ export type AuditLogEvent = {
   summary: string
   changes: AuditLogEventChange[]
   occurredAt: string
+}
+
+/** History of care: logging, editing or deleting a maintenance entry. */
+export function isMaintenanceEvent(
+  event: Pick<AuditLogEvent, 'source'>,
+): boolean {
+  return (
+    event.source === 'Maintenance' ||
+    event.source === 'MCP / add_maintenance_event'
+  )
+}
+
+export function isNoteEvent(event: Pick<AuditLogEvent, 'source'>): boolean {
+  return event.source === 'Notes'
 }
 
 export type KnifeDraft = Omit<Knife, 'id' | 'addedAt' | 'updatedAt'>

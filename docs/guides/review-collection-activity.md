@@ -63,7 +63,7 @@ Date ranges include their first and last days. The filter uses the date the acti
 
 5. Close the details using the close button or the entry's chevron.
 
-A deleted knife may still have retained history, but its record can no longer be opened from that event. Some events have a summary without individual field changes.
+A deleted knife keeps its history, but its record can no longer be opened from that event. The deletion itself keeps a short description, so you can tell which knife it was: maker and model, model number and other specifications, your custom fields, source link, the date you added it, and how many days you carried it and when you last did. Photos, screenshots, the description, and prices are not kept. Knives deleted by an older version of BladeVault have only their name there. Some events have a summary without individual field changes.
 
 History is a record of activity. To correct a specification or maintenance entry, open the knife and edit it there; it does not provide an undo action.
 

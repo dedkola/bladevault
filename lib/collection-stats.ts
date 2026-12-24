@@ -79,6 +79,8 @@ export type ActivityDay = {
   /** Knives deleted that day. Their records are gone, so not in knifeIds. */
   removals: KnifeRemoval[]
   removedCount: number
+  /** What happened that day to knives deleted since; counted like the rest. */
+  sinceRemoved: Record<'added' | 'edited' | 'maintained', KnifeRemoval[]>
 }
 
 export type CollectionStats = {
@@ -561,6 +563,25 @@ function buildActivity(
     removalsByDate.set(key, [...(removalsByDate.get(key) ?? []), removal])
   }
 
+  const sinceRemovedByDate = new Map<
+    string,
+    Record<KnifeActivityEvent['type'], Set<KnifeRemoval>>
+  >()
+  for (const removal of removals) {
+    for (const event of removal.activity) {
+      const occurredAt = getDate(event.occurredAt)
+      if (!occurredAt) continue
+      const key = getDateKey(occurredAt)
+      const bucket = sinceRemovedByDate.get(key) ?? {
+        created: new Set<KnifeRemoval>(),
+        updated: new Set<KnifeRemoval>(),
+        maintained: new Set<KnifeRemoval>(),
+      }
+      bucket[event.type].add(removal)
+      sinceRemovedByDate.set(key, bucket)
+    }
+  }
+
   return Array.from({ length: visibleDayCount }, (_, index) => {
     const date = new Date(start)
     date.setDate(start.getDate() + index)
@@ -572,9 +593,16 @@ function buildActivity(
     const knifeIds = Array.from(
       new Set([...addedKnifeIds, ...editedKnifeIds, ...maintainedKnifeIds]),
     )
-    const addedCount = addedKnifeIds.length
-    const editedCount = editedKnifeIds.length
-    const maintainedCount = maintainedKnifeIds.length
+    const former = sinceRemovedByDate.get(dateKey)
+    const sinceRemoved = {
+      added: Array.from(former?.created ?? []),
+      edited: Array.from(former?.updated ?? []),
+      maintained: Array.from(former?.maintained ?? []),
+    }
+    const addedCount = addedKnifeIds.length + sinceRemoved.added.length
+    const editedCount = editedKnifeIds.length + sinceRemoved.edited.length
+    const maintainedCount =
+      maintainedKnifeIds.length + sinceRemoved.maintained.length
     const dayRemovals = removalsByDate.get(dateKey) ?? []
     const removedCount = dayRemovals.length
     return {
@@ -590,6 +618,7 @@ function buildActivity(
       maintainedKnifeIds,
       removals: dayRemovals,
       removedCount,
+      sinceRemoved,
     }
   })
 }

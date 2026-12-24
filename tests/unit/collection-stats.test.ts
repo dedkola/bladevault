@@ -418,9 +418,16 @@ describe('collection statistics', () => {
     const now = new Date(2026, 7, 12, 12)
     const removal = (id: number, date: Date) => ({
       id,
+      knifeId: `knife-${id}`,
       name: `Knife ${id}`,
       brand: 'REMETTE',
       occurredAt: date.toISOString(),
+      activity: [
+        {
+          type: 'created' as const,
+          occurredAt: new Date(2026, 7, 10, 9).toISOString(),
+        },
+      ],
     })
     const stats = createCollectionStats([], 'all', now, [], undefined, [
       removal(1, new Date(2026, 7, 11, 9)),
@@ -428,7 +435,17 @@ describe('collection statistics', () => {
       removal(3, new Date(2024, 7, 11, 9)),
     ])
     expect(stats.removalsInActivityRange).toBe(2)
-    expect(stats.activeDays).toBe(1)
+    expect(stats.activeDays).toBe(2)
+    // What happened before a knife was deleted stays on its own day.
+    expect(stats.additionsInActivityRange).toBe(3)
+    expect(
+      stats.activity.find(({ dateKey }) => dateKey === '2026-08-10'),
+    ).toMatchObject({
+      count: 3,
+      addedCount: 3,
+      sinceRemoved: { added: [{ id: 1 }, { id: 2 }, { id: 3 }], edited: [] },
+      knifeIds: [],
+    })
     expect(
       stats.activity.find(({ dateKey }) => dateKey === '2026-08-11'),
     ).toMatchObject({

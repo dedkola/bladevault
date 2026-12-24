@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowUpRight, GitCompareArrows, History, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { AuditLogEvent } from '@/lib/data'
+import { savedKnifeDetails } from '@/lib/knife-removals'
 
 export function LogEventDetails({
   event,
@@ -21,10 +22,24 @@ export function LogEventDetails({
   onClose: () => void
 }) {
   if (compact) {
+    const saved = savedKnifeDetails(event)
     return (
       <div data-compact-log-details>
         <p data-compact-log-summary>{event.summary}</p>
-        {event.changes.length > 0 && (
+        {saved.length > 0 ? (
+          <dl
+            data-compact-log-changes
+            data-saved-details
+            aria-label="Saved details"
+          >
+            {saved.map(({ field, before }, index) => (
+              <div key={`${field}-${index}`}>
+                <dt>{field}</dt>
+                <dd>{before}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : event.changes.length > 0 ? (
           <dl data-compact-log-changes aria-label="Before and after values">
             {event.changes.map((change, index) => (
               <div key={`${change.field}-${index}`}>
@@ -41,7 +56,7 @@ export function LogEventDetails({
               </div>
             ))}
           </dl>
-        )}
+        ) : null}
         <details data-compact-log-info>
           <summary>Event information</summary>
           <dl>

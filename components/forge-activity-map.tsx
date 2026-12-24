@@ -7,6 +7,7 @@ import Image from '@/components/vault-image'
 import { formatActivityDayLabel } from '@/lib/activity-format'
 import type { ActivityDay, CollectionStats } from '@/lib/collection-stats'
 import { getImageUrl, type Knife, type KnifeRemoval } from '@/lib/data'
+import { knifeRemovalHref } from '@/lib/knife-removals'
 import styles from './forge-activity-map.module.css'
 
 type ActivityKind = 'all' | 'added' | 'edited' | 'maintained' | 'removed'
@@ -46,6 +47,11 @@ function idsFor(day: ActivityDay, kind: EventKind): string[] {
   if (kind === 'added') return day.addedKnifeIds
   if (kind === 'edited') return day.editedKnifeIds
   return day.maintainedKnifeIds
+}
+
+/** Deleted knives to list for a day, by what happened to them then. */
+function removalsFor(day: ActivityDay, kind: EventKind): KnifeRemoval[] {
+  return kind === 'removed' ? day.removals : day.sinceRemoved[kind]
 }
 
 function dateKeyOf(date: Date): string {
@@ -101,17 +107,43 @@ function Thumb({ knife, size }: { knife: Knife; size: number }) {
   )
 }
 
-/** A deleted knife: the name History kept, with no photo or page to open. */
-function RemovedKnife({ removal }: { removal: KnifeRemoval }) {
-  return (
-    <div className={styles.knife} data-removed>
+/** A deleted knife: no photo or page left, but History says what it was. */
+function RemovedKnife({
+  removal,
+  note,
+}: {
+  removal: KnifeRemoval
+  /** Says it is gone where that is not already the heading. */
+  note?: string
+}) {
+  const content = (
+    <>
       <span className={styles.thumb}>
         <Trash2 size={14} aria-hidden="true" />
       </span>
       <span className={styles.knifeText}>
         <strong>{removal.name || 'Unnamed knife'}</strong>
-        <span>{removal.brand || 'Maker not recorded'}</span>
+        <span>
+          {[note, removal.brand || 'Maker not recorded']
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
       </span>
+    </>
+  )
+  const href = knifeRemovalHref(removal)
+  return href ? (
+    <Link
+      href={href}
+      title={`${[removal.brand, removal.name].filter(Boolean).join(' · ')}: open in History`}
+      className={styles.knife}
+      data-removed
+    >
+      {content}
+    </Link>
+  ) : (
+    <div className={styles.knife} data-removed>
+      {content}
     </div>
   )
 }
@@ -329,10 +361,11 @@ export function ForgeActivityMap({
         knives: [...ids]
           .map((id) => knivesById.get(id))
           .filter((knife): knife is Knife => Boolean(knife)),
-        removals:
-          item.value === 'removed'
-            ? selectedDays.flatMap((day) => day.removals)
-            : [],
+        removals: [
+          ...new Set(
+            selectedDays.flatMap((day) => removalsFor(day, item.value)),
+          ),
+        ],
       }
     })
     .map((group) => ({
@@ -819,7 +852,7 @@ export function ForgeActivityMap({
                 : group.knives.slice(0, PREVIEW_LIMIT)
               const shownRemovals = open
                 ? group.removals
-                : group.removals.slice(0, PREVIEW_LIMIT)
+                : group.removals.slice(0, PREVIEW_LIMIT - shown.length)
               return (
                 <div key={group.value} className={styles.group}>
                   <div className={styles.groupHead} data-kind={group.value}>
@@ -858,7 +891,15 @@ export function ForgeActivityMap({
                       </Link>
                     ))}
                     {shownRemovals.map((removal) => (
-                      <RemovedKnife key={removal.id} removal={removal} />
+                      <RemovedKnife
+                        key={removal.id}
+                        removal={removal}
+                        note={
+                          group.value === 'removed'
+                            ? undefined
+                            : 'Removed since'
+                        }
+                      />
                     ))}
                   </div>
                 </div>

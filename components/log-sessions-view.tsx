@@ -12,8 +12,6 @@ import {
   HistoryRail,
   HistoryShowMore,
   HistoryYears,
-  isMaintenanceEvent,
-  isNoteEvent,
   YearRecapCard,
   type HistoryDay,
   type HistoryItem,
@@ -25,7 +23,13 @@ import {
 } from '@/components/ui/date-input'
 import { Input } from '@/components/ui/input'
 import { useKnives } from '@/components/providers/knives-provider'
-import type { AuditLogEvent, KnifeNote, MaintenanceEvent } from '@/lib/data'
+import {
+  isMaintenanceEvent,
+  isNoteEvent,
+  type AuditLogEvent,
+  type KnifeNote,
+  type MaintenanceEvent,
+} from '@/lib/data'
 import { getApiErrorMessage, readJsonResponse } from '@/lib/api-response'
 import { buildHistoryStory } from '@/lib/history-story'
 import { revealFocusedItem } from '@/lib/reveal-focused-item'
@@ -444,16 +448,21 @@ export function LogSessionsView({
     })
   }, [events, filter, query, selectedRange, isCareLog])
 
+  // Story entries need the knife list and the maintenance and notes data.
+  const showLoading = isLoading || knivesLoading || timeline === null
+
   useEffect(() => {
     const id = pendingLinkedEntry.current
     if (id === null || selectedId !== id) return
-    pendingLinkedEntry.current = null
+    // The list may still be waiting for other data.
     const button = entryButtons.current.get(id)
+    if (!button) return
+    pendingLinkedEntry.current = null
     button
-      ?.closest<HTMLElement>('[data-log-entry]')
+      .closest<HTMLElement>('[data-log-entry]')
       ?.scrollIntoView({ block: 'center' })
-    button?.focus({ preventScroll: true })
-  }, [selectedId])
+    button.focus({ preventScroll: true })
+  }, [selectedId, showLoading])
 
   const knivesById = useMemo(
     () => new Map(knives.map((knife) => [knife.id, knife])),
@@ -493,8 +502,6 @@ export function LogSessionsView({
     }
     return groups
   }, [filteredEvents, filteredStory])
-  // Story entries need the knife list and the maintenance and notes data.
-  const showLoading = isLoading || knivesLoading || timeline === null
   const registerButton = (id: number, node: HTMLButtonElement | null) => {
     if (node) entryButtons.current.set(id, node)
     else entryButtons.current.delete(id)

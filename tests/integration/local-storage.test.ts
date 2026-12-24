@@ -400,9 +400,19 @@ describe('LocalStorage', () => {
     expect(removals).toEqual([
       {
         id: expect.any(Number),
+        knifeId: owned.id,
         brand: 'REMETTE',
         name: 'Steed · V2',
         occurredAt: expect.any(String),
+        activity: [
+          {
+            type: 'created',
+            occurredAt: expect.any(String),
+            dateOnly: true,
+          },
+          { type: 'updated', occurredAt: expect.any(String) },
+          { type: 'updated', occurredAt: expect.any(String) },
+        ],
       },
     ])
 
@@ -432,6 +442,55 @@ describe('LocalStorage', () => {
       'Steed · V2',
       'Later',
     ])
+  })
+
+  it('keeps a short description of a deleted knife in History', async () => {
+    vault = await createTempVault()
+    const storage = new LocalStorage()
+    const knife = await storage.createKnife({
+      ...baseInput,
+      imageUrls: ['data:image/png;base64,aGVsbG8='],
+      specs: {
+        ...baseInput.specs,
+        modelNumber: '535',
+        price: '$180',
+        pricePaid: '$150',
+      },
+      customFields: { 'Serial number': 'SN-42' },
+      sourceUrl: 'https://example.com/bugout',
+    })
+    await storage.setCarryDay({
+      knifeId: knife.id,
+      day: '2026-12-01',
+      carried: true,
+    })
+    await storage.setCarryDay({
+      knifeId: knife.id,
+      day: '2026-12-03',
+      carried: true,
+    })
+    await storage.deleteKnife(knife.id)
+
+    const [deletion] = await storage.getAuditLog()
+    expect(
+      Object.fromEntries(
+        deletion.changes.map(({ field, before }) => [field, before]),
+      ),
+    ).toEqual({
+      Record: 'Benchmade · Bugout',
+      Added: knife.addedAt.slice(0, 10),
+      'Days carried': '2',
+      'Last carried': '2026-12-03',
+      'Blade Style': 'Drop Point',
+      'Handle Material': 'Grivory',
+      'Source URL': 'https://example.com/bugout',
+      Weight: '1.85 oz',
+      'Overall Length': '7.46 in',
+      'Blade Length': '3.24 in',
+      'Model Number': '535',
+      Country: 'USA',
+      'Serial number': 'SN-42',
+    })
   })
 
   it('preserves custom fields when importing a snapshot', async () => {
