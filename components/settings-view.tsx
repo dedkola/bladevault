@@ -874,6 +874,7 @@ export default function SettingsView() {
   const [isSavingAchievements, setIsSavingAchievements] = useState(false)
   const [isSavingBackupNotifications, setIsSavingBackupNotifications] =
     useState(false)
+  const [isSavingCarryQuestion, setIsSavingCarryQuestion] = useState(false)
   const [isSavingPopupNotifications, setIsSavingPopupNotifications] =
     useState(false)
   const [isSavingPinnedCardFields, setIsSavingPinnedCardFields] =
@@ -1684,6 +1685,21 @@ export default function SettingsView() {
       )
     } finally {
       setIsSavingPopupNotifications(false)
+    }
+  }
+
+  const handleCarryQuestionChange = async (carryQuestion: boolean) => {
+    if (!settings) return
+
+    try {
+      setIsSavingCarryQuestion(true)
+      await saveSettings({ carryQuestion })
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : 'Failed to save settings',
+      )
+    } finally {
+      setIsSavingCarryQuestion(false)
     }
   }
 
@@ -2770,6 +2786,13 @@ export default function SettingsView() {
                   }
                   onPopupNotificationsChange={(next) =>
                     void handlePopupNotificationsChange(next)
+                  }
+                  carryQuestion={settings.carryQuestion !== false}
+                  carryQuestionDisabled={
+                    isSavingCarryQuestion || isVaultReadOnly
+                  }
+                  onCarryQuestionChange={(next) =>
+                    void handleCarryQuestionChange(next)
                   }
                 />
               )}

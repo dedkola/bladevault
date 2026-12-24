@@ -67,6 +67,7 @@ const SETTINGS_KEYS: Record<keyof AppSettings, string> = {
   achievements: 'achievements',
   backupNotifications: 'backup_notifications',
   popupNotifications: 'popup_notifications',
+  carryQuestion: 'carry_question',
   knifeDetailPanelWidth: 'knife_detail_panel_width',
 }
 
@@ -289,6 +290,10 @@ export function getSettings(): AppSettings {
     popupNotifications: parsePopupNotificationSettings(
       map.get(SETTINGS_KEYS.popupNotifications),
     ),
+    carryQuestion: parseBool(
+      map.get(SETTINGS_KEYS.carryQuestion),
+      DEFAULT_SETTINGS.carryQuestion,
+    ),
     knifeDetailPanelWidth: normalizeKnifeDetailPanelWidth(
       map.get(SETTINGS_KEYS.knifeDetailPanelWidth) || undefined,
     ),
@@ -414,6 +419,7 @@ export function saveSettings(settings: Partial<AppSettings>): AppSettings {
       ['achievements', JSON.stringify(next.achievements)],
       ['backupNotifications', JSON.stringify(next.backupNotifications)],
       ['popupNotifications', JSON.stringify(next.popupNotifications)],
+      ['carryQuestion', next.carryQuestion ? '1' : '0'],
       [
         'knifeDetailPanelWidth',
         next.knifeDetailPanelWidth === null

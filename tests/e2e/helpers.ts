@@ -34,6 +34,8 @@ export async function resetVault(request: APIRequestContext) {
       mcpEnabled: true,
       mcpWriteEnabled: false,
       customFields: [],
+      // Its pop-up would cover the top right corner in every spec.
+      carryQuestion: false,
     },
   })
 }

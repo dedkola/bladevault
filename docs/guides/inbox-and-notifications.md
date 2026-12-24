@@ -15,12 +15,12 @@ Filter the list with the tabs at the top:
 
 ## What each kind of message does
 
-| Kind             | Arrives when                                                                     | You can                                                                                    |
-| ---------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| **Prices**       | A store's price drops or rises, or a knife sells out or comes back in stock.     | Open the knife's **Market** tab or the store page, **Snooze**, mute the store, or dismiss. |
-| **Maintenance**  | A knife is due for care soon or overdue.                                         | **Log … today**, **Snooze**, or dismiss.                                                   |
-| **System**       | A Google Drive backup finished or failed, a restore finished, or AI left a note. | Answer an AI question, open the knife, **Back up now** after a failed backup, or dismiss.  |
-| **Achievements** | You unlock an achievement.                                                       | Read it, or dismiss it.                                                                    |
+| Kind             | Arrives when                                                                                                           | You can                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **Prices**       | A store's price drops or rises, or a knife sells out or comes back in stock.                                           | Open the knife's **Market** tab or the store page, **Snooze**, mute the store, or dismiss. |
+| **Maintenance**  | A knife is due for care soon or overdue.                                                                               | **Log … today**, **Snooze**, or dismiss.                                                   |
+| **System**       | A Google Drive backup finished or failed, a restore finished, AI left a note, or BladeVault asks what you carry today. | Answer a question, open the knife, **Back up now** after a failed backup, or dismiss.      |
+| **Achievements** | You unlock an achievement.                                                                                             | Read it, or dismiss it.                                                                    |
 
 Messages update themselves instead of piling up. A further drop at the same store updates its message and marks it unread again; a price that goes back up closes an open drop; logging the care any other way resolves a care reminder. See [Get notified in the Inbox](price-drops.md#get-notified-in-the-inbox) and [Use the Inbox](log-maintenance.md#use-the-inbox) for the details.
 
@@ -29,6 +29,16 @@ Messages update themselves instead of piling up. A further drop at the same stor
 ### Questions from the AI supervisor
 
 With the [AI supervisor](ai-setup.md#let-ai-supervise-price-monitoring) in **Act** mode, AI may leave advice or ask a yes/no question under **System**, such as **Set $89 target** / **No thanks**, **Watch closely** / **Not now**, **Keep listing** / **Pause listing**, or **Use new link** / **Keep old link**. Your answer acts like the knife's own controls. Questions you don't answer close after a week.
+
+### What are you carrying today?
+
+Once a day the Inbox asks which knife you carry. The question comes when you first open BladeVault that day or come back to a window that stayed open. If the window stays on screen untouched, it comes at 10:00. You can answer in the pop-up, in the bell's panel, or in the Inbox:
+
+- Select one of the knives you carried in the last 30 days. The latest comes first.
+- Search under **Another knife…** for any other knife you own.
+- Select **Not carrying today** to close the question without logging a knife.
+
+One answer closes the question and goes into your [carry log](insights.md#log-what-you-carry). To log a second knife that day, use **Carry today** on its page. The question doesn't come if you already logged a knife that day, and an unanswered one is replaced by the next day's.
 
 ## Choose what notifies you
 
@@ -59,6 +69,10 @@ A knife you bought in the last 30 days also notifies when a store sells it for l
 - **“Due soon” window** sets how many days before the deadline a knife counts as due soon (14 by default).
 
 The intervals themselves are in **Settings → Maintenance**. See [Get care reminders](log-maintenance.md#get-care-reminders).
+
+### Carry log
+
+**Ask what I'm carrying** turns the daily carry question on or off. It is on by default.
 
 ### In-app pop-ups
 
