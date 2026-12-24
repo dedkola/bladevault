@@ -32,8 +32,30 @@ type Cutout = { src: string; color: string | null } | null
 
 const WORK_SIZE = 360
 const PADDING = 4
+/** Half the height of the shadow under a knife, as a share of its width. */
+const SHADOW_SHARE = 0.05
 // Photos keep their result while the app is open, so each is read once.
 const cutouts = new Map<string, Cutout>()
+
+/** A soft, flat shadow, like the one in most product photos. */
+function drawShadow(
+  context: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  radiusX: number,
+  radiusY: number,
+) {
+  const shade = context.createRadialGradient(0, 0, 0, 0, 0, 1)
+  shade.addColorStop(0, 'rgb(0 0 0 / 34%)')
+  shade.addColorStop(0.55, 'rgb(0 0 0 / 16%)')
+  shade.addColorStop(1, 'rgb(0 0 0 / 0%)')
+  context.save()
+  context.translate(centerX, centerY)
+  context.scale(radiusX, radiusY)
+  context.fillStyle = shade
+  context.fillRect(-1, -1, 2, 2)
+  context.restore()
+}
 
 function cutPhoto(photo: HTMLImageElement): Cutout {
   const scale = Math.min(
@@ -54,7 +76,7 @@ function cutPhoto(photo: HTMLImageElement): Cutout {
     const image = context.getImageData(0, 0, width, height)
     const found = findPhotoCutout(image.data, width, height)
     if (!found) return null
-    // A pure white background disappears on the tinted plate (multiply).
+    // A pure white background leaves the shadow drawn below it (multiply).
     for (let index = 0; index < image.data.length; index += 4)
       for (let channel = 0; channel < 3; channel += 1)
         image.data[index + channel] =
@@ -63,13 +85,24 @@ function cutPhoto(photo: HTMLImageElement): Cutout {
 
     const { angle, box, color } = found
     const result = document.createElement('canvas')
+    const shadowHeight = Math.max(4, box.width * SHADOW_SHARE)
+    // The same room above and below keeps the knife in the middle.
+    const paddingY = PADDING + Math.ceil(shadowHeight)
     result.width = Math.ceil(box.width) + PADDING * 2
-    result.height = Math.ceil(box.height) + PADDING * 2
+    result.height = Math.ceil(box.height) + paddingY * 2
     const output = result.getContext('2d')
     if (!output) return null
     output.fillStyle = '#fff'
     output.fillRect(0, 0, result.width, result.height)
-    output.translate(PADDING - box.left, PADDING - box.top)
+    drawShadow(
+      output,
+      result.width / 2,
+      paddingY + box.height,
+      box.width * 0.48,
+      shadowHeight,
+    )
+    output.globalCompositeOperation = 'multiply'
+    output.translate(PADDING - box.left, paddingY - box.top)
     output.rotate(-angle)
     output.drawImage(work, 0, 0)
     return { src: result.toDataURL('image/png'), color }

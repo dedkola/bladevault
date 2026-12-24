@@ -8,21 +8,18 @@
   container-type: inline-size;
 }
 
-/* A knife's own color, read from its photo, in three strengths. The plate
- * stays light in dark styles too, because the photo is multiplied onto it. */
+/* A knife's own color, read from its photo, for its bars and marks. */
 .lane {
   --lane-bar: oklch(
     from var(--knife) clamp(0.42, l + 0.05, 0.53) min(c * 1.4, 0.14) h
   );
   --lane-on-bar: #fff;
-  --lane-plate: oklch(from var(--knife) 0.935 min(c * 0.42, 0.05) h);
 }
 :global(.dark) .lane {
   --lane-bar: oklch(
     from var(--knife) clamp(0.68, l + 0.18, 0.76) min(c * 1.2, 0.12) h
   );
   --lane-on-bar: oklch(from var(--knife) 0.2 min(c, 0.03) h);
-  --lane-plate: oklch(from var(--knife) 0.85 min(c * 0.42, 0.05) h);
 }
 
 .top {
@@ -169,6 +166,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* White in dark styles too, like the background of the photos. */
 .plate {
   position: relative;
   display: grid;
@@ -177,15 +175,13 @@
   width: 66px;
   height: 40px;
   overflow: hidden;
-  isolation: isolate;
   border-radius: 9px;
-  background: var(--lane-plate);
+  background: #fff;
   color: #55555a;
 }
 .cutout {
   padding: 5px 7px;
   object-fit: contain;
-  mix-blend-mode: multiply;
 }
 .photo {
   object-fit: cover;
