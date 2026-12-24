@@ -125,7 +125,10 @@ describe('empty static browser app', () => {
 
   it('starts without collection records, activity, logs, or sample collections', async () => {
     expect((await request('/api/knives')).data.knives).toEqual([])
-    expect((await request('/api/activity')).data.activity).toEqual([])
+    expect((await request('/api/activity')).data).toEqual({
+      activity: [],
+      removals: [],
+    })
     expect((await request('/api/logs')).data.events).toEqual([])
     expect((await request('/api/timeline')).data).toEqual({
       maintenanceEvents: [],

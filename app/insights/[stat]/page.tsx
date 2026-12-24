@@ -69,7 +69,8 @@ const SLUG_META: Record<
   activity: {
     eyebrow: 'Activity',
     title: 'Collection activity',
-    description: 'Additions, edits, and maintenance across the last 52 weeks.',
+    description:
+      'Additions, edits, maintenance, and removals across the last 52 weeks.',
   },
   recent: {
     eyebrow: 'Latest',

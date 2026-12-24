@@ -11,6 +11,8 @@
   --act-added: var(--act-accent);
   --act-edited: var(--forge-ink-2, var(--foreground));
   --act-maintained: var(--bv-chart-4, var(--muted-foreground));
+  --act-removed: var(--destructive);
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -32,11 +34,15 @@
 .root [data-kind='maintained'] > i {
   background: var(--act-maintained);
 }
+.root [data-kind='removed'] > i {
+  background: var(--act-removed);
+}
 .root [data-kind='all'] > i {
   background: conic-gradient(
-    var(--act-added) 0 33%,
-    var(--act-edited) 0 66%,
-    var(--act-maintained) 0
+    var(--act-added) 0 25%,
+    var(--act-edited) 0 50%,
+    var(--act-maintained) 0 75%,
+    var(--act-removed) 0
   );
 }
 
@@ -62,11 +68,15 @@
     background-color 0.2s ease,
     color 0.2s ease;
 }
-.kind:nth-child(even) {
-  border-left: 1px solid var(--act-line);
+/* Narrow: the total spans the top row, the four types sit two by two. */
+.kind:first-child {
+  grid-column: 1 / -1;
 }
-.kind:nth-child(n + 3) {
+.kind + .kind {
   border-top: 1px solid var(--act-line);
+}
+.kind:nth-child(odd):not(:first-child) {
+  border-left: 1px solid var(--act-line);
 }
 .kind::after {
   content: '';
@@ -574,10 +584,14 @@ button.day:focus-visible {
     box-shadow 0.2s ease,
     transform 0.2s ease;
 }
-.knife:hover {
+.knife:not([data-removed]):hover {
   border-color: var(--act-accent);
   box-shadow: 0 8px 20px -14px var(--act-glow);
   transform: translateY(-1px);
+}
+/* Nothing to open: the record is gone. */
+.knife[data-removed] {
+  border-style: dashed;
 }
 .knife:focus-visible {
   outline: 2px solid var(--forge-ring, var(--ring));
@@ -705,15 +719,16 @@ button.day:focus-visible {
   margin-right: 4px;
 }
 
-@container (min-width: 640px) {
+@container (min-width: 680px) {
   .kinds {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .kind:first-child {
+    grid-column: auto;
   }
   .kind + .kind {
-    border-left: 1px solid var(--act-line);
-  }
-  .kind:nth-child(n + 3) {
     border-top: 0;
+    border-left: 1px solid var(--act-line);
   }
 }
 
@@ -732,7 +747,7 @@ button.day:focus-visible {
   .scrubWindow {
     transition: none;
   }
-  .knife:hover {
+  .knife:not([data-removed]):hover {
     transform: none;
   }
 }

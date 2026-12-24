@@ -8,17 +8,28 @@ import {
   type InsightSelection,
 } from '@/components/insight-pages/detail-primitives'
 import type { ActivityDay, CollectionStats } from '@/lib/collection-stats'
-import { getImageUrl, type Knife, type KnifeActivityEvent } from '@/lib/data'
+import {
+  getImageUrl,
+  type Knife,
+  type KnifeActivityEvent,
+  type KnifeRemoval,
+} from '@/lib/data'
 import type { TimeFormat } from '@/lib/settings-shared'
 import { getHourCycle } from '@/lib/time-format'
 import styles from './forge-activity-detail.module.css'
 
-type Totals = { added: number; edited: number; maintained: number }
+type Totals = {
+  added: number
+  edited: number
+  maintained: number
+  removed: number
+}
 
 const KINDS = [
   { key: 'added', label: 'Added' },
   { key: 'edited', label: 'Edited' },
   { key: 'maintained', label: 'Maintained' },
+  { key: 'removed', label: 'Removed' },
 ] as const
 const WEEKDAYS = [
   'Monday',
@@ -32,17 +43,18 @@ const WEEKDAYS = [
 const number = new Intl.NumberFormat('en-US')
 
 function emptyTotals(): Totals {
-  return { added: 0, edited: 0, maintained: 0 }
+  return { added: 0, edited: 0, maintained: 0, removed: 0 }
 }
 
 function addDay(totals: Totals, day: ActivityDay) {
   totals.added += day.addedCount
   totals.edited += day.editedCount
   totals.maintained += day.maintainedCount
+  totals.removed += day.removedCount
 }
 
 function sum(totals: Totals) {
-  return totals.added + totals.edited + totals.maintained
+  return totals.added + totals.edited + totals.maintained + totals.removed
 }
 
 /** Consecutive active days ending today, or yesterday if today is quiet. */
@@ -94,12 +106,14 @@ function Stack({ totals, max }: { totals: Totals; max: number }) {
 export function ForgeActivityDetail({
   stats,
   events,
+  removals,
   knivesById,
   onSelect,
   timeFormat,
 }: {
   stats: CollectionStats
   events?: KnifeActivityEvent[]
+  removals: KnifeRemoval[]
   knivesById: Map<string, Knife>
   onSelect: (selection: InsightSelection) => void
   timeFormat: TimeFormat
@@ -151,18 +165,20 @@ export function ForgeActivityDetail({
   const hours = useMemo(() => {
     const list = Array.from({ length: 24 }, () => 0)
     const start = days[0]?.date.getTime() ?? 0
-    for (const event of events ?? []) {
+    for (const event of [...(events ?? []), ...removals]) {
       const time = new Date(event.occurredAt)
       if (Number.isNaN(time.getTime()) || time.getTime() < start) continue
       list[time.getHours()] += 1
     }
     return list
-  }, [events, days])
+  }, [events, removals, days])
 
   const topKnives = useMemo(() => {
     const counts = new Map<string, Totals>()
     for (const day of days) {
       for (const { key } of KINDS) {
+        // Removed knives have no record left to rank.
+        if (key === 'removed') continue
         const ids =
           key === 'added'
             ? day.addedKnifeIds
@@ -263,7 +279,7 @@ export function ForgeActivityDetail({
       <div className={styles.row}>
         <InsightPanel
           title="Monthly rhythm"
-          description="Additions, edits and maintenance per month. Select a month to list its knives."
+          description="Additions, edits, maintenance and removals per month. Select a month to list its knives; removed ones are named in the calendar."
           className={styles.wide}
         >
           <div className={styles.legend}>
@@ -286,7 +302,8 @@ export function ForgeActivityDetail({
                   type="button"
                   className={styles.column}
                   disabled={!month.knifeIds.size}
-                  aria-label={`${label}: ${month.totals.added} added, ${month.totals.edited} edited, ${month.totals.maintained} maintained`}
+                  data-empty={!sum(month.totals) || undefined}
+                  aria-label={`${label}: ${month.totals.added} added, ${month.totals.edited} edited, ${month.totals.maintained} maintained, ${month.totals.removed} removed`}
                   onClick={() =>
                     onSelect({
                       title: `${label} · activity`,
@@ -321,6 +338,7 @@ export function ForgeActivityDetail({
                 type="button"
                 className={styles.weekdayRow}
                 disabled={!day.knifeIds.size}
+                data-empty={!sum(day.totals) || undefined}
                 aria-label={`${day.name}: ${sum(day.totals)} events across ${day.activeDays} active days`}
                 onClick={() =>
                   onSelect({

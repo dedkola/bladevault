@@ -34,7 +34,12 @@ import {
 } from '@/components/ui/dialog'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { readJsonResponse } from '@/lib/api-response'
-import { getImageUrl, type Knife, type KnifeActivityEvent } from '@/lib/data'
+import {
+  getImageUrl,
+  type Knife,
+  type KnifeActivityEvent,
+  type KnifeRemoval,
+} from '@/lib/data'
 import {
   collapseCategories,
   createCollectionStats,
@@ -739,6 +744,7 @@ export function CollectionInsights() {
   const showTrophyCase = useTrophyCaseVisible()
   const showCarryLog = useCarryLogVisible()
   const [activity, setActivity] = useState<KnifeActivityEvent[]>()
+  const [removals, setRemovals] = useState<KnifeRemoval[]>([])
   const [isActivityLoaded, setIsActivityLoaded] = useState(false)
   const [measurementKey, setMeasurementKey] =
     useState<MeasurementKey>('bladeLength')
@@ -794,9 +800,11 @@ export function CollectionInsights() {
         const response = await fetch('/api/activity', { cache: 'no-store' })
         const data = await readJsonResponse<{
           activity?: KnifeActivityEvent[]
+          removals?: KnifeRemoval[]
         }>(response)
         if (!cancelled && response.ok && Array.isArray(data.activity)) {
           setActivity(data.activity)
+          setRemovals(data.removals ?? [])
         }
       } catch {
         // Keep the additions-only fallback if activity history cannot load.
@@ -849,8 +857,16 @@ export function CollectionInsights() {
   }, [isActivityLoaded, isLoading])
 
   const allTimeStats = useMemo(
-    () => createCollectionStats(knives, 'all', now, activity, dimensionUnit),
-    [activity, knives, now, dimensionUnit],
+    () =>
+      createCollectionStats(
+        knives,
+        'all',
+        now,
+        activity,
+        dimensionUnit,
+        removals,
+      ),
+    [activity, knives, now, dimensionUnit, removals],
   )
   const stats = allTimeStats
   const collectionValue = useMemo(
@@ -1831,7 +1847,7 @@ export function CollectionInsights() {
               eyebrow="Activity"
               title="Collection activity"
               detailHref="/insights/activity"
-              description={`${stats.additionsInActivityRange} additions · ${stats.editsInActivityRange} edited · ${stats.maintainedKnivesInActivityRange} maintained across ${stats.activeDays} active days`}
+              description={`${stats.additionsInActivityRange} additions · ${stats.editsInActivityRange} edited · ${stats.maintainedKnivesInActivityRange} maintained · ${stats.removalsInActivityRange} removed across ${stats.activeDays} active days`}
               className="col-span-12 lg:col-span-8"
             >
               <ForgeActivityMap stats={stats} knivesById={knivesById} />

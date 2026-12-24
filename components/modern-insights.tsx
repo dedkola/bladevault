@@ -31,7 +31,12 @@ import {
   type CategoryStat,
   type MeasurementKey,
 } from '@/lib/collection-stats'
-import { getImageUrl, type Knife, type KnifeActivityEvent } from '@/lib/data'
+import {
+  getImageUrl,
+  type Knife,
+  type KnifeActivityEvent,
+  type KnifeRemoval,
+} from '@/lib/data'
 import { groupKnifeFamilies } from '@/lib/knife-families'
 import { buildCatalogueSeries } from '@/lib/modern-insights'
 import { revealFocusedItem } from '@/lib/reveal-focused-item'
@@ -273,10 +278,18 @@ export function ModernInsights() {
   // Every style that renders this page (all but Classic) shows the activity map.
   const showActivity = themeStyle !== 'classic'
   const [activity, setActivity] = useState<KnifeActivityEvent[]>()
+  const [removals, setRemovals] = useState<KnifeRemoval[]>([])
   const stats = useMemo(
     () =>
-      createCollectionStats(knives, 'all', undefined, activity, dimensionUnit),
-    [knives, activity, dimensionUnit],
+      createCollectionStats(
+        knives,
+        'all',
+        undefined,
+        activity,
+        dimensionUnit,
+        removals,
+      ),
+    [knives, activity, dimensionUnit, removals],
   )
 
   useEffect(() => {
@@ -287,9 +300,11 @@ export function ModernInsights() {
         const response = await fetch('/api/activity', { cache: 'no-store' })
         const data = await readJsonResponse<{
           activity?: KnifeActivityEvent[]
+          removals?: KnifeRemoval[]
         }>(response)
         if (!cancelled && response.ok && Array.isArray(data.activity)) {
           setActivity(data.activity)
+          setRemovals(data.removals ?? [])
         }
       } catch {
         // Keep the additions-only fallback if activity history cannot load.
@@ -469,7 +484,7 @@ export function ModernInsights() {
               <Panel
                 eyebrow="Activity"
                 title="Collection activity"
-                description="Additions, edits and maintenance over the last 52 weeks."
+                description="Additions, edits, maintenance and removals over the last 52 weeks."
                 action={
                   <DetailLink href="/insights/activity">Details</DetailLink>
                 }
