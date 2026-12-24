@@ -96,6 +96,10 @@ All preferences save automatically. Styles change how BladeVault looks and how t
 
 **Settings → Appearance → Preferences → Start page** sets the page BladeVault opens on: **Insights** (the default), **Studio**, **Collection**, **Wishlist**, or **Price Drops**. Wishlist and Price Drops need the BladeVault server, so the static web app does not offer them.
 
+## Choose how notifications arrive
+
+Under **Settings → Appearance → Notifications**, choose **Inbox + pop-up** (the default) to see new messages slide in at the top right, or **Inbox only** to keep the page clear. See [In-app pop-ups](inbox-and-notifications.md#in-app-pop-ups).
+
 ## Related
 
 - [Add and manage custom fields](custom-fields.md) — create extra details for cards and records.

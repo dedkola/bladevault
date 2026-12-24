@@ -1770,7 +1770,8 @@ function InboxPopupCard({
 /**
  * New Inbox messages as cards at the top right, newest first, like macOS
  * notifications. Each stays until closed or opened; opening marks it read.
- * Pop-ups are turned off in Settings → Notifications.
+ * Pop-ups are turned off in Settings → Appearance; Settings → Notifications
+ * picks which kinds pop up.
  */
 export function InboxPopups() {
   const { popups, now, dismissPopup, clearPopups } = useCareInbox()

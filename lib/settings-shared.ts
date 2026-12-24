@@ -1370,7 +1370,10 @@ export function normalizeBackupNotificationSettings(
 }
 
 export type PopupNotificationSettings = {
-  /** Master switch: new Inbox messages slide in at the top right. */
+  /**
+   * Master switch: new Inbox messages slide in at the top right. Off also
+   * hides achievement celebrations, so nothing appears over the page.
+   */
   enabled: boolean
   /** Price drops, increases and stock changes. */
   price: boolean

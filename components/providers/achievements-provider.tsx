@@ -24,6 +24,7 @@ import { PRICE_DATA_UPDATED_EVENT } from '@/lib/market-status'
 import {
   DEFAULT_ACHIEVEMENTS,
   normalizeAchievementSettings,
+  normalizePopupNotificationSettings,
   SETTINGS_UPDATED_EVENT,
   type AchievementSettings,
   type AppSettings,
@@ -67,7 +68,7 @@ async function patchSeen(ids: string[]) {
  * Keeps achievements in step with the vault: syncs on start, after knife,
  * care, comparison and price changes, and when the window regains focus
  * (picking up MCP or CLI edits). New unlocks are queued for celebration;
- * with celebrations off they are marked seen straight away.
+ * with celebrations or all pop-ups off they are marked seen straight away.
  */
 export function AchievementsProvider({
   children,
@@ -76,16 +77,18 @@ export function AchievementsProvider({
 }) {
   const { ownedKnives: knives, isLoading } = useKnives()
   const [settings, setSettings] = useState<AchievementSettings | null>(null)
+  const [popupsEnabled, setPopupsEnabled] = useState(true)
   const [celebrations, setCelebrations] = useState<AchievementUnlock[]>([])
   const [state, setState] = useState<AchievementState | null>(null)
-  const settingsRef = useRef(settings)
+  const celebrate = Boolean(settings?.celebrate) && popupsEnabled
+  const celebrateRef = useRef(celebrate)
   const timerRef = useRef<number | null>(null)
   const syncingRef = useRef(false)
   const queuedRef = useRef(false)
 
   useEffect(() => {
-    settingsRef.current = settings
-  }, [settings])
+    celebrateRef.current = celebrate
+  }, [celebrate])
 
   // Settings come from the server once, then from Settings saves.
   useEffect(() => {
@@ -98,6 +101,11 @@ export function AchievementsProvider({
         }>(response)
         if (!cancelled && response.ok) {
           setSettings(normalizeAchievementSettings(data.settings?.achievements))
+          setPopupsEnabled(
+            normalizePopupNotificationSettings(
+              data.settings?.popupNotifications,
+            ).enabled,
+          )
         }
       } catch {
         // Stay idle; a settings change or reload retries.
@@ -107,6 +115,11 @@ export function AchievementsProvider({
       const detail = (event as CustomEvent<Partial<AppSettings>>).detail
       if (detail?.achievements) {
         setSettings(normalizeAchievementSettings(detail.achievements))
+      }
+      if (detail?.popupNotifications) {
+        setPopupsEnabled(
+          normalizePopupNotificationSettings(detail.popupNotifications).enabled,
+        )
       }
     }
     void load()
@@ -144,14 +157,18 @@ export function AchievementsProvider({
           window.dispatchEvent(new Event(SYSTEM_MESSAGES_REFRESH_EVENT))
         }
         const pending = pendingCelebrations(result.unlocks)
-        if (settingsRef.current?.celebrate) {
+        if (celebrateRef.current) {
           setCelebrations((current) => {
             const known = new Set(current.map((unlock) => unlock.id))
             const added = pending.filter((unlock) => !known.has(unlock.id))
             return added.length ? [...current, ...added] : current
           })
-        } else if (pending.length > 0) {
-          await patchSeen(pending.map((unlock) => unlock.id))
+        } else {
+          // Drop anything still queued, so turning it on later never replays.
+          setCelebrations([])
+          if (pending.length > 0) {
+            await patchSeen(pending.map((unlock) => unlock.id))
+          }
         }
       } while (queuedRef.current)
     } catch {
@@ -176,7 +193,7 @@ export function AchievementsProvider({
   useEffect(() => {
     if (!enabled || isLoading) return
     scheduleSync()
-  }, [enabled, isLoading, knives, settings?.celebrate, scheduleSync])
+  }, [enabled, isLoading, knives, celebrate, scheduleSync])
 
   useEffect(() => {
     if (!enabled) return
@@ -208,10 +225,10 @@ export function AchievementsProvider({
     () => ({
       settings: settings ?? { ...DEFAULT_ACHIEVEMENTS, enabled: false },
       state: enabled ? state : null,
-      celebrations: enabled && settings?.celebrate ? celebrations : [],
+      celebrations: enabled && celebrate ? celebrations : [],
       markCelebrated,
     }),
-    [settings, enabled, state, celebrations, markCelebrated],
+    [settings, enabled, celebrate, state, celebrations, markCelebrated],
   )
 
   return (

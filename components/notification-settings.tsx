@@ -7,6 +7,7 @@ import {
   SettingsSection,
   SettingsSwitch,
 } from '@/components/settings-panels'
+import { NOTIFICATION_STYLE_ID } from '@/components/notification-style-picker'
 import { NumberField } from '@/components/price-drops/price-monitoring-settings'
 import { DesktopNotificationSettings } from '@/components/price-drops/desktop-notification-settings'
 import { DaysInput } from '@/components/maintenance-settings'
@@ -80,6 +81,14 @@ function SettingsLink({ tab, children }: { tab: string; children: string }) {
     >
       {children}
     </Link>
+  )
+}
+
+function PopupStyleLink() {
+  return (
+    <SettingsLink tab={`appearance#${NOTIFICATION_STYLE_ID}`}>
+      Appearance → Notifications
+    </SettingsLink>
   )
 }
 
@@ -161,20 +170,22 @@ export function NotificationSettings({
     <div className="settings-grid">
       <SettingsSection
         title="In-app pop-ups"
-        description="New Inbox messages slide in at the top right of the window and stay until you close them. Clicking one opens it and marks it read. Achievements keep their own celebration."
+        description={
+          popupNotifications.enabled ? (
+            <>
+              New Inbox messages slide in at the top right of the window and
+              stay until you close them. Clicking one opens it and marks it
+              read. To keep messages in the Inbox only, change it in{' '}
+              <PopupStyleLink />.
+            </>
+          ) : (
+            <>
+              Pop-ups are off: new messages stay in the Inbox only. Turn them on
+              in <PopupStyleLink />.
+            </>
+          )
+        }
       >
-        <SettingsRow
-          inline
-          label="Show pop-up notifications"
-          description="Turn off to keep new messages in the Inbox only."
-        >
-          <SettingsSwitch
-            aria-label="Show pop-up notifications"
-            checked={popupNotifications.enabled}
-            disabled={popupNotificationsDisabled}
-            onCheckedChange={(enabled) => updatePopups({ enabled })}
-          />
-        </SettingsRow>
         {POPUP_KIND_OPTIONS.map((option) => (
           <SettingsRow
             key={option.key}
@@ -360,12 +371,16 @@ export function NotificationSettings({
           inline
           label="Celebrate achievements on screen"
           description={
-            achievements.enabled ? (
-              'Show a message when you unlock one, with confetti for Gold and Platinum.'
-            ) : (
+            !achievements.enabled ? (
               <>
                 Achievements are off. Turn them on in{' '}
                 <SettingsLink tab="achievements">Achievements</SettingsLink>.
+              </>
+            ) : popupNotifications.enabled ? (
+              'Show a message when you unlock one, with confetti for Gold and Platinum.'
+            ) : (
+              <>
+                Pop-ups are off. Turn them on in <PopupStyleLink />.
               </>
             )
           }
@@ -373,7 +388,7 @@ export function NotificationSettings({
           <SettingsSwitch
             aria-label="Celebrate achievements on screen"
             checked={achievements.celebrate}
-            disabled={achievementsOff}
+            disabled={achievementsOff || !popupNotifications.enabled}
             onCheckedChange={(celebrate) => updateAchievements({ celebrate })}
           />
         </SettingsRow>

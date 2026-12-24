@@ -402,11 +402,142 @@ button.settings-chip:hover {
   outline-offset: 4px;
 }
 
-.theme-style-option:hover .theme-style-swatch {
+.theme-style-option:not(:disabled):hover .theme-style-swatch {
   border-color: color-mix(in srgb, var(--foreground) 35%, transparent);
 }
 
 .theme-style-option.is-active .theme-style-swatch {
   outline: 2px solid var(--bladevault-gold);
   outline-offset: 2px;
+}
+
+/* -------------------------------------------------- notification style --- */
+.notification-style-options {
+  display: grid;
+  width: 100%;
+  max-width: 32rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.875rem 1rem;
+  margin-right: auto;
+  /* Keeps the section title in view below the header when linked to. */
+  scroll-margin-top: 13rem;
+}
+
+.notification-style-options .theme-style-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* The ring is the only sign of the choice here, so it uses the darker ink:
+   the gold is too faint on the light styles. */
+.notification-style-options .theme-style-option.is-active .theme-style-swatch {
+  outline-color: var(--bladevault-title);
+}
+
+/* A small app window in the current style's own colors. */
+.theme-style-swatch.notification-style-swatch {
+  position: relative;
+  height: 6.5rem;
+  background: var(--background);
+}
+
+.notification-style-swatch .theme-style-swatch-rail {
+  display: flex;
+  width: 24%;
+  flex-basis: 24%;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.45rem;
+  border-right: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  background: color-mix(in srgb, var(--foreground) 5%, var(--background));
+}
+
+.notification-style-nav {
+  display: flex;
+  height: 0.25rem;
+  width: 80%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 20%, transparent);
+}
+
+.notification-style-nav.is-inbox {
+  width: 100%;
+  margin-top: auto;
+  align-items: center;
+  justify-content: flex-end;
+  background: color-mix(in srgb, var(--foreground) 35%, transparent);
+}
+
+.notification-style-badge {
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--background);
+}
+
+.notification-style-swatch .theme-style-swatch-body {
+  padding: 0.7rem 0.65rem;
+}
+
+.notification-style-swatch .theme-style-swatch-title {
+  width: 32%;
+  background: color-mix(in srgb, var(--foreground) 45%, transparent);
+}
+
+.notification-style-swatch .theme-style-swatch-line {
+  width: 46%;
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+
+.notification-style-swatch .theme-style-swatch-line.is-short {
+  width: 34%;
+}
+
+.notification-style-swatch .theme-style-swatch-card {
+  height: 2.4rem;
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+
+.notification-style-popup {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  display: flex;
+  width: 42%;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent);
+  border-radius: 0.35rem;
+  background: var(--popover);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 18%);
+}
+
+.notification-style-popup-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  flex: none;
+  border-radius: 0.2rem;
+  background: var(--primary);
+}
+
+.notification-style-popup-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 0.2rem;
+}
+
+.notification-style-popup-text > span {
+  height: 0.2rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--popover-foreground) 55%, transparent);
+}
+
+.notification-style-popup-text > span + span {
+  width: 65%;
+  background: color-mix(in srgb, var(--popover-foreground) 25%, transparent);
 }
