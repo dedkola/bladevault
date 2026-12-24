@@ -8,6 +8,7 @@ import {
   parseLengthToMillimeters,
   parseWeightToOunces,
 } from '@/lib/collection-stats'
+import { formatActivityCounts } from '@/lib/activity-format'
 import { createKnife } from '@/tests/fixtures/knife'
 
 describe('collection statistics', () => {
@@ -411,6 +412,34 @@ describe('collection statistics', () => {
       knifeIds: ['one'],
       maintainedKnifeIds: ['one'],
     })
+  })
+
+  it('counts removed knives on the day they were deleted', () => {
+    const now = new Date(2026, 7, 12, 12)
+    const removal = (id: number, date: Date) => ({
+      id,
+      name: `Knife ${id}`,
+      brand: 'REMETTE',
+      occurredAt: date.toISOString(),
+    })
+    const stats = createCollectionStats([], 'all', now, [], undefined, [
+      removal(1, new Date(2026, 7, 11, 9)),
+      removal(2, new Date(2026, 7, 11, 21)),
+      removal(3, new Date(2024, 7, 11, 9)),
+    ])
+    expect(stats.removalsInActivityRange).toBe(2)
+    expect(stats.activeDays).toBe(1)
+    expect(
+      stats.activity.find(({ dateKey }) => dateKey === '2026-08-11'),
+    ).toMatchObject({
+      count: 2,
+      removedCount: 2,
+      removals: [{ id: 1 }, { id: 2 }],
+      knifeIds: [],
+    })
+    expect(formatActivityCounts(1, 0, 0, 2)).toBe(
+      '1 knife added · 2 knives removed',
+    )
   })
 
   it('uses ten fine-grained measurement bins around common blade lengths', () => {

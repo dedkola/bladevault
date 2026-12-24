@@ -2,6 +2,7 @@ import {
   AuditLogEvent,
   Knife,
   KnifeActivityEvent,
+  KnifeRemoval,
   KnifeNote,
   KnifeNoteInput,
   KnifeNoteUpdate,
@@ -84,6 +85,8 @@ export type MarkKnifeBoughtInput = {
 export interface Storage {
   getAllKnives(): Promise<Knife[]>
   getKnifeActivity(): Promise<KnifeActivityEvent[]>
+  /** Deleted knives that were in the collection, oldest first. */
+  getKnifeRemovals(): Promise<KnifeRemoval[]>
   getKnifeById(id: string): Promise<Knife | undefined>
   createKnife(
     input: CreateKnifeInput,

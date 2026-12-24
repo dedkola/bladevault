@@ -37,10 +37,11 @@ function todayKey(): string {
 
 /**
  * Moves a planned purchase into the collection, asking what was paid and
- * when. With `offerDelete` (taking it off the Wishlist), it also offers to
- * delete the knife, since a planned purchase cannot just leave the Wishlist,
- * or, for a knife you already own (say, added to the Wishlist by mistake),
- * to put it back in the collection as it was and take it off the Wishlist.
+ * when. For a knife you already own (say, added to the Wishlist by mistake),
+ * it also offers to put it back in the collection as it was, since buying it
+ * moves its added date. With `offerDelete` (taking it off the Wishlist), it
+ * offers to delete the knife too, since a planned purchase cannot just leave
+ * the Wishlist.
  */
 export function MarkBoughtDialog({
   knife,
@@ -160,7 +161,7 @@ export function MarkBoughtDialog({
       <DialogContent
         // Room for its extra choices; the footer wraps where they still
         // don't fit (narrower styles, mono fonts, "Delete for good").
-        className={offerDelete ? 'sm:max-w-xl' : 'sm:max-w-md'}
+        className={offerDelete ? 'sm:max-w-xl' : 'sm:max-w-lg'}
         data-mark-bought-dialog
       >
         <DialogHeader>
@@ -170,7 +171,7 @@ export function MarkBoughtDialog({
           <DialogDescription>
             {offerDelete
               ? `${title} is a planned purchase, so it stays on your Wishlist until you buy it or delete it. Already own it? Put it back in your collection with its added date and price unchanged.`
-              : `${title} moves into your collection. Its store links and price history stay.`}
+              : `${title} moves into your collection, added on the day you bought it. Its store links and price history stay. Already own it? Put it back with its added date and price unchanged.`}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -281,17 +282,17 @@ export function MarkBoughtDialog({
           <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
         </form>
         <DialogFooter className="gap-2 sm:flex-wrap sm:justify-between">
-          {offerDelete ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving !== null}
-                onClick={() => void keepOwned()}
-              >
-                <PackageCheck className="size-4" />
-                {saving === 'own' ? 'Moving…' : 'Already own it'}
-              </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving !== null}
+              onClick={() => void keepOwned()}
+            >
+              <PackageCheck className="size-4" />
+              {saving === 'own' ? 'Moving…' : 'Already own it'}
+            </Button>
+            {offerDelete && (
               <Button
                 type="button"
                 variant={confirmDelete ? 'destructive' : 'outline'}
@@ -301,10 +302,8 @@ export function MarkBoughtDialog({
                 <Trash2 className="size-4" />
                 {confirmDelete ? 'Delete for good' : 'Delete knife'}
               </Button>
-            </div>
-          ) : (
-            <span />
-          )}
+            )}
+          </div>
           <div className="ml-auto flex gap-2">
             <Button
               type="button"

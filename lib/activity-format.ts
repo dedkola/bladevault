@@ -11,6 +11,7 @@ export function formatActivityCounts(
   addedCount: number,
   editedCount: number,
   maintainedCount = 0,
+  removedCount = 0,
 ): string {
   const parts: string[] = []
   if (addedCount > 0) {
@@ -26,6 +27,11 @@ export function formatActivityCounts(
       `${maintainedCount} ${maintainedCount === 1 ? 'knife' : 'knives'} maintained`,
     )
   }
+  if (removedCount > 0) {
+    parts.push(
+      `${removedCount} ${removedCount === 1 ? 'knife' : 'knives'} removed`,
+    )
+  }
   return parts.join(' · ')
 }
 
@@ -34,12 +40,18 @@ export function formatActivityDayLabel(
   addedCount: number,
   editedCount: number,
   maintainedCount = 0,
+  removedCount = 0,
 ): string {
   const formattedDate = `${date.toLocaleDateString(undefined, {
     month: 'long',
   })} ${getOrdinalDay(date.getDate())}`
-  const counts = formatActivityCounts(addedCount, editedCount, maintainedCount)
+  const counts = formatActivityCounts(
+    addedCount,
+    editedCount,
+    maintainedCount,
+    removedCount,
+  )
   if (!counts)
-    return `No knives added, edited, or maintained on ${formattedDate}.`
+    return `No knives added, edited, maintained, or removed on ${formattedDate}.`
   return `${counts} on ${formattedDate}.`
 }

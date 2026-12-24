@@ -1,4 +1,4 @@
-import type { Knife, KnifeActivityEvent } from '@/lib/data'
+import type { Knife, KnifeActivityEvent, KnifeRemoval } from '@/lib/data'
 import type { DimensionUnit } from '@/lib/settings-shared'
 import { formatDimension, formatWeight } from '@/lib/measurements'
 import {
@@ -76,6 +76,9 @@ export type ActivityDay = {
   addedKnifeIds: string[]
   editedKnifeIds: string[]
   maintainedKnifeIds: string[]
+  /** Knives deleted that day. Their records are gone, so not in knifeIds. */
+  removals: KnifeRemoval[]
+  removedCount: number
 }
 
 export type CollectionStats = {
@@ -92,6 +95,7 @@ export type CollectionStats = {
   additionsInActivityRange: number
   editsInActivityRange: number
   maintainedKnivesInActivityRange: number
+  removalsInActivityRange: number
   recent: Knife[]
 }
 
@@ -516,6 +520,7 @@ function buildActivity(
   knives: Knife[],
   activityEvents: KnifeActivityEvent[],
   now: Date,
+  removals: KnifeRemoval[],
 ): ActivityDay[] {
   const end = startOfDay(now)
   const mondayOffset = (end.getDay() + 6) % 7
@@ -548,6 +553,14 @@ function buildActivity(
     activityByDate.set(key, bucket)
   }
 
+  const removalsByDate = new Map<string, KnifeRemoval[]>()
+  for (const removal of removals) {
+    const occurredAt = getDate(removal.occurredAt)
+    if (!occurredAt) continue
+    const key = getDateKey(occurredAt)
+    removalsByDate.set(key, [...(removalsByDate.get(key) ?? []), removal])
+  }
+
   return Array.from({ length: visibleDayCount }, (_, index) => {
     const date = new Date(start)
     date.setDate(start.getDate() + index)
@@ -562,10 +575,12 @@ function buildActivity(
     const addedCount = addedKnifeIds.length
     const editedCount = editedKnifeIds.length
     const maintainedCount = maintainedKnifeIds.length
+    const dayRemovals = removalsByDate.get(dateKey) ?? []
+    const removedCount = dayRemovals.length
     return {
       date,
       dateKey,
-      count: addedCount + editedCount + maintainedCount,
+      count: addedCount + editedCount + maintainedCount + removedCount,
       addedCount,
       editedCount,
       maintainedCount,
@@ -573,6 +588,8 @@ function buildActivity(
       addedKnifeIds,
       editedKnifeIds,
       maintainedKnifeIds,
+      removals: dayRemovals,
+      removedCount,
     }
   })
 }
@@ -604,6 +621,7 @@ export function createCollectionStats(
   now = new Date(),
   recordedActivity?: KnifeActivityEvent[],
   dimensionUnit?: DimensionUnit,
+  removals: KnifeRemoval[] = [],
 ): CollectionStats {
   const knives = filterKnivesByStatsPeriod(allKnives, period, now)
   const activityEvents =
@@ -626,7 +644,7 @@ export function createCollectionStats(
     ]),
   ) as Record<MeasurementKey, MeasurementStats>
   const { completeness, missingFields } = buildCompleteness(knives)
-  const activity = buildActivity(knives, activityEvents, now)
+  const activity = buildActivity(knives, activityEvents, now, removals)
   const additionsInActivityRange = activity.reduce(
     (sum, day) => sum + day.addedCount,
     0,
@@ -641,6 +659,10 @@ export function createCollectionStats(
   )
   const maintainedKnivesInActivityRange = activity.reduce(
     (sum, day) => sum + day.maintainedCount,
+    0,
+  )
+  const removalsInActivityRange = activity.reduce(
+    (sum, day) => sum + day.removedCount,
     0,
   )
   const recent = [...knives]
@@ -668,6 +690,7 @@ export function createCollectionStats(
     additionsInActivityRange,
     editsInActivityRange,
     maintainedKnivesInActivityRange,
+    removalsInActivityRange,
     recent,
   }
 }

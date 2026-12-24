@@ -17,11 +17,12 @@ import {
 import { readJsonResponse } from '@/lib/api-response'
 import { getHourCycle } from '@/lib/time-format'
 import { createCollectionStats } from '@/lib/collection-stats'
-import { type KnifeActivityEvent } from '@/lib/data'
+import type { KnifeActivityEvent, KnifeRemoval } from '@/lib/data'
 
 export function ActivityDetail() {
   const { ownedKnives: knives, themeStyle, timeFormat } = useKnives(),
     [recordedActivity, setRecordedActivity] = useState<KnifeActivityEvent[]>(),
+    [removals, setRemovals] = useState<KnifeRemoval[]>([]),
     [failed, setFailed] = useState(false),
     [now] = useState(() => new Date()),
     [selection, setSelection] = useState<InsightSelection | null>(null)
@@ -32,10 +33,14 @@ export function ActivityDetail() {
         const response = await fetch('/api/activity', { cache: 'no-store' })
         const data = await readJsonResponse<{
           activity?: KnifeActivityEvent[]
+          removals?: KnifeRemoval[]
         }>(response)
         if (!response.ok || !Array.isArray(data.activity))
           throw new Error('Activity unavailable')
-        if (!cancelled) setRecordedActivity(data.activity)
+        if (!cancelled) {
+          setRecordedActivity(data.activity)
+          setRemovals(data.removals ?? [])
+        }
       } catch {
         if (!cancelled) setFailed(true)
       }
@@ -46,8 +51,16 @@ export function ActivityDetail() {
     }
   }, [])
   const stats = useMemo(
-    () => createCollectionStats(knives, 'all', now, recordedActivity),
-    [knives, now, recordedActivity],
+    () =>
+      createCollectionStats(
+        knives,
+        'all',
+        now,
+        recordedActivity,
+        undefined,
+        removals,
+      ),
+    [knives, now, recordedActivity, removals],
   )
   const byId = useMemo(
     () => new Map(knives.map((knife) => [knife.id, knife])),
@@ -66,6 +79,38 @@ export function ActivityDetail() {
             )
         : undefined,
     [recordedActivity, byId],
+  )
+  // Recorded events and removals as one list, newest first.
+  const history = useMemo(
+    () =>
+      events
+        ? [
+            ...events.map((event, index) => ({
+              key: `${event.knifeId}-${event.occurredAt}-${event.type}-${index}`,
+              occurredAt: event.occurredAt,
+              knife: byId.get(event.knifeId)!,
+              href: `/collection/${encodeURIComponent(event.knifeId)}`,
+              label:
+                event.type === 'created'
+                  ? 'Added'
+                  : event.type === 'updated'
+                    ? 'Edited'
+                    : 'Maintained',
+            })),
+            ...removals.map((removal) => ({
+              key: `removed-${removal.id}`,
+              occurredAt: removal.occurredAt,
+              knife: removal,
+              href: null,
+              label: 'Removed',
+            })),
+          ].sort(
+            (a, b) =>
+              new Date(b.occurredAt).getTime() -
+              new Date(a.occurredAt).getTime(),
+          )
+        : undefined,
+    [events, removals, byId],
   )
   const date = (value: Date | string) =>
     new Date(value).toLocaleDateString(undefined, {
@@ -87,6 +132,7 @@ export function ActivityDetail() {
           <ForgeActivityDetail
             stats={stats}
             events={events}
+            removals={removals}
             knivesById={byId}
             onSelect={setSelection}
             timeFormat={timeFormat}
@@ -111,6 +157,11 @@ export function ActivityDetail() {
                 label: 'Maintained knives',
                 helper: 'Daily unique maintained records, summed',
               },
+              {
+                value: stats.removalsInActivityRange,
+                label: 'Removed knives',
+                helper: 'Knives deleted in the last 52 weeks',
+              },
             ]}
           />
           {failedNotice}
@@ -133,6 +184,8 @@ export function ActivityDetail() {
                 <div className="id-activity-day" key={day.dateKey}>
                   <button
                     type="button"
+                    // A day with only removals has no records to open.
+                    disabled={!day.knifeIds.length}
                     onClick={() =>
                       setSelection({
                         title: `${date(day.date)} · activity`,
@@ -141,13 +194,17 @@ export function ActivityDetail() {
                     }
                   >
                     <strong>{date(day.date)}</strong>
-                    <span>{formatKnifeCount(day.count)} ›</span>
+                    <span>
+                      {formatKnifeCount(day.count)}
+                      {day.knifeIds.length > 0 && ' ›'}
+                    </span>
                   </button>
                   <p>
                     {formatActivityCounts(
                       day.addedCount,
                       day.editedCount,
                       day.maintainedCount,
+                      day.removedCount,
                     )}
                   </p>
                 </div>
@@ -162,38 +219,38 @@ export function ActivityDetail() {
         <InsightPanel
           title="Recorded events"
           description={
-            events
-              ? `${events.length} events · newest first`
+            history
+              ? `${history.length} events · newest first`
               : 'Original activity history'
           }
         >
           <div className="id-scroll">
-            {events?.length ? (
-              events.map((event, index) => {
-                const knife = byId.get(event.knifeId)!
+            {history?.length ? (
+              history.map((entry) => {
+                const row = (
+                  <>
+                    <strong>
+                      {[entry.knife.brand, entry.knife.name]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </strong>
+                    <span className="id-pill">{entry.label}</span>
+                  </>
+                )
                 return (
-                  <div
-                    className="id-activity-day"
-                    key={`${event.knifeId}-${event.occurredAt}-${event.type}-${index}`}
-                  >
-                    <Link
-                      href={`/collection/${encodeURIComponent(knife.id)}`}
-                      className="id-event-row"
-                    >
-                      <strong>
-                        {knife.brand} · {knife.name}
-                      </strong>
-                      <span className="id-pill">
-                        {event.type === 'created'
-                          ? 'Added'
-                          : event.type === 'updated'
-                            ? 'Edited'
-                            : 'Maintained'}
-                      </span>
-                    </Link>
+                  <div className="id-activity-day" key={entry.key}>
+                    {entry.href ? (
+                      <Link href={entry.href} className="id-event-row">
+                        {row}
+                      </Link>
+                    ) : (
+                      <div className="id-event-row" data-removed>
+                        {row}
+                      </div>
+                    )}
                     <p>
-                      <time dateTime={event.occurredAt}>
-                        {new Date(event.occurredAt).toLocaleString(undefined, {
+                      <time dateTime={entry.occurredAt}>
+                        {new Date(entry.occurredAt).toLocaleString(undefined, {
                           hourCycle: getHourCycle(timeFormat),
                         })}
                       </time>
@@ -205,7 +262,7 @@ export function ActivityDetail() {
               <p className="text-sm text-muted-foreground">
                 {failed
                   ? 'Recorded history unavailable.'
-                  : events
+                  : history
                     ? 'No recorded events.'
                     : 'Loading recorded history…'}
               </p>

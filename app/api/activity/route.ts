@@ -9,8 +9,12 @@ export async function GET(request: Request) {
   if (locked) return locked
 
   try {
-    const activity = await getStorage().getKnifeActivity()
-    return await dockerJsonResponse(request, { activity })
+    const storage = getStorage()
+    const [activity, removals] = await Promise.all([
+      storage.getKnifeActivity(),
+      storage.getKnifeRemovals(),
+    ])
+    return await dockerJsonResponse(request, { activity, removals })
   } catch (error) {
     reportServerError(error, '/api/activity')
     const message = error instanceof Error ? error.message : 'Unknown error'

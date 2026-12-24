@@ -88,6 +88,15 @@ export type KnifeActivityEvent = {
   occurredAt: string
 }
 
+/** A knife deleted from the collection, as History remembers it. */
+export type KnifeRemoval = {
+  /** Id of the History entry; the knife's own id may be used again. */
+  id: number
+  name: string
+  brand: string
+  occurredAt: string
+}
+
 export type AuditLogEventType = 'created' | 'updated' | 'deleted' | 'system'
 
 export type AuditLogEventChange = {

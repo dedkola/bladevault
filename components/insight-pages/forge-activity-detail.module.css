@@ -8,6 +8,7 @@
   --act-added: var(--act-accent);
   --act-edited: var(--forge-ink-2, var(--foreground));
   --act-maintained: var(--bv-chart-4, var(--muted-foreground));
+  --act-removed: var(--destructive);
   container-type: inline-size;
   display: grid;
   gap: 20px;
@@ -23,7 +24,10 @@
 .root [data-kind='maintained'] {
   --kind: var(--act-maintained);
 }
-.root [data-kind] > i {
+.root [data-kind='removed'] {
+  --kind: var(--act-removed);
+}
+.root [data-kind]:not([data-kind='all']) > i {
   display: inline-block;
   flex-shrink: 0;
   width: 7px;
@@ -157,6 +161,8 @@
 }
 .column:disabled {
   cursor: default;
+}
+.column[data-empty] {
   opacity: 0.55;
 }
 
@@ -177,7 +183,7 @@
 .weekdayRow:not(:disabled):hover {
   background: var(--bladevault-surface-hover, var(--muted));
 }
-.weekdayRow:disabled {
+.weekdayRow[data-empty] {
   opacity: 0.55;
 }
 .weekdayName {
@@ -203,6 +209,15 @@
 .rowStack > span[data-kind] {
   min-width: 3px;
   background: var(--kind);
+}
+/* Hatched, since some accents sit close to the removed red. */
+.columnStack > span[data-kind='removed'],
+.rowStack > span[data-kind='removed'] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--kind) 0 3px,
+    color-mix(in srgb, var(--kind) 40%, var(--card)) 3px 5px
+  );
 }
 
 /* Most active knives. */

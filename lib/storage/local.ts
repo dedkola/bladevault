@@ -28,6 +28,7 @@ import {
   AuditLogEventChange,
   Knife,
   KnifeActivityEvent,
+  KnifeRemoval,
   KnifeNote,
   KnifeNoteInput,
   KnifeNoteUpdate,
@@ -62,6 +63,7 @@ import {
   type CareNotificationChanges,
 } from '@/lib/care-notifications'
 import { getLocalDb } from '@/lib/local-db'
+import { toKnifeRemoval } from '@/lib/knife-removals'
 import { clearDockerImageCache } from '@/lib/docker-image-cache'
 import { fetchExternalUrl, validateExternalUrl } from '@/lib/url-validation'
 import {
@@ -338,6 +340,19 @@ function nextUpdatedAt(previous: string): string {
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
+
+/** A History entry's changes; none when a damaged row cannot be read. */
+function readAuditChanges(value: string): AuditLogEventChange[] {
+  try {
+    const changes: unknown = JSON.parse(value)
+    return Array.isArray(changes) ? changes : []
+  } catch {
+    return []
+  }
+}
+
+/** History source of a deleted knife; notes and maintenance have their own. */
+const KNIFE_DELETED_SOURCE = 'Collection detail'
 
 function formatKnifeSubject(knife: { brand: string; name: string }): string {
   return `${knife.brand} · ${knife.name}`
@@ -670,6 +685,52 @@ export class LocalStorage implements Storage {
       type: row.event_type,
       occurredAt: row.occurred_at,
     }))
+  }
+
+  async getKnifeRemovals(): Promise<KnifeRemoval[]> {
+    // Deleting a knife deletes its activity, so removals come from History.
+    const rows = getDb()
+      .prepare(
+        `SELECT id, event_type, knife_id, subject, source, changes, occurred_at
+         FROM audit_log
+         WHERE (event_type = 'deleted' AND source = ?)
+            OR changes LIKE '%"Wishlist only"%'
+            OR changes LIKE '%"wishlistOnly"%'
+         ORDER BY id ASC`,
+      )
+      .all(KNIFE_DELETED_SOURCE) as Array<{
+      id: number
+      event_type: AuditLogEvent['type']
+      knife_id: string | null
+      subject: string
+      source: string
+      changes: string
+      occurred_at: string
+    }>
+
+    const removals: KnifeRemoval[] = []
+    // Dropping a planned purchase takes nothing out of the collection.
+    const planned = new Set<string>()
+    for (const row of rows) {
+      const id = row.knife_id ?? ''
+      const change = readAuditChanges(row.changes).find(
+        ({ field }) => field === 'Wishlist only' || field === 'wishlistOnly',
+      )
+      if (row.event_type === 'deleted' && row.source === KNIFE_DELETED_SOURCE) {
+        if (!planned.has(id) && change?.before !== 'true')
+          removals.push(
+            toKnifeRemoval({
+              id: row.id,
+              subject: row.subject,
+              occurredAt: row.occurred_at,
+            }),
+          )
+        // A new knife may take the id over.
+        planned.delete(id)
+      } else if (change?.after === 'true') planned.add(id)
+      else if (change) planned.delete(id)
+    }
+    return removals
   }
 
   async getMaintenanceLatest(): Promise<MaintenanceLatestEntry[]> {
@@ -1605,7 +1666,7 @@ export class LocalStorage implements Storage {
           knifeId: id,
           subject: formatKnifeSubject(knife),
           actor: 'You',
-          source: 'Collection detail',
+          source: KNIFE_DELETED_SOURCE,
           summary: 'Removed the record from the collection.',
           changes: [
             {
@@ -1613,6 +1674,10 @@ export class LocalStorage implements Storage {
               before: formatKnifeSubject(knife),
               after: 'Deleted',
             },
+            // Tells a dropped plan from a knife that left the collection.
+            ...(knife.wishlistOnly
+              ? [{ field: 'Wishlist only', before: 'true', after: 'Deleted' }]
+              : []),
           ],
           occurredAt,
         })

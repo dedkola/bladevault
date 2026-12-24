@@ -369,6 +369,71 @@ describe('LocalStorage', () => {
     })
   })
 
+  it('lists deleted knives as removals, but not dropped plans, notes or care', async () => {
+    vault = await createTempVault()
+    const storage = new LocalStorage()
+    const owned = await storage.createKnife({
+      ...baseInput,
+      brand: 'REMETTE',
+      name: 'Steed · V2',
+    })
+    const note = await storage.addKnifeNote(owned.id, { body: 'Note' })
+    await storage.deleteKnifeNote(note.id)
+    // Planned, then bought: in the collection when it was deleted.
+    await storage.updateKnife(owned.id, { wishlistOnly: true })
+    await storage.markKnifeBought(owned.id)
+    expect(await storage.getKnifeRemovals()).toEqual([])
+    await storage.deleteKnife(owned.id)
+
+    // Saved as a plan from the start, and one that became a plan later.
+    const plan = await storage.createKnife({
+      ...baseInput,
+      name: 'Plan',
+      wishlistOnly: true,
+    })
+    await storage.deleteKnife(plan.id)
+    const later = await storage.createKnife({ ...baseInput, name: 'Later' })
+    await storage.updateKnife(later.id, { wishlistOnly: true })
+    await storage.deleteKnife(later.id)
+
+    const removals = await storage.getKnifeRemovals()
+    expect(removals).toEqual([
+      {
+        id: expect.any(Number),
+        brand: 'REMETTE',
+        name: 'Steed · V2',
+        occurredAt: expect.any(String),
+      },
+    ])
+
+    // Deletions made before History noted that the knife was only a plan.
+    getLocalDb()
+      .prepare(
+        `UPDATE audit_log SET changes = '[]'
+         WHERE event_type = 'deleted' AND knife_id = ?`,
+      )
+      .run(later.id)
+    expect(await storage.getKnifeRemovals()).toEqual(removals)
+
+    // One damaged History row must not take the rest of Activity down.
+    getLocalDb()
+      .prepare(
+        `UPDATE audit_log SET changes = '{"Wishlist only"'
+         WHERE event_type = 'deleted' AND knife_id = ?`,
+      )
+      .run(owned.id)
+    expect(await storage.getKnifeRemovals()).toEqual(removals)
+
+    // The id is free again; its new owner is judged on its own.
+    const again = await storage.createKnife({ ...baseInput, name: 'Later' })
+    expect(again.id).toBe(later.id)
+    await storage.deleteKnife(again.id)
+    expect((await storage.getKnifeRemovals()).map(({ name }) => name)).toEqual([
+      'Steed · V2',
+      'Later',
+    ])
+  })
+
   it('preserves custom fields when importing a snapshot', async () => {
     vault = await createTempVault()
     const storage = new LocalStorage()

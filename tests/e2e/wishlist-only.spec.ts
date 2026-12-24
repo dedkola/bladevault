@@ -72,6 +72,37 @@ test('keeps a planned purchase out of the collection until it is bought', async 
   expect(bought?.specs.pricePaid).toBe('$495')
 })
 
+test('puts back a knife you already own from Bought it, keeping its date', async ({
+  page,
+  request,
+}) => {
+  const { knife } = await seedKnife(request)
+  const read = async () =>
+    (
+      (await (await request.get(`/api/knives/${knife.id}`)).json()) as {
+        knife: { addedAt: string; wishlistOnly: boolean }
+      }
+    ).knife
+  const { addedAt } = await read()
+  const added = await request.post('/api/wishlist', {
+    data: { action: 'add', knifeIds: [knife.id], lane: 'someday' },
+  })
+  expect(added.ok()).toBe(true)
+  expect((await read()).wishlistOnly).toBe(true)
+
+  await page.goto('/wishlist')
+  await page.getByRole('button', { name: /^Mark .*Bugout as bought$/ }).click()
+  await expect(page.getByRole('button', { name: 'Delete knife' })).toHaveCount(
+    0,
+  )
+  await page.getByRole('button', { name: 'Already own it' }).click()
+  await expect(
+    page.getByText('Bugout is back in your collection'),
+  ).toBeVisible()
+
+  expect(await read()).toMatchObject({ addedAt, wishlistOnly: false })
+})
+
 test('lists the wishlist on its own Collection tab, ready for bulk actions', async ({
   page,
   request,

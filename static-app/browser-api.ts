@@ -31,6 +31,7 @@ import {
   type Comparison,
 } from '@/lib/comparisons'
 import { canCarry, parseCarryChange, type CarryEntry } from '@/lib/carry'
+import { toKnifeRemoval } from '@/lib/knife-removals'
 import type { SmartCollection } from '@/lib/smart-collections'
 import {
   buildLatestByKnife,
@@ -227,7 +228,7 @@ function record(type: 'created' | 'updated' | 'deleted', knife: Knife) {
     operationId: crypto.randomUUID(),
     type,
     knifeId: type === 'deleted' ? null : knife.id,
-    subject: knife.name,
+    subject: `${knife.brand} · ${knife.name}`,
     actor: 'You',
     source: 'browser',
     summary: `${type[0].toUpperCase()}${type.slice(1)} ${knife.name}`,
@@ -405,7 +406,13 @@ function handle(request: Request, body: Record<string, unknown>) {
   if (path === '/api/app-lock' && method === 'GET')
     return json({ enabled: false, unlocked: true })
   if (path === '/api/activity' && method === 'GET')
-    return json({ activity: db.activity })
+    return json({
+      activity: db.activity,
+      removals: db.events
+        .filter((event) => event.type === 'deleted')
+        .map(toKnifeRemoval)
+        .reverse(),
+    })
   if (path === '/api/maintenance' && method === 'GET')
     return json({ latest: latestMaintenance(db) })
   if (path === '/api/maintenance/events' && method === 'GET')

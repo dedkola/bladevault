@@ -2,14 +2,14 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { ChevronLeft, ChevronRight, ImageIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ImageIcon, Trash2 } from 'lucide-react'
 import Image from '@/components/vault-image'
 import { formatActivityDayLabel } from '@/lib/activity-format'
 import type { ActivityDay, CollectionStats } from '@/lib/collection-stats'
-import { getImageUrl, type Knife } from '@/lib/data'
+import { getImageUrl, type Knife, type KnifeRemoval } from '@/lib/data'
 import styles from './forge-activity-map.module.css'
 
-type ActivityKind = 'all' | 'added' | 'edited' | 'maintained'
+type ActivityKind = 'all' | 'added' | 'edited' | 'maintained' | 'removed'
 type EventKind = Exclude<ActivityKind, 'all'>
 type Selection = { mode: 'day' | 'month'; key: string }
 
@@ -18,11 +18,13 @@ const KINDS: { value: ActivityKind; label: string }[] = [
   { value: 'added', label: 'Added' },
   { value: 'edited', label: 'Edited' },
   { value: 'maintained', label: 'Maintained' },
+  { value: 'removed', label: 'Removed' },
 ]
 const EVENT_KINDS: { value: EventKind; label: string }[] = [
   { value: 'added', label: 'Added' },
   { value: 'edited', label: 'Edited' },
   { value: 'maintained', label: 'Maintained' },
+  { value: 'removed', label: 'Removed' },
 ]
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 /** Narrowest a month calendar gets before fewer are shown side by side. */
@@ -34,10 +36,13 @@ function countFor(day: ActivityDay, kind: ActivityKind): number {
   if (kind === 'added') return day.addedCount
   if (kind === 'edited') return day.editedCount
   if (kind === 'maintained') return day.maintainedCount
+  if (kind === 'removed') return day.removedCount
   return day.count
 }
 
+/** Knives to list for a day; a removed one has no record left to look up. */
 function idsFor(day: ActivityDay, kind: EventKind): string[] {
+  if (kind === 'removed') return []
   if (kind === 'added') return day.addedKnifeIds
   if (kind === 'edited') return day.editedKnifeIds
   return day.maintainedKnifeIds
@@ -71,8 +76,9 @@ function sumDays(days: ActivityDay[]): Record<EventKind, number> {
       added: sum.added + day.addedCount,
       edited: sum.edited + day.editedCount,
       maintained: sum.maintained + day.maintainedCount,
+      removed: sum.removed + day.removedCount,
     }),
-    { added: 0, edited: 0, maintained: 0 },
+    { added: 0, edited: 0, maintained: 0, removed: 0 },
   )
 }
 
@@ -92,6 +98,21 @@ function Thumb({ knife, size }: { knife: Knife; size: number }) {
         <ImageIcon size={12} aria-hidden="true" />
       )}
     </span>
+  )
+}
+
+/** A deleted knife: the name History kept, with no photo or page to open. */
+function RemovedKnife({ removal }: { removal: KnifeRemoval }) {
+  return (
+    <div className={styles.knife} data-removed>
+      <span className={styles.thumb}>
+        <Trash2 size={14} aria-hidden="true" />
+      </span>
+      <span className={styles.knifeText}>
+        <strong>{removal.name || 'Unnamed knife'}</strong>
+        <span>{removal.brand || 'Maker not recorded'}</span>
+      </span>
+    </div>
   )
 }
 
@@ -243,6 +264,7 @@ export function ForgeActivityMap({
     added: stats.additionsInActivityRange,
     edited: stats.editsInActivityRange,
     maintained: stats.maintainedKnivesInActivityRange,
+    removed: stats.removalsInActivityRange,
   }
   // Quartiles of the active days, so one bulk-edit day does not wash every
   // other day out to the palest shade.
@@ -307,9 +329,17 @@ export function ForgeActivityMap({
         knives: [...ids]
           .map((id) => knivesById.get(id))
           .filter((knife): knife is Knife => Boolean(knife)),
+        removals:
+          item.value === 'removed'
+            ? selectedDays.flatMap((day) => day.removals)
+            : [],
       }
     })
-    .filter((group) => group.knives.length > 0)
+    .map((group) => ({
+      ...group,
+      total: group.knives.length + group.removals.length,
+    }))
+    .filter((group) => group.total > 0)
 
   function selectDay(key: string, focus = false) {
     setSelection({ mode: 'day', key })
@@ -565,6 +595,9 @@ export function ForgeActivityMap({
                       kind === 'all' || kind === 'maintained'
                         ? day.maintainedCount
                         : 0,
+                      kind === 'all' || kind === 'removed'
+                        ? day.removedCount
+                        : 0,
                     )
                     return (
                       <button
@@ -784,16 +817,18 @@ export function ForgeActivityMap({
               const shown = open
                 ? group.knives
                 : group.knives.slice(0, PREVIEW_LIMIT)
+              const shownRemovals = open
+                ? group.removals
+                : group.removals.slice(0, PREVIEW_LIMIT)
               return (
                 <div key={group.value} className={styles.group}>
                   <div className={styles.groupHead} data-kind={group.value}>
                     <i />
                     <span>{group.label}</span>
                     <strong>
-                      {group.knives.length}{' '}
-                      {group.knives.length === 1 ? 'knife' : 'knives'}
+                      {group.total} {group.total === 1 ? 'knife' : 'knives'}
                     </strong>
-                    {group.knives.length > PREVIEW_LIMIT && (
+                    {group.total > PREVIEW_LIMIT && (
                       <button
                         type="button"
                         onClick={() =>
@@ -804,9 +839,7 @@ export function ForgeActivityMap({
                           )
                         }
                       >
-                        {open
-                          ? 'Show fewer'
-                          : `Show all ${group.knives.length}`}
+                        {open ? 'Show fewer' : `Show all ${group.total}`}
                       </button>
                     )}
                   </div>
@@ -823,6 +856,9 @@ export function ForgeActivityMap({
                           <span>{knife.brand || 'Maker not recorded'}</span>
                         </span>
                       </Link>
+                    ))}
+                    {shownRemovals.map((removal) => (
+                      <RemovedKnife key={removal.id} removal={removal} />
                     ))}
                   </div>
                 </div>
