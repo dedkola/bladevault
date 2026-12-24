@@ -410,7 +410,7 @@ function handle(request: Request, body: Record<string, unknown>) {
       activity: db.activity,
       removals: db.events
         .filter((event) => event.type === 'deleted')
-        .map(toKnifeRemoval)
+        .map((event) => toKnifeRemoval(event))
         .reverse(),
     })
   if (path === '/api/maintenance' && method === 'GET')

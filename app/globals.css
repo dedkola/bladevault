@@ -1132,6 +1132,11 @@ html:is(
   overflow-wrap: anywhere;
 }
 
+/* Values kept from a deleted knife: nothing to compare them with. */
+[data-compact-log-changes][data-saved-details] > div {
+  grid-template-columns: 110px minmax(0, 1fr);
+}
+
 [data-compact-log-changes] dt {
   font-weight: 500;
   color: var(--foreground);
@@ -1239,7 +1244,8 @@ html:is(
     font-size: 16px;
   }
 
-  [data-compact-log-changes] > div {
+  [data-compact-log-changes] > div,
+  [data-compact-log-changes][data-saved-details] > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }

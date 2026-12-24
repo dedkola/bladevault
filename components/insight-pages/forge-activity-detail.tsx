@@ -165,7 +165,13 @@ export function ForgeActivityDetail({
   const hours = useMemo(() => {
     const list = Array.from({ length: 24 }, () => 0)
     const start = days[0]?.date.getTime() ?? 0
-    for (const event of [...(events ?? []), ...removals]) {
+    for (const event of [
+      ...(events ?? []),
+      ...removals,
+      ...removals.flatMap(({ activity }) =>
+        activity.filter(({ dateOnly }) => !dateOnly),
+      ),
+    ]) {
       const time = new Date(event.occurredAt)
       if (Number.isNaN(time.getTime()) || time.getTime() < start) continue
       list[time.getHours()] += 1

@@ -584,12 +584,12 @@ button.day:focus-visible {
     box-shadow 0.2s ease,
     transform 0.2s ease;
 }
-.knife:not([data-removed]):hover {
+a.knife:hover {
   border-color: var(--act-accent);
   box-shadow: 0 8px 20px -14px var(--act-glow);
   transform: translateY(-1px);
 }
-/* Nothing to open: the record is gone. */
+/* The record is gone; History has what is left. */
 .knife[data-removed] {
   border-style: dashed;
 }
@@ -747,7 +747,7 @@ button.day:focus-visible {
   .scrubWindow {
     transition: none;
   }
-  .knife:not([data-removed]):hover {
+  a.knife:hover {
     transform: none;
   }
 }

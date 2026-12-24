@@ -63,7 +63,7 @@ import {
   type CareNotificationChanges,
 } from '@/lib/care-notifications'
 import { getLocalDb } from '@/lib/local-db'
-import { toKnifeRemoval } from '@/lib/knife-removals'
+import { buildKnifeRemovals, KNIFE_DELETED_SOURCE } from '@/lib/knife-removals'
 import { clearDockerImageCache } from '@/lib/docker-image-cache'
 import { fetchExternalUrl, validateExternalUrl } from '@/lib/url-validation'
 import {
@@ -341,18 +341,35 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** A History entry's changes; none when a damaged row cannot be read. */
+/** A History entry's changes, without any that are damaged. */
 function readAuditChanges(value: string): AuditLogEventChange[] {
   try {
     const changes: unknown = JSON.parse(value)
-    return Array.isArray(changes) ? changes : []
+    return Array.isArray(changes)
+      ? changes.filter(
+          (change) =>
+            typeof change?.field === 'string' &&
+            typeof change.before === 'string' &&
+            typeof change.after === 'string',
+        )
+      : []
   } catch {
     return []
   }
 }
 
-/** History source of a deleted knife; notes and maintenance have their own. */
-const KNIFE_DELETED_SOURCE = 'Collection detail'
+type AuditLogRow = {
+  id: number
+  operation_id: string
+  event_type: AuditLogEvent['type']
+  knife_id: string | null
+  subject: string
+  actor: string
+  source: string
+  summary: string
+  changes: string
+  occurred_at: string
+}
 
 function formatKnifeSubject(knife: { brand: string; name: string }): string {
   return `${knife.brand} · ${knife.name}`
@@ -449,6 +466,49 @@ function getMaintenanceUpdateChanges(
     if (change.before !== change.after) changes.push(change)
   }
   return changes
+}
+
+/**
+ * The short record History keeps of a deleted knife, so it can still be
+ * recognized: specs, own fields, source link and dates. Photos, screenshots,
+ * the description, notes and prices are not kept.
+ */
+function describeDeletedKnife(
+  knife: Knife,
+  carried: { days: number; last: string | null },
+): AuditLogEventChange[] {
+  const saved = computeUpdateChanges(knife, {
+    ...knife,
+    bladeStyle: '',
+    handleMaterial: '',
+    sourceUrl: '',
+    sold: false,
+    specs: {
+      weight: '',
+      overallLength: '',
+      bladeLength: '',
+      country: '',
+      price: knife.specs.price,
+      pricePaid: knife.specs.pricePaid,
+    },
+    customFields: {},
+  })
+  return [
+    { field: 'Record', before: formatKnifeSubject(knife), after: 'Deleted' },
+    // Tells a dropped plan from a knife that left the collection.
+    ...(knife.wishlistOnly
+      ? [{ field: 'Wishlist only', before: 'true', after: 'Deleted' }]
+      : []),
+    // Before the custom fields, which may use the same name.
+    { field: 'Added', before: knife.addedAt.slice(0, 10), after: '' },
+    ...saved.map((change) => ({ ...change, after: '' })),
+    ...(carried.last
+      ? [
+          { field: 'Days carried', before: String(carried.days), after: '' },
+          { field: 'Last carried', before: carried.last, after: '' },
+        ]
+      : []),
+  ]
 }
 
 function computeUpdateChanges(
@@ -688,49 +748,32 @@ export class LocalStorage implements Storage {
   }
 
   async getKnifeRemovals(): Promise<KnifeRemoval[]> {
-    // Deleting a knife deletes its activity, so removals come from History.
+    // Deleting a knife deletes its activity, but its History stays.
     const rows = getDb()
       .prepare(
-        `SELECT id, event_type, knife_id, subject, source, changes, occurred_at
+        `SELECT id, operation_id, event_type, knife_id, subject, actor, source, summary, changes, occurred_at
          FROM audit_log
-         WHERE (event_type = 'deleted' AND source = ?)
-            OR changes LIKE '%"Wishlist only"%'
-            OR changes LIKE '%"wishlistOnly"%'
+         WHERE knife_id IN (
+           SELECT knife_id FROM audit_log
+           WHERE event_type = 'deleted' AND source = ?
+         )
          ORDER BY id ASC`,
       )
-      .all(KNIFE_DELETED_SOURCE) as Array<{
-      id: number
-      event_type: AuditLogEvent['type']
-      knife_id: string | null
-      subject: string
-      source: string
-      changes: string
-      occurred_at: string
-    }>
-
-    const removals: KnifeRemoval[] = []
-    // Dropping a planned purchase takes nothing out of the collection.
-    const planned = new Set<string>()
-    for (const row of rows) {
-      const id = row.knife_id ?? ''
-      const change = readAuditChanges(row.changes).find(
-        ({ field }) => field === 'Wishlist only' || field === 'wishlistOnly',
-      )
-      if (row.event_type === 'deleted' && row.source === KNIFE_DELETED_SOURCE) {
-        if (!planned.has(id) && change?.before !== 'true')
-          removals.push(
-            toKnifeRemoval({
-              id: row.id,
-              subject: row.subject,
-              occurredAt: row.occurred_at,
-            }),
-          )
-        // A new knife may take the id over.
-        planned.delete(id)
-      } else if (change?.after === 'true') planned.add(id)
-      else if (change) planned.delete(id)
-    }
-    return removals
+      .all(KNIFE_DELETED_SOURCE) as AuditLogRow[]
+    return buildKnifeRemovals(
+      rows.map((row) => ({
+        id: row.id,
+        operationId: row.operation_id,
+        type: row.event_type,
+        knifeId: row.knife_id,
+        subject: row.subject,
+        actor: row.actor,
+        source: row.source,
+        summary: row.summary,
+        changes: readAuditChanges(row.changes),
+        occurredAt: row.occurred_at,
+      })),
+    )
   }
 
   async getMaintenanceLatest(): Promise<MaintenanceLatestEntry[]> {
@@ -849,18 +892,7 @@ export class LocalStorage implements Storage {
          FROM audit_log
          ORDER BY occurred_at DESC, id DESC`,
       )
-      .all() as Array<{
-      id: number
-      operation_id: string
-      event_type: AuditLogEvent['type']
-      knife_id: string | null
-      subject: string
-      actor: string
-      source: string
-      summary: string
-      changes: string
-      occurred_at: string
-    }>
+      .all() as AuditLogRow[]
 
     return rows.map((row) => ({
       id: row.id,
@@ -1660,6 +1692,12 @@ export class LocalStorage implements Storage {
       const occurredAt = new Date().toISOString()
       const database = getDb()
       const remove = database.transaction(() => {
+        const carried = database
+          .prepare(
+            `SELECT COUNT(*) AS days, MAX(day) AS last
+             FROM carry_days WHERE knife_id = ?`,
+          )
+          .get(id) as { days: number; last: string | null }
         recordAuditEvent(database, {
           operationId: generateOperationId(),
           type: 'deleted',
@@ -1668,17 +1706,7 @@ export class LocalStorage implements Storage {
           actor: 'You',
           source: KNIFE_DELETED_SOURCE,
           summary: 'Removed the record from the collection.',
-          changes: [
-            {
-              field: 'Record',
-              before: formatKnifeSubject(knife),
-              after: 'Deleted',
-            },
-            // Tells a dropped plan from a knife that left the collection.
-            ...(knife.wishlistOnly
-              ? [{ field: 'Wishlist only', before: 'true', after: 'Deleted' }]
-              : []),
-          ],
+          changes: describeDeletedKnife(knife, carried),
           occurredAt,
         })
         database
@@ -1714,7 +1742,8 @@ export class LocalStorage implements Storage {
             .run(image)
         database.prepare('DELETE FROM knives WHERE id = ?').run(id)
       })
-      remove()
+      // It reads before it writes, so take the write lock up front.
+      remove.immediate()
 
       try {
         const dir = resolveLocalImageDirectory(id)

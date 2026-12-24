@@ -17,7 +17,14 @@ import {
 import { readJsonResponse } from '@/lib/api-response'
 import { getHourCycle } from '@/lib/time-format'
 import { createCollectionStats } from '@/lib/collection-stats'
+import { knifeRemovalHref } from '@/lib/knife-removals'
 import type { KnifeActivityEvent, KnifeRemoval } from '@/lib/data'
+
+const EVENT_LABELS: Record<KnifeActivityEvent['type'], string> = {
+  created: 'Added',
+  updated: 'Edited',
+  maintained: 'Maintained',
+}
 
 export function ActivityDetail() {
   const { ownedKnives: knives, themeStyle, timeFormat } = useKnives(),
@@ -80,7 +87,7 @@ export function ActivityDetail() {
         : undefined,
     [recordedActivity, byId],
   )
-  // Recorded events and removals as one list, newest first.
+  // Everything recorded, deleted knives included, newest first.
   const history = useMemo(
     () =>
       events
@@ -90,20 +97,33 @@ export function ActivityDetail() {
               occurredAt: event.occurredAt,
               knife: byId.get(event.knifeId)!,
               href: `/collection/${encodeURIComponent(event.knifeId)}`,
-              label:
-                event.type === 'created'
-                  ? 'Added'
-                  : event.type === 'updated'
-                    ? 'Edited'
-                    : 'Maintained',
+              label: EVENT_LABELS[event.type],
+              gone: false,
+              dateOnly: false,
             })),
-            ...removals.map((removal) => ({
-              key: `removed-${removal.id}`,
-              occurredAt: removal.occurredAt,
-              knife: removal,
-              href: null,
-              label: 'Removed',
-            })),
+            ...removals.flatMap((removal) => {
+              const href = knifeRemovalHref(removal)
+              return [
+                {
+                  key: `removed-${removal.id}`,
+                  occurredAt: removal.occurredAt,
+                  knife: removal,
+                  href,
+                  label: 'Removed',
+                  gone: false,
+                  dateOnly: false,
+                },
+                ...removal.activity.map((event, index) => ({
+                  key: `removed-${removal.id}-${index}`,
+                  occurredAt: event.occurredAt,
+                  knife: removal,
+                  href,
+                  label: EVENT_LABELS[event.type],
+                  gone: true,
+                  dateOnly: event.dateOnly ?? false,
+                })),
+              ]
+            }),
           ].sort(
             (a, b) =>
               new Date(b.occurredAt).getTime() -
@@ -184,7 +204,7 @@ export function ActivityDetail() {
                 <div className="id-activity-day" key={day.dateKey}>
                   <button
                     type="button"
-                    // A day with only removals has no records to open.
+                    // A day with only deleted knives has no records to open.
                     disabled={!day.knifeIds.length}
                     onClick={() =>
                       setSelection({
@@ -250,10 +270,14 @@ export function ActivityDetail() {
                     )}
                     <p>
                       <time dateTime={entry.occurredAt}>
-                        {new Date(entry.occurredAt).toLocaleString(undefined, {
-                          hourCycle: getHourCycle(timeFormat),
-                        })}
+                        {entry.dateOnly
+                          ? new Date(entry.occurredAt).toLocaleDateString()
+                          : new Date(entry.occurredAt).toLocaleString(
+                              undefined,
+                              { hourCycle: getHourCycle(timeFormat) },
+                            )}
                       </time>
+                      {entry.gone && ' · Removed since'}
                     </p>
                   </div>
                 )

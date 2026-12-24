@@ -51,7 +51,7 @@ At the bottom right of the edit form, click **Save Changes**:
 
 To keep the knife's details and history after selling it, open **Edit**, enable **Sold** under **Ownership**, and save. Clear **Sold** and save again if you need to reverse the status.
 
-To remove a record, return to its detail view, click **Delete**, and confirm. Deletion cannot be undone from the app. [Download a backup](back-up-and-restore-your-vault.md) first if you may need the record later.
+To remove a record, return to its detail view, click **Delete**, and confirm. Deletion cannot be undone from the app; [History](review-collection-activity.md#inspect-what-changed) keeps only a short description of the knife. [Download a backup](back-up-and-restore-your-vault.md) first if you may need the record later.
 
 ## Related
 

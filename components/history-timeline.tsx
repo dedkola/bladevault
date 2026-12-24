@@ -16,6 +16,8 @@ import Image from '@/components/vault-image'
 import { LogEventDetails } from '@/components/log-event-details'
 import {
   getImageUrl,
+  isMaintenanceEvent,
+  isNoteEvent,
   maintenanceTypeName,
   type AuditLogEvent,
   type AuditLogEventChange,
@@ -24,6 +26,7 @@ import {
 import { formatKnifeCount } from '@/lib/knife-count'
 import { formatKnifeName, type TimelineEntry } from '@/lib/timeline'
 import type { YearRecap } from '@/lib/timeline-stats'
+import { savedKnifeDetails } from '@/lib/knife-removals'
 import styles from './history-timeline.module.css'
 
 export type ViewEvent = AuditLogEvent & {
@@ -79,17 +82,6 @@ const CHANGE_PREVIEW = 3
 const VALUE_PREVIEW = 70
 const NEW_BRANDS_SHOWN = 5
 const number = new Intl.NumberFormat('en-US')
-
-export function isMaintenanceEvent(event: AuditLogEvent): boolean {
-  return (
-    event.source === 'Maintenance' ||
-    event.source === 'MCP / add_maintenance_event'
-  )
-}
-
-export function isNoteEvent(event: AuditLogEvent): boolean {
-  return event.source === 'Notes'
-}
 
 export function eventKind(event: AuditLogEvent): EntryKind {
   if (isNoteEvent(event)) return 'note'
@@ -149,11 +141,20 @@ function isUnset(value: string) {
   return !value.trim() || value === 'Not logged'
 }
 
-function ChangePreview({ change }: { change: AuditLogEventChange }) {
+function ChangePreview({
+  change,
+  saved,
+}: {
+  change: AuditLogEventChange
+  /** Kept from a deleted knife, so it is a value and not a change. */
+  saved: boolean
+}) {
   return (
     <li>
       <span className={styles.changeField}>{change.field}</span>
-      {isUnset(change.before) ? (
+      {saved ? (
+        <span>{clip(change.before)}</span>
+      ) : isUnset(change.before) ? (
         <span>{isUnset(change.after) ? '—' : clip(change.after)}</span>
       ) : isUnset(change.after) ? (
         <span>
@@ -241,8 +242,10 @@ function EventCard({
   const knifeHref = knife ? `/collection/${encodeURIComponent(knife.id)}` : null
   const gone = !knivesLoading && Boolean(event.knifeId) && !knife
   const detailId = `log-detail-${event.id}`
-  const previews = event.changes.slice(0, CHANGE_PREVIEW)
-  const moreChanges = event.changes.length - previews.length
+  const saved = savedKnifeDetails(event)
+  const changes = saved.length ? saved : event.changes
+  const previews = changes.slice(0, CHANGE_PREVIEW)
+  const moreChanges = changes.length - previews.length
 
   return (
     <li className={styles.item} data-kind={kind}>
@@ -302,16 +305,24 @@ function EventCard({
               </div>
             </div>
             {previews.length > 0 && (
-              <ul className={styles.changes} aria-label="Changes">
+              <ul
+                className={styles.changes}
+                aria-label={saved.length ? 'Saved details' : 'Changes'}
+              >
                 {previews.map((change, index) => (
                   <ChangePreview
                     key={`${change.field}-${index}`}
                     change={change}
+                    saved={saved.length > 0}
                   />
                 ))}
                 {moreChanges > 0 && (
                   <li className={styles.moreChanges}>
-                    +{plural(moreChanges, 'more change')}
+                    +
+                    {plural(
+                      moreChanges,
+                      saved.length ? 'more detail' : 'more change',
+                    )}
                   </li>
                 )}
               </ul>
