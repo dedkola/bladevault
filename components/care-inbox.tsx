@@ -8,6 +8,8 @@ import { Menu } from '@base-ui/react/menu'
 import {
   Bell,
   BellOff,
+  CalendarCheck,
+  CalendarPlus,
   Check,
   ChevronDown,
   CloudAlert,
@@ -38,7 +40,9 @@ import {
   useCareInbox,
   type InboxPopup,
 } from '@/components/providers/care-inbox-provider'
+import { useCarry } from '@/components/providers/carry-provider'
 import { careToneDotClass, careToneTextClass } from '@/components/care-badge'
+import { CarryAnswer, CarryQuestion } from '@/components/carry/carry-question'
 import { AchievementBadge } from '@/components/achievement-badge'
 import {
   attentionItemHref,
@@ -48,6 +52,7 @@ import {
   ACHIEVEMENTS_HREF,
   achievementIdFromMessageKey,
 } from '@/lib/achievements/messages'
+import { formatCarryDay } from '@/lib/carry'
 import { getImageUrl, type Knife } from '@/lib/data'
 import {
   CARE_SNOOZE_OPTIONS,
@@ -615,6 +620,7 @@ const SYSTEM_MESSAGE_HREF: Record<SystemMessage['kind'], string> = {
   achievement: ACHIEVEMENTS_HREF,
   'price-advice': '/price-drops',
   'price-question': '/price-drops',
+  'carry-question': '/inbox',
 }
 
 const knifeMarketHref = (knifeId: string) =>
@@ -701,6 +707,7 @@ function questionAnswers(
 
 function systemMessageDetail(message: SystemMessage, now: Date): string {
   const when = `${formatWhen(message.occurredAt, now)}, ${formatTime(message.occurredAt)}`
+  if (message.kind === 'carry-question') return `Carry log · ${when}`
   const repeats =
     message.occurrences > 1
       ? `Happened ${plural(message.occurrences, 'time')}, last ${when.toLowerCase()}`
@@ -778,6 +785,22 @@ function SystemMessageIcon({
       </span>
     )
   }
+  if (message.kind === 'carry-question') {
+    const Icon = open ? CalendarPlus : CalendarCheck
+    return (
+      <span
+        className={cn(
+          'grid shrink-0 place-items-center rounded-lg border border-[var(--bladevault-line)]/70 bg-muted/30',
+          size === 'sm' ? 'size-9' : 'size-11',
+          open
+            ? 'text-[var(--bladevault-olive)] dark:text-[var(--bladevault-gold)]'
+            : 'text-muted-foreground',
+        )}
+      >
+        <Icon className={size === 'sm' ? 'size-4' : 'size-5'} />
+      </span>
+    )
+  }
   if (SUCCESS_MESSAGE_KINDS.has(message.kind)) {
     const Icon = message.kind === 'restore-success' ? CloudDownload : CloudCheck
     return (
@@ -845,6 +868,14 @@ function SystemMessageRow({
   const unread = isSystemMessageUnread(message)
   const ids = [message.id]
   const backingUp = cloudBackupJob.status === 'running'
+  // A carry question's key is the day it asks about.
+  const carryDay = message.kind === 'carry-question' ? message.key : null
+  const { today } = useCarry()
+  // Past midnight the question on screen is about yesterday, so it says so.
+  const title =
+    carryDay && today && carryDay !== today
+      ? `What did you carry on ${formatCarryDay(carryDay)}?`
+      : message.title
   // Needs attention opens on the first listed store link, not the page top.
   const [attentionHref, setAttentionHref] = useState(
     SYSTEM_MESSAGE_HREF['price-attention'],
@@ -878,11 +909,12 @@ function SystemMessageRow({
             onNavigate?.()
           }}
           className={cn(
-            'block truncate text-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'block text-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            !carryDay && 'truncate',
             unread ? 'font-semibold' : 'font-medium',
           )}
         >
-          {message.title}
+          {title}
           {unread && <span className="sr-only"> (unread)</span>}
         </Link>
         <p
@@ -892,25 +924,40 @@ function SystemMessageRow({
               ? 'text-muted-foreground'
               : AI_MESSAGE_KINDS.has(message.kind) ||
                   SUCCESS_MESSAGE_KINDS.has(message.kind) ||
-                  message.kind === 'achievement'
+                  message.kind === 'achievement' ||
+                  message.kind === 'carry-question'
                 ? 'text-foreground/80'
                 : 'text-red-600 dark:text-red-400',
             compact && 'truncate',
           )}
         >
-          <SystemMessageText
-            message={message}
-            linked={!compact}
-            onOpen={() => {
-              markRead()
-              onNavigate?.()
-            }}
-          />
+          {carryDay && box === 'done' ? (
+            <CarryAnswer
+              day={carryDay}
+              skipped={Boolean(message.dismissedAt)}
+            />
+          ) : (
+            <SystemMessageText
+              message={message}
+              linked={!compact}
+              onOpen={() => {
+                markRead()
+                onNavigate?.()
+              }}
+            />
+          )}
         </p>
         {!compact && (
           <p className="mt-0.5 text-xs text-muted-foreground">
             {systemMessageDetail(message, now)}
           </p>
+        )}
+        {carryDay && box === 'open' && (
+          <CarryQuestion
+            day={carryDay}
+            compact={compact}
+            onSkip={() => onAction({ action: 'dismiss', ids })}
+          />
         )}
         {!compact && box === 'open' && message.kind === 'price-attention' && (
           <PriceAttentionPanel
@@ -923,7 +970,7 @@ function SystemMessageRow({
             }
           />
         )}
-        {!compact && (
+        {!compact && !(carryDay && box === 'open') && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {box === 'open' && message.kind === 'backup-failed' && (
               <>
@@ -1667,7 +1714,9 @@ function InboxPopupCard({
     >
       <div className="flex items-center justify-between px-3 pt-2 text-[11px] text-muted-foreground">
         <span className="font-semibold uppercase tracking-[0.08em]">
-          {POPUP_LABEL[popup.type]}
+          {popup.type === 'system' && popup.row.kind === 'carry-question'
+            ? 'Carry log'
+            : POPUP_LABEL[popup.type]}
         </span>
         <span>{formatPopupAge(popupTime(popup), now)}</span>
       </div>
@@ -1807,7 +1856,7 @@ const EMPTY_TEXT: Record<InboxFilter, Record<CareNotificationBox, string>> = {
     done: 'Resolved and dismissed price messages show up here for 90 days.',
   },
   system: {
-    open: 'No problems. Failed backups and other app events show up here.',
+    open: 'No problems. Failed backups, the daily carry question and other app events show up here.',
     snoozed: 'System messages can’t be snoozed.',
     done: 'Resolved and dismissed system messages show up here for 90 days.',
   },
@@ -1825,7 +1874,7 @@ const FOOTNOTE: Record<InboxFilter, string> = {
   prices:
     'A message arrives when a monitored store changes a price or its stock. A later change the other way closes it. Choose which changes notify in Settings → Notifications, and set a target price or mute a knife in its Price monitoring editor.',
   system:
-    'A failed cloud backup stays here until a later backup works. Successful backups only show a short notice.',
+    'A failed cloud backup stays here until a later backup works. Successful backups only show a short notice. The carry question comes once a day; turn it off in Settings → Notifications.',
   achievements:
     'Each unlocked achievement leaves a note here. Badges stay unlocked when you dismiss the note. Turn the notes off in Settings → Notifications, or achievements off in Settings → Achievements.',
 }

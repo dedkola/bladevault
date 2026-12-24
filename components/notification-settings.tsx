@@ -67,7 +67,8 @@ const POPUP_KIND_OPTIONS: ReadonlyArray<{
   {
     key: 'system',
     label: 'System messages',
-    description: 'Failed backups and notes from the AI price supervisor.',
+    description:
+      'Failed backups, notes from the AI price supervisor and the daily carry question.',
   },
 ]
 
@@ -103,6 +104,9 @@ export function NotificationSettings({
   popupNotifications,
   popupNotificationsDisabled,
   onPopupNotificationsChange,
+  carryQuestion,
+  carryQuestionDisabled,
+  onCarryQuestionChange,
 }: {
   priceMonitoring: PriceMonitoringSettings
   priceDisabled?: boolean
@@ -119,6 +123,9 @@ export function NotificationSettings({
   popupNotifications: PopupNotificationSettings
   popupNotificationsDisabled?: boolean
   onPopupNotificationsChange: (next: PopupNotificationSettings) => void
+  carryQuestion: boolean
+  carryQuestionDisabled?: boolean
+  onCarryQuestionChange: (next: boolean) => void
 }) {
   // The static web app has no server: no AI digest or Inbox system messages.
   const [serverRuntime] = useState(hasServerRuntime)
@@ -329,6 +336,23 @@ export function NotificationSettings({
           />
         </SettingsRow>
       </SettingsSection>
+
+      {serverRuntime ? (
+        <SettingsSection title="Carry log">
+          <SettingsRow
+            inline
+            label="Ask what I’m carrying"
+            description="Once a day, when you first open BladeVault or come back to it, the Inbox asks which knife you carry and offers the ones from the last 30 days. No question comes on a day you already logged."
+          >
+            <SettingsSwitch
+              aria-label="Ask every day which knife I carry"
+              checked={carryQuestion}
+              disabled={carryQuestionDisabled}
+              onCheckedChange={onCarryQuestionChange}
+            />
+          </SettingsRow>
+        </SettingsSection>
+      ) : null}
 
       <SettingsSection title="System notifications">
         <DesktopNotificationSettings />

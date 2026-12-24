@@ -1429,6 +1429,8 @@ export type AppSettings = {
   achievements: AchievementSettings
   backupNotifications: BackupNotificationSettings
   popupNotifications: PopupNotificationSettings
+  /** Ask in the Inbox once a day which knife is carried. */
+  carryQuestion: boolean
   /** Width in px of the info panel beside the knife gallery; null = default. */
   knifeDetailPanelWidth: number | null
 }
@@ -1457,6 +1459,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   achievements: DEFAULT_ACHIEVEMENTS,
   backupNotifications: DEFAULT_BACKUP_NOTIFICATIONS,
   popupNotifications: DEFAULT_POPUP_NOTIFICATIONS,
+  carryQuestion: true,
   knifeDetailPanelWidth: null,
 }
 

@@ -40,6 +40,7 @@ import {
   type PriceNotificationView,
 } from '@/lib/price-monitor/notifications'
 import { announcePriceDataUpdated } from '@/lib/market-status'
+import { canCarry } from '@/lib/carry'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import {
   collectPopupCandidates,
@@ -54,9 +55,11 @@ import {
   type AppSettings,
   type PopupNotificationSettings,
 } from '@/lib/settings-shared'
+import { useCarryQuestionDay } from '@/lib/use-carry-question-day'
 import type { MaintenanceEventInput } from '@/lib/data'
 import type { CareTrack } from '@/lib/settings-shared'
 import { useCare } from '@/components/providers/care-provider'
+import { useCarry } from '@/components/providers/carry-provider'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useAchievements } from '@/components/providers/achievements-provider'
 
@@ -132,8 +135,9 @@ async function requestInbox(init: RequestInit): Promise<CareNotification[]> {
 
 async function requestSystemMessages(
   init: RequestInit = {},
+  path = '/api/system-messages',
 ): Promise<SystemMessage[]> {
-  const response = await fetch('/api/system-messages', {
+  const response = await fetch(path, {
     cache: 'no-store',
     ...init,
     headers: { 'Content-Type': 'application/json', ...init.headers },
@@ -168,6 +172,8 @@ async function requestPriceNotifications(
 
 /** Price checks run in the background; poll while the window is visible. */
 const PRICE_POLL_MS = 5 * 60_000
+/** A carry question the vault was too busy to save is tried again. */
+const CARRY_QUESTION_RETRY_MS = 60_000
 
 export function CareInboxProvider({ children }: { children: React.ReactNode }) {
   const { reminders, statusById, isLoading: careLoading } = useCare()
@@ -176,9 +182,12 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
   const [hasSynced, setHasSynced] = useState(false)
   const [now, setNow] = useState(() => new Date())
   const notificationsRef = useRef(notifications)
-  const { cloudBackupJob } = useKnives()
+  const { cloudBackupJob, ownedKnives } = useKnives()
   const [systemMessages, setSystemMessages] = useState<SystemMessage[]>([])
   const systemMessagesRef = useRef(systemMessages)
+  // Counts finished changes to system messages. A list requested before one
+  // finished may miss it, so it is requested again.
+  const systemWritesRef = useRef(0)
   const [pricesAvailable] = useState(hasServerRuntime)
   // The browser version has no system messages, so no Achievements tab.
   const achievementsAvailable =
@@ -190,6 +199,7 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
   // Pop-ups: settings, the types loaded at least once, and the queue.
   const [popupSettings, setPopupSettings] =
     useState<PopupNotificationSettings | null>(null)
+  const [carryQuestion, setCarryQuestion] = useState<boolean | null>(null)
   const [loadedTypes, setLoadedTypes] = useState<ReadonlySet<InboxPopupType>>(
     () => new Set(),
   )
@@ -250,9 +260,12 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
     if (!backupSettled) return
     let cancelled = false
     const load = async () => {
+      const writesBefore = systemWritesRef.current
       try {
         const next = await requestSystemMessages()
-        if (!cancelled) {
+        if (cancelled) return
+        if (systemWritesRef.current !== writesBefore) void load()
+        else {
           setSystemMessages(next)
           markLoaded('system')
         }
@@ -295,7 +308,8 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
     }
   }, [careLoading, enabled, statusById, markLoaded])
 
-  // Pop-up settings come from the server once, then from Settings saves.
+  // Pop-up and carry question settings come from the server once, then from
+  // Settings saves.
   useEffect(() => {
     let cancelled = false
     const load = async () => {
@@ -310,6 +324,7 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
               data.settings?.popupNotifications,
             ),
           )
+          setCarryQuestion(data.settings?.carryQuestion !== false)
         }
       } catch {
         // No pop-ups until a settings change or reload retries.
@@ -322,6 +337,8 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
           normalizePopupNotificationSettings(detail.popupNotifications),
         )
       }
+      if (typeof detail?.carryQuestion === 'boolean')
+        setCarryQuestion(detail.carryQuestion)
     }
     void load()
     window.addEventListener(SETTINGS_UPDATED_EVENT, onSettings)
@@ -372,6 +389,57 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
     now,
   ])
 
+  // The daily carry question. The server creates, closes and removes it, but
+  // only this window knows the collector's day. It waits for the first load of
+  // system messages: that load never pops up, and today's question should.
+  const questionDay = useCarryQuestionDay()
+  const carry = useCarry()
+  const carriesKnives = ownedKnives.some(canCarry)
+  const questionAnswered = carry.entries.some(({ day }) => day === questionDay)
+  const [questionRetry, setQuestionRetry] = useState(0)
+  const questionReady =
+    pricesAvailable &&
+    carry.status === 'ready' &&
+    popupSettings !== null &&
+    // Switched off, the sync still removes an open question.
+    (carryQuestion === false || (carryQuestion && carriesKnives)) &&
+    loadedTypes.has('system')
+  useEffect(() => {
+    if (!questionReady || !questionDay) return
+    let cancelled = false
+    let retry: number | undefined
+    const sync = async () => {
+      const writesBefore = systemWritesRef.current
+      try {
+        let next = await requestSystemMessages(
+          { method: 'POST', body: JSON.stringify({ day: questionDay }) },
+          '/api/carry/question',
+        )
+        const overlapped = systemWritesRef.current !== writesBefore
+        systemWritesRef.current += 1
+        if (overlapped) next = await requestSystemMessages()
+        if (!cancelled) setSystemMessages(next)
+      } catch {
+        if (cancelled) return
+        retry = window.setTimeout(
+          () => setQuestionRetry((count) => count + 1),
+          CARRY_QUESTION_RETRY_MS,
+        )
+      }
+    }
+    void sync()
+    return () => {
+      cancelled = true
+      window.clearTimeout(retry)
+    }
+  }, [
+    questionReady,
+    questionDay,
+    questionAnswered,
+    carryQuestion,
+    questionRetry,
+  ])
+
   const dismissPopup = useCallback((key: string) => {
     setPopupQueue((queue) => queue.filter((popup) => popup.key !== key))
   }, [])
@@ -411,6 +479,7 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
 
   const actSystem = useCallback(async (action: SystemMessageAction) => {
     const previous = systemMessagesRef.current
+    const writesBefore = systemWritesRef.current
     setSystemMessages(
       mergeSystemMessageChanges(previous, {
         create: [],
@@ -419,18 +488,23 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
       }),
     )
     try {
-      setSystemMessages(
-        await requestSystemMessages({
-          method: 'PATCH',
-          body: JSON.stringify(action),
-        }),
-      )
+      const next = await requestSystemMessages({
+        method: 'PATCH',
+        body: JSON.stringify(action),
+      })
+      const overlapped = systemWritesRef.current !== writesBefore
+      systemWritesRef.current += 1
+      setSystemMessages(overlapped ? await requestSystemMessages() : next)
       // An answered AI question may have set a target or started a watch.
       if (action.action === 'answer') announcePriceDataUpdated()
     } catch (error) {
       setSystemMessages(previous)
-      // A question that no longer applies is closed on the server.
-      if (action.action === 'answer')
+      // A question that no longer applies is closed on the server, and the
+      // list from before may miss a change that finished meanwhile.
+      if (
+        action.action === 'answer' ||
+        systemWritesRef.current !== writesBefore
+      )
         requestSystemMessages()
           .then(setSystemMessages)
           .catch(() => {})

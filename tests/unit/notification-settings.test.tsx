@@ -45,6 +45,7 @@ function renderSettings({
     onAchievementsChange: vi.fn(),
     onBackupNotificationsChange: vi.fn(),
     onPopupNotificationsChange: vi.fn(),
+    onCarryQuestionChange: vi.fn(),
   }
   render(
     <NotificationSettings
@@ -53,6 +54,7 @@ function renderSettings({
       achievements={achievements}
       backupNotifications={DEFAULT_BACKUP_NOTIFICATIONS}
       popupNotifications={popups}
+      carryQuestion
       {...handlers}
     />,
   )

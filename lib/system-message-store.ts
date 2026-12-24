@@ -5,6 +5,7 @@ import {
   applySystemMessageAction,
   isSystemMessageKind,
   mergeSystemMessageChanges,
+  planCarryQuestion,
   planSystemMessageReport,
   planSystemMessageResolve,
   type SystemMessage,
@@ -231,6 +232,24 @@ export async function refreshSystemMessage(
       .map((row) => ({ ...row, ...patch, updatedAt: nowIso })),
     deleteIds: [],
   }))
+}
+
+/** Asks, closes or removes the daily carry question; see planCarryQuestion. */
+export async function syncCarryQuestion(
+  day: string,
+  enabled: boolean,
+  now: Date = new Date(),
+): Promise<SystemMessage[]> {
+  const logged = getLocalDb().prepare(
+    'SELECT 1 FROM carry_days WHERE day = ? LIMIT 1',
+  )
+  return writePlanned((existing) =>
+    planCarryQuestion(
+      existing,
+      { day, enabled, carried: logged.get(day) !== undefined },
+      now,
+    ),
+  )
 }
 
 export async function updateSystemMessages(

@@ -38,6 +38,8 @@ The matching records explain the count or distribution you selected. Missing val
 
 Open a knife and select **Carry today**. The button changes to **Carrying today**; select it again to undo. The arrow beside it opens a calendar where you can add or remove any past day. You can carry several knives on one day, and each counts once. Sold knives and knives that are only on your Wishlist don't have the button.
 
+Once a day the Inbox also asks what you carry, so you can log it with one tap. See [What are you carrying today?](inbox-and-notifications.md#what-are-you-carrying-today).
+
 The knife's **Identity** details show how many times you carried it and when you last did. In [Studio](studio.md), **Knife of the day** has the same button.
 
 **Carry log** on Insights gives every carried knife its own lane, most recently carried first:

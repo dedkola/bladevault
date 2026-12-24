@@ -136,6 +136,27 @@ export function buildCarryLanes<T extends Pick<Knife, 'id'>>(
     )
 }
 
+/** How far back the daily carry question looks for knives to offer. */
+export const CARRY_QUESTION_DAYS = 30
+
+/**
+ * Knives the daily carry question offers for `day`: everything carried in the
+ * days before it, most recent first, so yesterday's knife leads.
+ */
+export function recentCarryLanes<
+  T extends Pick<Knife, 'id' | 'sold'> & { wishlistOnly?: boolean },
+>(
+  knives: readonly T[],
+  entries: readonly CarryEntry[],
+  day: string,
+): CarryLane<T>[] {
+  const from = shiftCarryDay(day, -CARRY_QUESTION_DAYS)
+  return buildCarryLanes(
+    knives.filter(canCarry),
+    entries.filter((entry) => entry.day >= from && entry.day < day),
+  )
+}
+
 /** "Dec 5" for a carry day. */
 export function formatCarryDay(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {

@@ -19,6 +19,8 @@ export type SystemMessageKind =
   | 'price-advice'
   /** A yes/no question from the AI price supervisor about one knife. */
   | 'price-question'
+  /** Asks what the collector carries today; keyed by the day, one at a time. */
+  | 'carry-question'
 export type SystemMessageBox = 'open' | 'done'
 
 export type PriceAdviceTopic = 'deal' | 'restock' | 'watch'
@@ -136,6 +138,7 @@ export const SYSTEM_MESSAGE_KINDS: readonly SystemMessageKind[] = [
   'achievement',
   'price-advice',
   'price-question',
+  'carry-question',
 ]
 export const SYSTEM_MESSAGE_RETENTION_DAYS = 90
 
@@ -440,6 +443,72 @@ export function planSystemMessageResolve(
       .map((row) => ({ ...row, resolvedAt: nowIso, updatedAt: nowIso })),
     deleteIds: expiredSystemMessageIds(existing, now),
   }
+}
+
+/**
+ * Keeps one carry question, for `day`: earlier days' questions are deleted,
+ * and a day is asked about once, unless a knife is already logged for it.
+ * Logging a knife closes the question. Switched off, no open question stays;
+ * today's answered one does, so switching back on does not ask again.
+ */
+export function planCarryQuestion(
+  existing: readonly SystemMessage[],
+  {
+    day,
+    enabled,
+    carried,
+  }: { day: string; enabled: boolean; carried: boolean },
+  now: Date,
+): SystemMessageChanges {
+  const nowIso = now.toISOString()
+  const questions = existing.filter((row) => row.kind === 'carry-question')
+  const outdated = questions.filter(
+    (row) =>
+      (row.key ?? '') < day ||
+      (!enabled && getSystemMessageBox(row) === 'open'),
+  )
+  const changes: SystemMessageChanges = {
+    create: [],
+    update: [],
+    deleteIds: [
+      ...new Set([
+        ...expiredSystemMessageIds(existing, now),
+        ...outdated.map((row) => row.id),
+      ]),
+    ],
+  }
+  if (!enabled) return changes
+  const current = questions.find((row) => row.key === day)
+  if (current) {
+    if (carried && !current.resolvedAt)
+      changes.update.push({
+        ...current,
+        readAt: current.readAt ?? nowIso,
+        dismissedAt: null,
+        resolvedAt: nowIso,
+        updatedAt: nowIso,
+      })
+    return changes
+  }
+  // A device in an earlier time zone must not bring back an older day.
+  const newer = questions.some((row) => (row.key ?? '') > day)
+  if (carried || newer) return changes
+  changes.create.push({
+    kind: 'carry-question',
+    key: day,
+    title: 'What are you carrying today?',
+    detail: 'Pick a knife to add it to your carry log.',
+    occurrences: 1,
+    occurredAt: nowIso,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    readAt: null,
+    dismissedAt: null,
+    resolvedAt: null,
+    payload: null,
+    answer: null,
+  })
+  return changes
 }
 
 /** Returns the messages an inbox action changes, already updated. */

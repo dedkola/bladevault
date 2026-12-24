@@ -55,6 +55,7 @@ What reaches the Inbox, pop-ups, and system notifications.
 
 | Section                     | Options and defaults                                                                                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Carry log**               | **Ask what I'm carrying** on.                                                                                                                                 |
 | **In-app pop-ups**          | **Show pop-up notifications** on; pop-ups for **Prices and stock**, **Care reminders**, and **System messages** on.                                           |
 | **Price drops & stock**     | **Price drops** on, **Price increases** off, **Out of stock** off, **Back in stock** on, **Minimum change** 5%, **Daily summary in the Inbox** on (needs AI). |
 | **Knives off the Wishlist** | **Notify only about a super sale** at 50% below regular price (20–90).                                                                                        |
