@@ -44,6 +44,7 @@ See [Back up and restore your vault](../guides/back-up-and-restore-your-vault.md
 | **Measurement units**        | Imperial                     | Imperial (in, oz), Metric (mm, g), or Both.                                              |
 | **Time format**              | 12-hour                      | 12-hour or 24-hour.                                                                      |
 | **Keep pinned knives first** | On                           | Pinned knives lead Insights, Collection, and Compare.                                    |
+| **Notifications**            | Inbox + pop-up               | **Inbox + pop-up** or **Inbox only**, which also hides achievement celebrations.         |
 | **Card fields**              | Blade style, handle material | The details shown on collection cards, including **Care status** and **Market price**.   |
 | **Pinned item fields**       | Steel, blade length          | The details under pinned knives in the sidebar.                                          |
 
@@ -56,7 +57,7 @@ What reaches the Inbox, pop-ups, and system notifications.
 | Section                     | Options and defaults                                                                                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Carry log**               | **Ask what I'm carrying** on.                                                                                                                                 |
-| **In-app pop-ups**          | **Show pop-up notifications** on; pop-ups for **Prices and stock**, **Care reminders**, and **System messages** on.                                           |
+| **In-app pop-ups**          | Pop-ups for **Prices and stock**, **Care reminders**, and **System messages** on.                                                                             |
 | **Price drops & stock**     | **Price drops** on, **Price increases** off, **Out of stock** off, **Back in stock** on, **Minimum change** 5%, **Daily summary in the Inbox** on (needs AI). |
 | **Knives off the Wishlist** | **Notify only about a super sale** at 50% below regular price (20–90).                                                                                        |
 | **Maintenance reminders**   | **Show care reminders** on, **“Due soon” window** 14 days.                                                                                                    |

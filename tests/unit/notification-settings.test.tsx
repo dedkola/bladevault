@@ -193,7 +193,6 @@ it('turns on Google Drive backup and restore Inbox messages', async () => {
 it('turns every pop-up kind on by default and saves one switch', async () => {
   const { onPopupNotificationsChange } = renderSettings()
   for (const name of [
-    'Show pop-up notifications',
     'Pop-ups for prices and stock',
     'Pop-ups for care reminders',
     'Pop-ups for system messages',
@@ -214,9 +213,17 @@ it('disables the pop-up kinds while pop-ups are off', () => {
     popups: { ...DEFAULT_POPUP_NOTIFICATIONS, enabled: false },
   })
   expect(
-    screen.getByRole('switch', { name: 'Show pop-up notifications' }),
-  ).not.toBeChecked()
-  expect(
     screen.getByRole('switch', { name: 'Pop-ups for prices and stock' }),
   ).toBeDisabled()
+  expect(
+    screen.getByRole('switch', { name: 'Celebrate achievements on screen' }),
+  ).toBeDisabled()
+  for (const link of screen.getAllByRole('link', {
+    name: 'Appearance → Notifications',
+  })) {
+    expect(link).toHaveAttribute(
+      'href',
+      '/settings?tab=appearance#notification-style',
+    )
+  }
 })

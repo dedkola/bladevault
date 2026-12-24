@@ -47,7 +47,14 @@ export function navigate(href: string, replace = false, scroll = true) {
     return
   }
   window.history[replace ? 'replaceState' : 'pushState'](null, '', url.href)
-  if (scroll) window.scrollTo({ top: 0 })
+  if (!scroll) return
+  window.scrollTo({ top: 0 })
+  // A link to a section scrolls to it once the new page has rendered.
+  if (url.hash) {
+    requestAnimationFrame(() =>
+      document.getElementById(url.hash.slice(1))?.scrollIntoView(),
+    )
+  }
 }
 
 const router = {

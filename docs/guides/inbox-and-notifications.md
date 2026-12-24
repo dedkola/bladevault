@@ -76,7 +76,7 @@ The intervals themselves are in **Settings → Maintenance**. See [Get care remi
 
 ### In-app pop-ups
 
-New messages slide in at the top right of the window and stay until you close them. Turn off **Show pop-up notifications** to keep them in the Inbox only, or turn pop-ups off for **Prices and stock**, **Care reminders**, or **System messages** alone. All are on by default.
+New messages slide in at the top right of the window and stay until you close them. To keep them in the Inbox only, open **Settings → Appearance → Notifications** and choose **Inbox only** instead of **Inbox + pop-up**; this also turns off on-screen achievement celebrations. To quiet just one kind, turn pop-ups off for **Prices and stock**, **Care reminders**, or **System messages** here. All are on by default.
 
 ### System notifications
 

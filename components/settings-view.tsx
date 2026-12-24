@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   AlertCircle,
@@ -107,6 +108,7 @@ import { MarketBadgePill } from '@/components/market-badge'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
 import { MaintenanceSettings } from '@/components/maintenance-settings'
 import { NotificationSettings } from '@/components/notification-settings'
+import { NotificationStylePicker } from '@/components/notification-style-picker'
 import { AchievementSettings } from '@/components/achievement-settings'
 import { PriceMonitoringSettings as PriceMonitoringSettingsPanel } from '@/components/price-drops/price-monitoring-settings'
 import {
@@ -766,6 +768,9 @@ export default function SettingsView() {
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const collectionCurrency =
     settings?.collectionCurrency ?? DEFAULT_SETTINGS.collectionCurrency
+  const popupNotifications = normalizePopupNotificationSettings(
+    settings?.popupNotifications,
+  )
   // Discover models fills both the Endpoint and Chat model lists.
   const aiModels = useAiModelList()
   const [localDataPath, setLocalDataPath] = useState('')
@@ -1676,10 +1681,17 @@ export default function SettingsView() {
   ) => {
     if (!settings) return
 
+    // Show the choice at once, so a quick second click is not ignored.
+    const previous = settings.popupNotifications
+    const show = (popupNotifications: PopupNotificationSettings) =>
+      setSettings((current) => current && { ...current, popupNotifications })
+
     try {
       setIsSavingPopupNotifications(true)
+      show(next)
       await saveSettings({ popupNotifications: next })
     } catch (error) {
+      show(previous)
       setLoadError(
         error instanceof Error ? error.message : 'Failed to save settings',
       )
@@ -2680,6 +2692,39 @@ export default function SettingsView() {
                     )}
                   </SettingsSection>
                   <SettingsSection
+                    title="Notifications"
+                    description={
+                      <>
+                        How new messages reach you while BladeVault is open.
+                        Choose which messages you get in{' '}
+                        <Link
+                          href="/settings?tab=notifications"
+                          className="underline underline-offset-2 hover:text-foreground"
+                        >
+                          Settings → Notifications
+                        </Link>
+                        .
+                      </>
+                    }
+                  >
+                    <SettingsRow
+                      label="New messages"
+                      description="Inbox only also turns off on-screen achievement celebrations."
+                      className="settings-theme-row"
+                    >
+                      <NotificationStylePicker
+                        popupsEnabled={popupNotifications.enabled}
+                        disabled={isVaultReadOnly}
+                        onChange={(enabled) =>
+                          void handlePopupNotificationsChange({
+                            ...popupNotifications,
+                            enabled,
+                          })
+                        }
+                      />
+                    </SettingsRow>
+                  </SettingsSection>
+                  <SettingsSection
                     title="Card fields"
                     description={
                       settings.themeStyle === 'ledger'
@@ -2778,9 +2823,7 @@ export default function SettingsView() {
                   onBackupNotificationsChange={(next) =>
                     void handleBackupNotificationsChange(next)
                   }
-                  popupNotifications={normalizePopupNotificationSettings(
-                    settings.popupNotifications,
-                  )}
+                  popupNotifications={popupNotifications}
                   popupNotificationsDisabled={
                     isSavingPopupNotifications || isVaultReadOnly
                   }
