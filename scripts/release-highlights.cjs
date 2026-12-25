@@ -2,8 +2,10 @@ const { execFileSync } = require('child_process')
 
 // Builds the short "What's new" list the desktop app shows after an update.
 // It runs at build time (from electron-builder.config.cjs) and reads the
-// commit titles since the previous release tag. Only features and fixes are
-// listed; chores, docs, CI, tests, and version bumps are left out.
+// commit titles since the previous release tag. Two title styles are listed:
+// "feat: …" / "fix: …" / "perf: …", and merged PRs titled "Wishlist: Show …"
+// or "Add …". Chores, docs, CI, tests, dependency and version bumps, and
+// areas desktop users never see are left out.
 
 const MAX_ITEMS = 5
 const INCLUDED_TYPES = new Map([
@@ -12,6 +14,14 @@ const INCLUDED_TYPES = new Map([
   ['perf', 1],
 ])
 const CONVENTIONAL = /^(\w+)(?:\([^)]*\))?(!)?:\s*(.+)$/
+// Other conventional types, never listed whatever their scope.
+const SKIPPED_TYPES =
+  /^(?:build|chore|ci|docs?|refactor|revert|style|tests?|wip)(?:\([^)]*\))?!?:/i
+// Areas of the repository that are not part of the desktop app.
+const SKIPPED_AREAS =
+  /^(?:agent guidance|claude code|contributing|docker|github actions|readme)\b[^:]*:/i
+const DEPENDENCY_BUMP = /^bump\s/i
+const FIX_TEXT = /^(?:[^:]+:\s*)?fix\b/i
 const PR_SUFFIX = /\s*\(#\d+\)$/
 const VERSION_BUMP = /^v?\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?$/
 
@@ -23,15 +33,26 @@ function toHighlight(subject) {
     return null
   }
   const match = CONVENTIONAL.exec(title)
-  if (!match) return null
-  const type = match[1].toLowerCase()
-  if (!INCLUDED_TYPES.has(type)) return null
-  const text = match[3].replace(PR_SUFFIX, '').trim()
-  if (!text) return null
-  return {
-    rank: INCLUDED_TYPES.get(type),
-    text: text.charAt(0).toUpperCase() + text.slice(1),
+  const type = match ? match[1].toLowerCase() : null
+  if (INCLUDED_TYPES.has(type)) {
+    return toItem(match[3], INCLUDED_TYPES.get(type))
   }
+  // Any other title is listed only when it came from a merged PR.
+  if (
+    !PR_SUFFIX.test(title) ||
+    SKIPPED_TYPES.test(title) ||
+    SKIPPED_AREAS.test(title) ||
+    DEPENDENCY_BUMP.test(title)
+  ) {
+    return null
+  }
+  return toItem(title, FIX_TEXT.test(title) ? 1 : 0)
+}
+
+function toItem(value, rank) {
+  const text = value.replace(PR_SUFFIX, '').trim()
+  if (!text) return null
+  return { rank, text: text.charAt(0).toUpperCase() + text.slice(1) }
 }
 
 // Features first, then fixes, each in commit order, at most MAX_ITEMS.

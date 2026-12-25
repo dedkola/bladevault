@@ -114,7 +114,7 @@ Some Linux desktops hide tray icons unless an AppIndicator extension is installe
 
 The first time you open BladeVault after an update, it shows a short list of new features and fixes in that version. Select **See All Changes** to open the full release notes on GitHub. A fresh install skips the list, and each version shows it only once.
 
-The list comes from the `feat`, `fix`, and `perf` commit titles since the previous release, features first, at most five. It is built into the app when the release is made, so showing it needs no network.
+The list comes from the commit titles since the previous release: `feat`, `fix`, and `perf` commits, and merged pull requests with a plain title such as `Wishlist: Show best deals first`. Fixes come last, and it shows at most five. Documentation, CI, Docker, and dependency updates are left out. It is built into the app when the release is made, so showing it needs no network.
 
 ## Desktop development
 

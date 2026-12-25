@@ -70,6 +70,32 @@ describe('release highlights', () => {
     })
   })
 
+  it('lists merged PRs titled by area or as a plain sentence', () => {
+    expect(
+      buildReleaseHighlights([
+        'Desktop: fix updates that fail on long paths (#763)',
+        'Bump postcss-selector-parser (#855)',
+        'Inbox: Ask every day which knife is carried (#856)',
+        'Add a Wishlist tab to Collection (#786)',
+        'Agent guidance: stop asking again before a push (#852)',
+        'Docker: install Python (#822)',
+        'Update Docker workflow: cache layers',
+        'README: link the site first (#788)',
+        'ci: run fewer jobs (#12)',
+        'docs(api): explain backups (#13)',
+        'Settings: tidy up without a PR',
+        '2.8.1',
+      ]),
+    ).toEqual({
+      items: [
+        'Inbox: Ask every day which knife is carried',
+        'Add a Wishlist tab to Collection',
+        'Desktop: fix updates that fail on long paths',
+      ],
+      moreCount: 0,
+    })
+  })
+
   it('keeps the list short and counts the rest', () => {
     const subjects = Array.from({ length: 8 }, (_, i) => `fix: issue ${i}`)
     expect(buildReleaseHighlights(subjects)).toEqual({
