@@ -290,6 +290,15 @@ describe('empty static browser app', () => {
 })
 
 describe('static browser achievements', () => {
+  // Some achievements depend on the calendar (a knife added on December 25),
+  // so these tests run on an ordinary weekday at noon.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 16, 12) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   const addKnife = (index: number) =>
     request('/api/knives', 'POST', { name: `Knife ${index}`, brand: 'Kizer' })
 
