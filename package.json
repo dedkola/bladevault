@@ -112,7 +112,14 @@
       "semver@~7.7.3": "^7.8.6"
     },
     "app-builder-lib": {
-      "semver@~7.7.3": "^7.8.6"
+      "semver@~7.7.3": "^7.8.6",
+      "tar": "$tar"
+    },
+    "cheerio": {
+      "parse5": "^8.1.1"
+    },
+    "@electron/rebuild": {
+      "node-gyp": "^13.2.0"
     }
   },
   "allowScripts": {
