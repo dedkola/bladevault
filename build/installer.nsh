@@ -129,7 +129,7 @@ Var pid
 # Upgrading, the old uninstaller moves every installed file into
 # %TEMP%\nsXXXXX.tmp\old-install\ and stops with exit code 2 if one can't be
 # moved. That folder is longer than the one the files were unpacked through,
-# so 2.6.4-2.6.6, whose vendored Sentry packages were nested several levels
+# so 2.6.4-2.6.6, whose vendored server packages were nested several levels
 # deep, have files that installed but are too long to move: the installer
 # then reports "BladeVault cannot be closed" and "Failed to uninstall old
 # application files: 2". The new version replaces the whole embedded server
