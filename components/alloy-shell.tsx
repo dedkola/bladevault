@@ -12,6 +12,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { Menu } from '@base-ui/react/menu'
 import { Bookmark, ChevronDown, Heart, Pin } from 'lucide-react'
 import Image from '@/components/vault-image'
+import { CarryNavBadge } from '@/components/carry/carry-nav-count'
 import { useCareInbox } from '@/components/providers/care-inbox-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { useKnives } from '@/components/providers/knives-provider'
@@ -29,6 +30,7 @@ import { hasServerRuntime } from '@/lib/runtime-capabilities'
 
 const links = [
   { href: '/collection', label: 'Collection' },
+  { href: '/carry', label: 'Carry' },
   { href: '/inbox', label: 'Inbox' },
   { href: '/studio', label: 'Studio' },
   { href: '/insights', label: 'Insights' },
@@ -107,6 +109,7 @@ export function AlloyShell({ children }: { children: React.ReactNode }) {
                       </span>
                     </>
                   )}
+                  {href === '/carry' && <CarryNavBadge data-alloy-nav-count />}
                   {href === '/wishlist' && wishlist.total > 0 && (
                     <>
                       <span className="sr-only">

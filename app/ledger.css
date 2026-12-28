@@ -437,6 +437,11 @@ html[data-theme-variant='ledger']
   color: #fff;
 }
 
+/* The accent green would not show on the cloth-green header. */
+[data-ledger-tabs] [data-carry-dot] {
+  background: var(--ledger-brass);
+}
+
 [data-ledger-head-right] {
   display: flex;
   align-items: center;
@@ -770,7 +775,7 @@ html[data-theme-variant='ledger']
 
 /* Narrower desktops: the vault status keeps its dot, and Settings and the
  * New knife key cap step aside so the tabs and actions fit on one line. */
-@media (max-width: 1639px) {
+@media (max-width: 1719px) {
   [data-ledger-vault] {
     justify-content: center;
     width: 30px;
@@ -787,7 +792,7 @@ html[data-theme-variant='ledger']
   }
 }
 
-@media (max-width: 1519px) {
+@media (max-width: 1599px) {
   [data-ledger-head] {
     gap: 14px;
   }

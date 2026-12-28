@@ -81,6 +81,7 @@ function candidates(
     price?: PriceNotification[]
   },
   careEnabled = true,
+  answeringDay: string | null = null,
 ) {
   return collectPopupCandidates({
     care: rows.care ?? [],
@@ -88,6 +89,7 @@ function candidates(
     system: rows.system ?? [],
     price: rows.price ?? [],
     now,
+    answeringDay,
   })
 }
 
@@ -138,6 +140,22 @@ describe('collectPopupCandidates', () => {
       price: [price(5, { dismissedAt: at })],
     })
     expect(list).toEqual([])
+  })
+
+  it('keeps the carry question up while it is being answered', () => {
+    const question = (patch: Partial<SystemMessage> = {}) =>
+      system(6, {
+        kind: 'carry-question',
+        key: '2026-11-25',
+        readAt: at,
+        ...patch,
+      })
+    const keys = (row: SystemMessage, day: string | null) =>
+      candidates({ system: [row] }, true, day).map(({ key }) => key)
+    expect(keys(question(), null)).toEqual([])
+    expect(keys(question(), '2026-11-25')).toEqual([`system:6:${at}`])
+    expect(keys(question(), '2026-11-24')).toEqual([])
+    expect(keys(question({ resolvedAt: at }), '2026-11-25')).toEqual([])
   })
 
   it('leaves out care messages while care reminders are off', () => {

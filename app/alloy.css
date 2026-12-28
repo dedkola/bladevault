@@ -1028,7 +1028,7 @@ html[data-theme-style='alloy'] [data-knife-edit-layout] [data-photo-stage] img {
   mix-blend-mode: multiply;
 }
 
-@media (max-width: 1460px) {
+@media (max-width: 1640px) {
   [data-alloy-header] {
     gap: 25px;
   }
@@ -1063,7 +1063,7 @@ html[data-theme-style='alloy'] [data-knife-edit-layout] [data-photo-stage] img {
 }
 /* The links give way and scroll, so Add knife never leaves the window. The
  * end padding lets the last link scroll clear of the fade. */
-@media (min-width: 768px) and (max-width: 1240px) {
+@media (min-width: 768px) and (max-width: 1270px) {
   [data-alloy-nav] {
     min-width: 0;
     padding-right: 28px;

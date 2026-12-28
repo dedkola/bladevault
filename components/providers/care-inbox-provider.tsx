@@ -106,6 +106,13 @@ type CareInboxContextValue = {
   actPrice: (action: PriceNotificationAction) => Promise<void>
   /** Mutes one store's notifications for a knife for `days` (0 unmutes). */
   muteSource: (knifeId: string, sourceId: number, days: number) => Promise<void>
+  /**
+   * Keeps the carry question of a day open while knives are being picked for
+   * it; otherwise the first logged knife closes it.
+   */
+  startCarryAnswer: (day: string) => void
+  /** Lets the question close, now that every knife is logged. */
+  finishCarryAnswer: () => void
   /** Logs the care for today, which resolves the message on the next sync. */
   logCare: (knifeId: string, track: CareTrack) => Promise<void>
   /** New messages to pop up at the top right, newest first. */
@@ -200,6 +207,8 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
   const [popupSettings, setPopupSettings] =
     useState<PopupNotificationSettings | null>(null)
   const [carryQuestion, setCarryQuestion] = useState<boolean | null>(null)
+  // The day whose carry question is being answered right now.
+  const [answeringDay, setAnsweringDay] = useState<string | null>(null)
   const [loadedTypes, setLoadedTypes] = useState<ReadonlySet<InboxPopupType>>(
     () => new Set(),
   )
@@ -359,6 +368,7 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
       system: systemMessages,
       price: priceNotifications,
       now,
+      answeringDay,
     })
     const hidden = document.visibilityState !== 'visible'
     const quiet = new Set<InboxPopupType>()
@@ -387,11 +397,14 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
     systemMessages,
     priceNotifications,
     now,
+    answeringDay,
   ])
 
   // The daily carry question. The server creates, closes and removes it, but
   // only this window knows the collector's day. It waits for the first load of
   // system messages: that load never pops up, and today's question should.
+  // It also waits while the question is being answered, because the server
+  // closes it once any knife is logged.
   const questionDay = useCarryQuestionDay()
   const carry = useCarry()
   const carriesKnives = ownedKnives.some(canCarry)
@@ -399,6 +412,7 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
   const [questionRetry, setQuestionRetry] = useState(0)
   const questionReady =
     pricesAvailable &&
+    (answeringDay === null || answeringDay !== questionDay) &&
     carry.status === 'ready' &&
     popupSettings !== null &&
     // Switched off, the sync still removes an open question.
@@ -439,6 +453,8 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
     carryQuestion,
     questionRetry,
   ])
+
+  const finishCarryAnswer = useCallback(() => setAnsweringDay(null), [])
 
   const dismissPopup = useCallback((key: string) => {
     setPopupQueue((queue) => queue.filter((popup) => popup.key !== key))
@@ -664,6 +680,8 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
       actSystem,
       actPrice,
       muteSource,
+      startCarryAnswer: setAnsweringDay,
+      finishCarryAnswer,
       logCare,
       popups,
       dismissPopup,
@@ -682,6 +700,7 @@ export function CareInboxProvider({ children }: { children: React.ReactNode }) {
     actSystem,
     actPrice,
     muteSource,
+    finishCarryAnswer,
     logCare,
     popupQueue,
     dismissPopup,
@@ -729,6 +748,8 @@ const DISABLED_INBOX: CareInboxContextValue = {
   logCare: async () => {
     throw new Error('The care inbox is unavailable here.')
   },
+  startCarryAnswer: () => {},
+  finishCarryAnswer: () => {},
   popups: [],
   dismissPopup: () => {},
   clearPopups: () => {},

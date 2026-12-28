@@ -12,6 +12,7 @@ import {
   Mail,
   MessageSquare,
   Pin,
+  PocketKnife,
   Search,
   TrendingDown,
   Wrench,
@@ -20,6 +21,11 @@ import {
 import { CompareIcon } from '@/components/icons/compare-icon'
 import { OPEN_GLOBAL_SEARCH_EVENT } from '@/components/global-knife-search'
 import { KnifePhoto } from '@/components/lumen/knife-photo'
+import {
+  CarryNavBadge,
+  carryNavLabel,
+  useCarryNavState,
+} from '@/components/carry/carry-nav-count'
 import { useCareInbox } from '@/components/providers/care-inbox-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { useKnives } from '@/components/providers/knives-provider'
@@ -46,6 +52,7 @@ const sections = [
   { href: '/insights', label: 'Insights', icon: LayoutDashboard },
   { href: '/inbox', label: 'Inbox', icon: Mail },
   { href: '/collection', label: 'Collection', icon: Library },
+  { href: '/carry', label: 'Carry', icon: PocketKnife },
   { href: '/studio', label: 'Studio', icon: GalleryVertical },
   { href: '/compare', label: 'Compare', icon: CompareIcon },
   { href: '/wishlist', label: 'Wishlist', icon: Heart },
@@ -64,6 +71,7 @@ export function BenchSections() {
   const { active } = useComparisons()
   const compareCount = active?.ids.length ?? 0
   const wishlist = useWishlistNavCounts()
+  const carryLabel = carryNavLabel(useCarryNavState())
   const { visible: inboxVisible, unreadCount: inboxUnread } = useCareInbox()
   return (
     <nav aria-label="Main navigation" data-bench-sections>
@@ -79,7 +87,9 @@ export function BenchSections() {
                 ? `${inboxUnread} unread`
                 : href === '/wishlist' && wishlist.total > 0
                   ? wishlistCountLabel(wishlist.total, wishlist.onSale)
-                  : null
+                  : href === '/carry'
+                    ? carryLabel
+                    : null
           const text = detail ? `${label}, ${detail}` : label
           return (
             <Link
@@ -93,6 +103,7 @@ export function BenchSections() {
               {href === '/compare' && compareCount > 0 && (
                 <small aria-hidden="true">{formatNavCount(compareCount)}</small>
               )}
+              {href === '/carry' && <CarryNavBadge as="small" />}
               {href === '/inbox' && inboxUnread > 0 && (
                 <small aria-hidden="true" data-bench-unread>
                   {inboxUnread > 9 ? '9+' : inboxUnread}

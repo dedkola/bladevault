@@ -13,7 +13,12 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CarryAnswer, CarryQuestion } from '@/components/carry/carry-question'
 import { CarryProvider } from '@/components/providers/carry-provider'
-import { recentCarryLanes, type CarryEntry } from '@/lib/carry'
+import {
+  carrySets,
+  carryShelf,
+  recentCarryLanes,
+  type CarryEntry,
+} from '@/lib/carry'
 import {
   applySystemMessageAction,
   mergeSystemMessageChanges,
@@ -59,6 +64,85 @@ describe('recentCarryLanes', () => {
       today,
     )
     expect(lanes.map(({ knife }) => knife.id)).toEqual(['mini', bugout.id])
+  })
+})
+
+describe('carrySets', () => {
+  const on = (day: string, ...ids: string[]) =>
+    ids.map((knifeId) => ({ knifeId, day }))
+
+  it('lists knives carried together on two or more days, most days first', () => {
+    const sets = carrySets(
+      ownedKnives,
+      [
+        ...on('2026-12-10', 'mini', bugout.id),
+        ...on('2026-12-11', bugout.id, 'mini'),
+        ...on('2026-12-12', bugout.id, 'mini'),
+        ...on('2026-12-13', bugout.id, 'spare'),
+        ...on('2026-12-14', bugout.id, 'spare'),
+        ...on('2026-12-15', 'mini', 'spare'),
+        ...on('2026-12-16', bugout.id),
+      ],
+      today,
+    )
+    expect(
+      sets.map(({ knives, days }) => [knives.map(({ id }) => id), days]),
+    ).toEqual([
+      [[bugout.id, 'mini'], 3],
+      [[bugout.id, 'spare'], 2],
+    ])
+  })
+
+  it('leaves out the day itself, old days and sets with a sold knife', () => {
+    expect(
+      carrySets(
+        ownedKnives,
+        [
+          ...on('2026-08-01', bugout.id, 'mini'),
+          ...on('2026-12-21', bugout.id, 'mini'),
+          ...on(today, bugout.id, 'mini'),
+          ...on('2026-12-18', bugout.id, 'sold'),
+          ...on('2026-12-19', bugout.id, 'sold'),
+        ],
+        today,
+      ),
+    ).toEqual([])
+  })
+})
+
+describe('carryShelf', () => {
+  const ids = (entries: CarryEntry[], atLeast: number) =>
+    carryShelf(
+      [...ownedKnives, createKnife({ id: 'pin', name: 'Pin', pinned: true })],
+      entries,
+      today,
+      atLeast,
+    ).map(({ id }) => id)
+
+  it('fills up with older carries, then pinned knives', () => {
+    const entries = [
+      { knifeId: 'mini', day: '2026-12-21' },
+      { knifeId: 'spare', day: '2026-06-01' },
+    ]
+    expect(ids(entries, 1)).toEqual(['mini'])
+    expect(ids(entries, 2)).toEqual(['mini', 'spare'])
+    expect(ids(entries, 6)).toEqual(['mini', 'spare', 'pin'])
+  })
+
+  it('keeps its order when a knife is logged, and adds one found by name', () => {
+    const recent = [
+      { knifeId: 'mini', day: '2026-12-21' },
+      { knifeId: 'spare', day: '2026-12-20' },
+    ]
+    expect(ids([...recent, { knifeId: 'spare', day: today }], 2)).toEqual([
+      'mini',
+      'spare',
+    ])
+    expect(ids([...recent, { knifeId: bugout.id, day: today }], 2)).toEqual([
+      'mini',
+      'spare',
+      bugout.id,
+    ])
   })
 })
 
@@ -180,30 +264,101 @@ describe('CarryQuestion', () => {
       )
 
   function renderQuestion() {
+    const onStart = vi.fn()
+    const onDone = vi.fn()
     const onSkip = vi.fn()
     const onCard = vi.fn()
-    render(
+    const { unmount } = render(
       <CarryProvider>
         <div onClick={onCard}>
-          <CarryQuestion day={today} onSkip={onSkip} />
+          <CarryQuestion
+            day={today}
+            onStart={onStart}
+            onDone={onDone}
+            onSkip={onSkip}
+          />
         </div>
         <p data-testid="answer">
           <CarryAnswer day={today} skipped={false} />
         </p>
       </CarryProvider>,
     )
-    return { onSkip, onCard }
+    return { onStart, onDone, onSkip, onCard, unmount }
   }
 
-  it('logs a recent knife with one tap', async () => {
-    renderQuestion()
-    await userEvent.click(await screen.findByRole('button', { name: /^Mini/ }))
+  const tile = async (name: string) => {
+    const button = await screen.findByRole('button', { name })
+    await waitFor(() => expect(button).toBeEnabled())
+    return button
+  }
+
+  it('logs several knives, one tap each, and closes with Done', async () => {
+    stored.push({ knifeId: 'spare', day: '2026-12-20' })
+    const { onStart, onDone, unmount } = renderQuestion()
+    await userEvent.click(await tile('Mini'))
+    expect(onStart).toHaveBeenCalledOnce()
+    await userEvent.click(await tile('Spare'))
     await waitFor(() =>
       expect(posted()).toEqual([
         { knifeId: 'mini', day: today, carried: true },
+        { knifeId: 'spare', day: today, carried: true },
       ]),
     )
-    expect(await screen.findByText('Carrying Kizer Mini')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Carrying Kizer Mini and Kizer Spare'),
+    ).toBeInTheDocument()
+    expect(onStart).toHaveBeenCalledOnce()
+    expect(onDone).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+    unmount()
+    expect(onDone).toHaveBeenCalledOnce()
+  })
+
+  it('takes a knife off again with a second tap', async () => {
+    renderQuestion()
+    await userEvent.click(await tile('Mini'))
+    expect(await tile('Mini')).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(await tile('Mini'))
+    expect(await tile('Mini')).toHaveAttribute('aria-pressed', 'false')
+    await waitFor(() =>
+      expect(posted().map(({ carried }) => carried)).toEqual([true, false]),
+    )
+    expect(
+      screen.getByRole('button', { name: 'Not carrying today' }),
+    ).toBeInTheDocument()
+  })
+
+  it('logs a usual pair with one tap', async () => {
+    stored = ['2026-12-20', '2026-12-21'].flatMap((day) => [
+      { knifeId: 'mini', day },
+      { knifeId: 'spare', day },
+    ])
+    renderQuestion()
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Mini \+ Spare/ }),
+    )
+    await waitFor(() =>
+      expect(posted()).toEqual([
+        { knifeId: 'mini', day: today, carried: true },
+        { knifeId: 'spare', day: today, carried: true },
+      ]),
+    )
+    expect(mocks.showFeedback).toHaveBeenCalledWith(
+      'Logged Kizer Mini and Kizer Spare as carried today',
+    )
+    expect(await tile('Mini')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('counts leaving with a knife logged as done, and without one as nothing', async () => {
+    const first = renderQuestion()
+    await userEvent.click(await tile('Mini'))
+    first.unmount()
+    expect(first.onDone).toHaveBeenCalledOnce()
+
+    const second = renderQuestion()
+    second.unmount()
+    expect(second.onDone).not.toHaveBeenCalled()
   })
 
   it('finds any other owned knife, and never opens the card around it', async () => {
@@ -228,7 +383,7 @@ describe('CarryQuestion', () => {
   it('can be answered with no knife', async () => {
     const { onSkip } = renderQuestion()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Not carrying today' }),
+      await screen.findByRole('button', { name: 'Not carrying today' }),
     )
     expect(onSkip).toHaveBeenCalledOnce()
     expect(posted()).toEqual([])

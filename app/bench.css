@@ -33,7 +33,7 @@ html[data-theme-variant='bench']
   [data-lumen-shell='bench']
   > [data-workspace-body] {
   display: grid;
-  grid-template-columns: clamp(264px, 22%, 400px) minmax(0, 1fr);
+  grid-template-columns: clamp(284px, 22%, 400px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
 
@@ -215,6 +215,13 @@ html[data-theme-variant='bench'] [data-bench-brand] [data-brand-mark] {
 [data-bench-sections] small[data-bench-unread] {
   background: var(--color-red-600, #dc2626);
   color: #fff;
+}
+
+/* Carry: nothing logged today yet. */
+[data-bench-sections] [data-carry-dot] {
+  position: absolute;
+  top: 2px;
+  right: 2px;
 }
 
 [data-bench-find] {

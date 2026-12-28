@@ -19,6 +19,7 @@ import {
   Library,
   Mail,
   Plus,
+  PocketKnife,
   Search,
   MessageSquare,
 } from 'lucide-react'
@@ -28,6 +29,7 @@ import { GlobalKnifeSearch } from '@/components/global-knife-search'
 import { WorkspaceFooter } from '@/components/workspace-footer'
 import { AddKnifeSplit } from '@/components/add-knife-split'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
+import { CarryNavBadge } from '@/components/carry/carry-nav-count'
 import { useCareInbox } from '@/components/providers/care-inbox-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
 import { useLumenCollection } from '@/components/lumen/use-lumen-collection'
@@ -37,6 +39,7 @@ const dockLinks = [
   { href: '/insights', label: 'Insights', icon: LayoutDashboard },
   { href: '/inbox', label: 'Inbox', icon: Mail },
   { href: '/collection', label: 'Collection', icon: Library },
+  { href: '/carry', label: 'Carry', icon: PocketKnife },
   { href: '/studio', label: 'Studio', icon: GalleryVertical },
   { href: '/compare', label: 'Compare', icon: CompareIcon },
   { href: '/wishlist', label: 'Wishlist', icon: Heart },
@@ -177,6 +180,9 @@ export function AtriumShell({ children }: { children: React.ReactNode }) {
                       {inbox.unreadCount > 9 ? '9+' : inbox.unreadCount}
                     </small>
                   </>
+                )}
+                {href === '/carry' && (
+                  <CarryNavBadge as="small" data-atrium-dock-count />
                 )}
                 {href === '/wishlist' && wishlist.total > 0 && (
                   <>

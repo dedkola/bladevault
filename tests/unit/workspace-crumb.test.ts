@@ -15,6 +15,7 @@ describe('workspaceCrumb', () => {
       'Knife details',
     ])
     expect(workspaceCrumb('/add')).toEqual(['Collection', 'Add knife'])
+    expect(workspaceCrumb('/carry')).toEqual(['Collection', 'Carry'])
     expect(workspaceCrumb('/studio')).toEqual(['Studio', 'Visual library'])
     expect(workspaceCrumb('/compare')).toEqual(['Compare', 'Saved comparisons'])
     expect(workspaceCrumb('/maintenance/log')).toEqual([

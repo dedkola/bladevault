@@ -12,7 +12,7 @@ Insights summarize your collection: the makers you collect, the materials and si
 - **Materials and dimensions** — blade steels, handle materials, and size ranges across the collection.
 - **Data completeness** — missing fields, measurements that cannot be interpreted, and inconsistent labels.
 - **Activity** — additions, edits, maintenance, and removals over time. A deleted knife shows by name on the day you deleted it, and its earlier activity stays on its own days as far as History recorded it. Select it to open its entry in History. Planned purchases you delete from the Wishlist are not counted.
-- **Carry log** — which knives you carried, day by day.
+- **Carry log** — the knives you carried over the last five weeks. Open [Carry](carry.md) from it for the full history and to log a day.
 
 ## Explore an insight
 
@@ -33,26 +33,6 @@ Insights summarize your collection: the makers you collect, the materials and si
    ![The Back to insights link on a detail page](../images/insights-back-to-insights.png)
 
 The matching records explain the count or distribution you selected. Missing values and inconsistent labels can affect those summaries, so check the records before drawing conclusions.
-
-## Log what you carry
-
-Open a knife and select **Carry today**. The button changes to **Carrying today**; select it again to undo. The arrow beside it opens a calendar where you can add or remove any past day. You can carry several knives on one day, and each counts once. Sold knives and knives that are only on your Wishlist don't have the button.
-
-Once a day the Inbox also asks what you carry, so you can log it with one tap. See [What are you carrying today?](inbox-and-notifications.md#what-are-you-carrying-today).
-
-The knife's **Identity** details show how many times you carried it and when you last did. In [Studio](studio.md), **Knife of the day** has the same button.
-
-**Carry log** on Insights gives every carried knife its own lane, most recently carried first:
-
-- A bar covers the days you carried the knife in a row. The knife's color comes from its photo; black and steel knives get a quiet color of their own.
-- Small marks show care logged for that knife: sharpening, lubrication, cleaning, and repairs or new parts. Point at a mark to read it. On a day you carried the knife, the mark sits on the bar.
-- **Carries** counts every logged day. **Since sharpening** counts the carries after the last sharpening. Stropping counts too when it resets the sharpening timer in your maintenance settings. Select either heading to sort by it, and again to go back.
-- Select a day on a lane to add or remove a carry, or press and drag to change many days at once. With a keyboard, use the arrow keys and Enter. **Undo** below the lanes takes back the last change.
-- Switch to **6 months** for the longer view. Its days are too narrow to edit. Arrows appear beside the switch when the log has older days.
-
-A knife gets its lane with its first **Carry today**.
-
-Carries are part of your vault: backups include them, and deleting a knife deletes its carries. They don't appear in History.
 
 ## Improve the underlying records
 
@@ -76,5 +56,6 @@ Use **Print Report** in **Settings → About** to open the Overview for printing
 
 - [Improve collection data quality](improve-data-quality.md) — missing fields, measurement review, and consistent labels.
 - [Review collection activity in History](review-collection-activity.md) — inspect individual events and before-and-after values.
+- [Log what you carry](carry.md) — the knives in your pocket, day by day.
 - [Organize your collection](collection.md) — filters, Smart Collections, and model families.
 - [MCP](../reference/mcp.md) — use `find_missing_fields` from a connected AI client.

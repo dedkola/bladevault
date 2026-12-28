@@ -1,0 +1,286 @@
+/* The Carry page. The cards follow the Modern variants' own card shape;
+ * Modern, Alloy and Classic use the fallbacks. */
+.root {
+  --page-line: var(--border);
+  --page-text: var(--modern-font-body, 13px);
+  --page-small: var(--modern-font-secondary, 12px);
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.day,
+.card {
+  min-width: 0;
+  border: 1px solid var(--page-line);
+  border-radius: var(--forge-radius, 12px);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: var(--forge-shadow, none);
+}
+.card {
+  padding: 16px 14px;
+}
+.root h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+}
+.card > h2 {
+  margin-bottom: 10px;
+}
+
+/* Selecting a day further down brings this back into view. */
+.top {
+  min-width: 0;
+  scroll-margin-top: 16px;
+}
+/* The open day: the pocket on one side, the knives to add on the other. */
+.day {
+  display: grid;
+}
+.now {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 14px;
+}
+.pick {
+  min-width: 0;
+  padding: 16px 14px;
+  border-top: 1px solid var(--page-line);
+}
+.dayHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.dayHead h2 {
+  flex: 1 1 auto;
+  outline: none;
+}
+.pocket {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+.held {
+  --plate-width: 100%;
+  --plate-height: 72px;
+  display: grid;
+  grid-template-columns: minmax(0, 46%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.held + .held {
+  border-top: 1px solid var(--page-line);
+}
+.heldText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.heldText a {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.heldText a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.heldText span {
+  color: var(--muted-foreground);
+  font-size: var(--page-text);
+}
+.none {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px 0;
+  text-align: center;
+}
+.none p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* The squares of the last half year and the knives they stand for. */
+.squaresBody {
+  display: grid;
+  gap: 18px;
+}
+.calendar {
+  min-width: 0;
+}
+.months,
+.squares {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 3px;
+}
+.months {
+  grid-template-columns: repeat(26, minmax(0, 1fr));
+  height: 18px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+.months span {
+  white-space: nowrap;
+}
+.squares {
+  grid-template-rows: repeat(7, auto);
+}
+.squares button {
+  min-width: 0;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  cursor: pointer;
+  transition: opacity 0.12s;
+}
+.squares button[data-dim] {
+  opacity: 0.18;
+}
+.squares button:hover {
+  outline: 2px solid color-mix(in srgb, var(--foreground) 35%, transparent);
+}
+.squares button[aria-pressed='true'] {
+  opacity: 1;
+  box-shadow:
+    0 0 0 1px var(--card),
+    0 0 0 3px var(--primary);
+}
+.knives {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 2px;
+  max-height: 232px;
+  /* Keeps the focus ring of the outer rows from being cut off. */
+  margin: -3px;
+  padding: 3px;
+  overflow-y: auto;
+  list-style: none;
+}
+.knives button {
+  --plate-width: 62px;
+  --plate-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: min(8px, var(--forge-radius, 8px));
+  font-size: var(--page-text);
+  text-align: left;
+  cursor: pointer;
+}
+.knives button:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.knives button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  color: var(--foreground);
+}
+.knives strong {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.knives button > span:last-child {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: var(--page-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.root .squares button:focus-visible,
+.root .knives button:focus-visible,
+.root .heldText a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+/* Outside the ring of the open day, and never as pale as a dimmed square. */
+.root .squares button:focus-visible {
+  opacity: 1;
+}
+.root .squares button[aria-pressed='true']:focus-visible {
+  outline-offset: 4px;
+}
+.root .dayHead h2:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.message {
+  padding: 48px 16px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  text-align: center;
+}
+
+@container (min-width: 640px) {
+  .now,
+  .pick,
+  .card {
+    padding: 20px 22px;
+  }
+  .held {
+    --plate-height: 104px;
+    grid-template-columns: min(300px, 46%) minmax(0, 1fr) auto;
+    gap: 22px;
+  }
+  .heldText a {
+    font-size: 17px;
+  }
+  .calendar {
+    max-width: 560px;
+  }
+  .months,
+  .squares {
+    gap: 4px;
+  }
+}
+@container (min-width: 860px) {
+  .day {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 42%);
+  }
+  .pick {
+    border-top: 0;
+    border-left: 1px solid var(--page-line);
+  }
+  .squaresBody {
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    gap: 36px;
+  }
+  .knives {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    column-gap: 12px;
+  }
+}

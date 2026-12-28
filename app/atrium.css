@@ -374,6 +374,13 @@ html[data-theme-variant='atrium']:has([data-atrium-tray][data-open])
   color: #fff;
 }
 
+/* Carry: nothing logged today yet. */
+[data-atrium-dock] [data-carry-dot] {
+  position: absolute;
+  top: 9px;
+  right: 26px;
+}
+
 /* Wishlist on-sale count: mirrors the total at the icon's other corner. */
 [data-atrium-dock] [data-wishlist-sale-count] {
   position: absolute;
@@ -1078,13 +1085,13 @@ html[data-theme-variant='atrium']
 
 /* Icon-only dock cells once the labelled tabs no longer fit the window; the
    label stays as the accessible name. */
-@media (max-width: 979px) {
+@media (max-width: 1079px) {
   [data-atrium-dock] a {
     width: 50px;
     padding: 13px 0;
   }
 
-  [data-atrium-dock] a > span {
+  [data-atrium-dock] a > span:not([data-carry-dot]) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1095,6 +1102,10 @@ html[data-theme-variant='atrium']
 
   [data-atrium-dock-count] {
     right: 6px;
+  }
+
+  [data-atrium-dock] [data-carry-dot] {
+    right: 11px;
   }
 
   [data-atrium-dock] [data-wishlist-sale-count] {

@@ -794,6 +794,22 @@ html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   font-variant-numeric: tabular-nums;
 }
 
+/* Beside Carry in every style's navigation: nothing logged today yet. */
+[data-carry-dot] {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bladevault-title);
+}
+/* Alloy's header is dark in both modes. */
+[data-alloy-nav] [data-carry-dot] {
+  background: var(--alloy-gold);
+}
+a[aria-current='page'] [data-carry-dot] {
+  background: currentColor;
+}
+
 html:is([data-theme-style='modern'], [data-theme-style='alloy'])
   [data-sidebar]
   a[aria-current='page']
