@@ -60,8 +60,9 @@ const pendingWhatsNew = whatsNew.getPendingWhatsNew({
   isPackaged: app.isPackaged,
   disabled: SMOKE_TEST_MODE || UPDATE_AUTO_TEST,
 })
-// Smoke runs keep the choice in memory so they never read or change the
-// developer's own user-data folder.
+// With BLADEVAULT_SMOKE_TEST=1 these choices stay in memory and the saved ones
+// are ignored. scripts/run-desktop-smoke.cjs does not set it: it passes a
+// temporary --user-data-dir instead.
 let backgroundModeEnabled = SMOKE_TEST_MODE
   ? false
   : backgroundMode.readBackgroundMode(app.getPath('userData'))

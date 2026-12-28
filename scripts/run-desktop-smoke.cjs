@@ -236,6 +236,12 @@ async function main() {
   const dataDir = fs.mkdtempSync(
     path.join(os.tmpdir(), 'bladevault-electron-smoke-'),
   )
+  // Settings such as background mode live in Electron's user-data folder, not
+  // in the vault. Each run gets its own, so it starts from the defaults and
+  // never reads or changes the developer's real one.
+  const userDataDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'bladevault-electron-smoke-user-data-'),
+  )
   const pageErrors = []
   let electronApp = null
 
@@ -245,6 +251,8 @@ async function main() {
     electronApp = await electron.launch({
       args: [
         '.',
+        // Electron applies this before electron/main.cjs runs.
+        `--user-data-dir=${userDataDir}`,
         ...(process.platform === 'win32'
           ? ['--disable-gpu', '--disable-software-rasterizer']
           : process.platform === 'linux'
@@ -264,6 +272,12 @@ async function main() {
       },
       timeout: 120000,
     })
+    assert.equal(
+      fs.realpathSync.native(
+        await electronApp.evaluate(({ app }) => app.getPath('userData')),
+      ),
+      fs.realpathSync.native(userDataDir),
+    )
     let window = await electronApp.firstWindow({ timeout: 60000 })
     window.on('pageerror', (error) => pageErrors.push(error.message))
     await window.waitForLoadState('domcontentloaded')
@@ -452,7 +466,7 @@ async function main() {
       [{ name: 'Desktop comparison', ids: ['electron-smoke'] }],
     )
 
-    // Like background mode, the price notification choice stays in memory.
+    // The temporary user-data folder has no saved choice, so this starts off.
     logStage('Price notifications: the choice round-trips through preload.')
     assert.equal(
       (
@@ -482,8 +496,8 @@ async function main() {
     assert.equal(desktopAlerts.status, 200)
     assert.ok(Array.isArray(desktopAlerts.body.alerts))
 
-    // Smoke runs keep this choice in memory only, so it starts off and never
-    // touches the developer's own user-data folder.
+    // Like price notifications, this starts off and is saved only in the
+    // temporary user-data folder.
     logStage('Background mode: closing the window keeps BladeVault running.')
     assert.equal(
       await window.evaluate(() => window.bladevaultDesktop.getBackgroundMode()),
@@ -604,12 +618,14 @@ async function main() {
         )
       }
     }
-    fs.rmSync(dataDir, {
-      recursive: true,
-      force: true,
-      maxRetries: 20,
-      retryDelay: 100,
-    })
+    for (const tempDir of [dataDir, userDataDir]) {
+      fs.rmSync(tempDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 20,
+        retryDelay: 100,
+      })
+    }
   }
 }
 
