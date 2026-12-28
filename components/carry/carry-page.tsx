@@ -27,7 +27,9 @@ export function CarryPage() {
     )
   if (status === 'loading' || isLoading || today === null)
     return (
-      <div role="status" aria-label="Loading the carry log">
+      // The key keeps React from turning the placeholder into the day card:
+      // Safari would go on pulsing the reused element.
+      <div key="loading" role="status" aria-label="Loading the carry log">
         <div className="h-96 animate-pulse rounded-xl bg-muted" />
       </div>
     )

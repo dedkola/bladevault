@@ -84,6 +84,21 @@ const pocket = () =>
   within(screen.getByRole('list', { name: 'Carried' })).getAllByRole('listitem')
 
 describe('Carry page', () => {
+  it('replaces the pulsing placeholder instead of reusing its elements', async () => {
+    render(
+      <CarryProvider>
+        <CarryPage />
+      </CarryProvider>,
+    )
+    // Safari keeps a removed animation running on an element that stays.
+    const pulsing = screen
+      .getByRole('status', { name: 'Loading the carry log' })
+      .querySelector('.animate-pulse')
+    expect(pulsing).toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Knives of the day' })
+    expect(pulsing).not.toBeInTheDocument()
+  })
+
   it('shows every knife of the day and takes one off again', async () => {
     stored = [...log(bugout.id, 20, 21, 22), ...log('mini', 19, 22)]
     const user = await show()
