@@ -32,13 +32,13 @@ With the [AI supervisor](ai-setup.md#let-ai-supervise-price-monitoring) in **Act
 
 ### What are you carrying today?
 
-Once a day the Inbox asks which knife you carry. The question comes when you first open BladeVault that day or come back to a window that stayed open. If the window stays on screen untouched, it comes at 10:00. You can answer in the pop-up, in the bell's panel, or in the Inbox:
+Once a day the Inbox asks what you carry. The question comes when you first open BladeVault that day or come back to a window that stayed open. If the window stays on screen untouched, it comes at 10:00. You can answer in the pop-up, in the bell's panel, or in the Inbox:
 
-- Select one of the knives you carried in the last 30 days. The latest comes first.
+- Select one or more knives. The ones you carried lately come first, and a combination you often carry has its own button.
 - Search under **Another knife…** for any other knife you own.
-- Select **Not carrying today** to close the question without logging a knife.
+- Select **Done** when all your knives are picked, or **Not carrying today** to close the question without logging a knife.
 
-One answer closes the question and goes into your [carry log](insights.md#log-what-you-carry). To log a second knife that day, use **Carry today** on its page. The question doesn't come if you already logged a knife that day, and an unanswered one is replaced by the next day's.
+Every pick is saved at once in your [carry log](carry.md), and the question stays open until **Done**. To change the answer later, open **Carry**. The question doesn't come if you already logged a knife that day, and an unanswered one is replaced by the next day's.
 
 ## Choose what notifies you
 

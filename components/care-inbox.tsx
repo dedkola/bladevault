@@ -25,6 +25,7 @@ import {
   LineChart,
   Loader2,
   MessageCircleQuestion,
+  Pencil,
   RotateCcw,
   Settings,
   Sparkles,
@@ -42,7 +43,11 @@ import {
 } from '@/components/providers/care-inbox-provider'
 import { useCarry } from '@/components/providers/carry-provider'
 import { careToneDotClass, careToneTextClass } from '@/components/care-badge'
-import { CarryAnswer, CarryQuestion } from '@/components/carry/carry-question'
+import {
+  CarryAnswer,
+  CarryQuestion,
+  useCarriedNames,
+} from '@/components/carry/carry-question'
 import { AchievementBadge } from '@/components/achievement-badge'
 import {
   attentionItemHref,
@@ -620,7 +625,7 @@ const SYSTEM_MESSAGE_HREF: Record<SystemMessage['kind'], string> = {
   achievement: ACHIEVEMENTS_HREF,
   'price-advice': '/price-drops',
   'price-question': '/price-drops',
-  'carry-question': '/inbox',
+  'carry-question': '/carry',
 }
 
 const knifeMarketHref = (knifeId: string) =>
@@ -871,6 +876,10 @@ function SystemMessageRow({
   // A carry question's key is the day it asks about.
   const carryDay = message.kind === 'carry-question' ? message.key : null
   const { today } = useCarry()
+  const { startCarryAnswer, finishCarryAnswer } = useCareInbox()
+  const carriedNames = useCarriedNames(carryDay)
+  // An answer can still be changed on the same day.
+  const [changingAnswer, setChangingAnswer] = useState(false)
   // Past midnight the question on screen is about yesterday, so it says so.
   const title =
     carryDay && today && carryDay !== today
@@ -883,12 +892,29 @@ function SystemMessageRow({
   const markRead = () => {
     if (unread) onAction({ action: 'read', ids })
   }
+  const carryQuestion = carryDay && box === 'open' && (
+    <CarryQuestion
+      day={carryDay}
+      compact={compact}
+      onStart={() => {
+        startCarryAnswer(carryDay)
+        markRead()
+      }}
+      onDone={finishCarryAnswer}
+      onSkip={() => {
+        finishCarryAnswer()
+        onAction({ action: 'dismiss', ids })
+      }}
+    />
+  )
   return (
     <li
       data-system-message={box}
       data-unread={unread || undefined}
       className={cn(
         'flex items-start gap-3',
+        // In a pop-up the knives take the full width, below the title.
+        compact && carryQuestion && 'flex-wrap',
         compact ? 'px-3 py-2.5' : 'px-4 py-3.5',
         box === 'done' && 'bg-muted/25',
       )}
@@ -931,7 +957,7 @@ function SystemMessageRow({
             compact && 'truncate',
           )}
         >
-          {carryDay && box === 'done' ? (
+          {carryDay && (box === 'done' || carriedNames) ? (
             <CarryAnswer
               day={carryDay}
               skipped={Boolean(message.dismissedAt)}
@@ -952,11 +978,11 @@ function SystemMessageRow({
             {systemMessageDetail(message, now)}
           </p>
         )}
-        {carryDay && box === 'open' && (
+        {!compact && carryQuestion}
+        {!compact && carryDay && box === 'done' && changingAnswer && (
           <CarryQuestion
             day={carryDay}
-            compact={compact}
-            onSkip={() => onAction({ action: 'dismiss', ids })}
+            onDone={() => setChangingAnswer(false)}
           />
         )}
         {!compact && box === 'open' && message.kind === 'price-attention' && (
@@ -1089,23 +1115,38 @@ function SystemMessageRow({
                 Dismiss
               </Button>
             )}
-            {box === 'done' && message.dismissedAt && !message.resolvedAt && (
+            {carryDay && !changingAnswer && (
               <Button
                 type="button"
                 variant="outline"
                 size="xs"
-                onClick={() => onAction({ action: 'restore', ids })}
+                onClick={() => setChangingAnswer(true)}
               >
-                <RotateCcw className="size-3" />
-                Move back to inbox
+                <Pencil className="size-3" />
+                Change
               </Button>
             )}
+            {box === 'done' &&
+              !carryDay &&
+              message.dismissedAt &&
+              !message.resolvedAt && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => onAction({ action: 'restore', ids })}
+                >
+                  <RotateCcw className="size-3" />
+                  Move back to inbox
+                </Button>
+              )}
           </div>
         )}
       </div>
       <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
         {formatWhen(message.occurredAt, now)}
       </span>
+      {compact && carryQuestion}
     </li>
   )
 }
@@ -1774,7 +1815,15 @@ function InboxPopupCard({
  * picks which kinds pop up.
  */
 export function InboxPopups() {
-  const { popups, now, dismissPopup, clearPopups } = useCareInbox()
+  const { popups: queue, now, dismissPopup, clearPopups } = useCareInbox()
+  const pathname = usePathname()
+  // The Carry page asks the same, and this would cover its knives.
+  const popups =
+    pathname === '/carry'
+      ? queue.filter(
+          ({ type, row }) => type !== 'system' || row.kind !== 'carry-question',
+        )
+      : queue
   if (popups.length === 0) return null
   const more = popups.length - POPUP_LIMIT
   return (

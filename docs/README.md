@@ -15,6 +15,7 @@
 | Build and run from source                                | [Run from source](installation/from-source.md)                             |
 | Learn the collection, comparison, and insights workflows | [Organize your collection](guides/collection.md)                           |
 | Log cleaning, sharpening, or other care                  | [Maintenance](guides/log-maintenance.md)                                   |
+| Log the knives in my pocket every day                    | [Carry](guides/carry.md)                                                   |
 | Keep a list of knives to buy and spot deals              | [Wishlist](guides/wishlist.md)                                             |
 | Watch store prices and get price-drop alerts             | [Price Drops quickstart](guides/price-drops-quickstart.md)                 |
 | Ask questions about my collection and prices             | [Chat](guides/chat.md)                                                     |
@@ -37,6 +38,7 @@
 - **Wishlist** — keep a list of knives you plan to buy, grouped by deal, with the best store price against the regular price and a 90-day range.
 - **Watch prices** — monitor store prices for your Wishlist or the whole collection, with price history per store, gentle per-store pacing, and Inbox alerts for price drops and restocks. Optional AI help reads prices the page parsers miss.
 - **Maintain** — log cleaning, lubrication, sharpening, stropping, and disassembly with dated notes, and review it in History.
+- **Carry** — log the knives in your pocket each day, several at once, and look back at them day by day.
 - **Understand** — explore makers, materials, dimensions, completeness, and activity through collection insights, including a calendar activity map. Modern-layout styles add monthly additions for the last 12 months and blade, overall-length, weight, and thickness distributions.
 - **Personalize** — choose one of twelve styles (Classic, Modern, Alloy, Forge, Titanium, Field, Lumen, Espresso, Phosphor, Atrium, Ledger, or Bench), light or dark color mode, metric, imperial, or both measurement units, time format, pinned ordering, and the page BladeVault opens on: Insights, Studio, Collection, Wishlist, or Price Drops.
 - **Keep control** — the vault lives in a local SQLite database, ZIP backups are portable, and backup to your own Google Drive is optional.
@@ -59,6 +61,7 @@
 | Keep dated notes with photos                  | [Keep notes on a knife](guides/notes.md)                                    |
 | Build and export a shortlist                  | [Compare knives](guides/compare.md)                                         |
 | Record cleaning, sharpening, and other care   | [Log maintenance and sharpening](guides/log-maintenance.md)                 |
+| Log the knives you carry each day             | [Log what you carry](guides/carry.md)                                       |
 | Plan purchases and spot deals                 | [Plan purchases with the Wishlist](guides/wishlist.md)                      |
 | Set up price monitoring in a few minutes      | [Price Drops quickstart](guides/price-drops-quickstart.md)                  |
 | Track store prices, drops, and restocks       | [Watch market prices with Price Drops](guides/price-drops.md)               |

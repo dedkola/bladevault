@@ -1426,10 +1426,11 @@ export function CollectionInsights() {
               <InsightPanel
                 eyebrow="Carry"
                 title="Carry log"
-                description="What was in your pocket, day by day."
+                detailHref="/carry"
+                description="What was in your pocket over the last five weeks."
                 className="col-span-12"
               >
-                <CarryLog />
+                <CarryLog summary />
               </InsightPanel>
             )}
             {careReminders.enabled && (

@@ -497,7 +497,7 @@ export function planCarryQuestion(
     kind: 'carry-question',
     key: day,
     title: 'What are you carrying today?',
-    detail: 'Pick a knife to add it to your carry log.',
+    detail: 'Pick one or more knives.',
     occurrences: 1,
     occurredAt: nowIso,
     createdAt: nowIso,

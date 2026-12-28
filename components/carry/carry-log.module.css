@@ -1,4 +1,4 @@
-/* Carry log on Insights. Modern styles set --insight-line and the
+/* Carry log on the Carry page and Insights. Modern styles set --insight-line and the
  * --modern-font-* sizes; Alloy and Classic use the fallbacks. */
 .root {
   --carry-line: var(--insight-line, var(--border));
@@ -8,17 +8,11 @@
   container-type: inline-size;
 }
 
-/* A knife's own color, read from its photo, for its bars and marks. */
+/* --lane-bar is the knife's own color, for its bars and marks. */
 .lane {
-  --lane-bar: oklch(
-    from var(--knife) clamp(0.42, l + 0.05, 0.53) min(c * 1.4, 0.14) h
-  );
   --lane-on-bar: #fff;
 }
 :global(.dark) .lane {
-  --lane-bar: oklch(
-    from var(--knife) clamp(0.68, l + 0.18, 0.76) min(c * 1.2, 0.12) h
-  );
   --lane-on-bar: oklch(from var(--knife) 0.2 min(c, 0.03) h);
 }
 
@@ -95,7 +89,7 @@
   row-gap: 6px;
   padding-bottom: 4px;
 }
-.head button {
+.head [data-column] {
   min-height: 24px;
   color: var(--muted-foreground);
   font-size: var(--carry-small);
@@ -103,18 +97,18 @@
   text-align: right;
   white-space: nowrap;
 }
-.head button:hover {
+.head button[data-column]:hover {
   color: var(--foreground);
 }
-.head button[aria-pressed='true'] {
+.head button[data-column][aria-pressed='true'] {
   color: var(--foreground);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.head button[data-sort='count'] {
+.head [data-column='count'] {
   grid-area: count;
 }
-.head button[data-sort='sharpening'] {
+.head [data-column='sharpening'] {
   grid-area: since;
 }
 .axis {
@@ -128,6 +122,58 @@
   position: absolute;
   white-space: nowrap;
 }
+/* The dates of the Carry page, one button above each day of the lanes. */
+.dates {
+  display: grid;
+  grid-area: axis;
+  grid-template-columns: repeat(var(--days), minmax(0, 1fr));
+}
+.dates button {
+  display: grid;
+  min-width: 0;
+  min-height: 40px;
+  place-content: center;
+  border-radius: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  text-align: center;
+  cursor: pointer;
+}
+.dates b {
+  font-weight: inherit;
+}
+.dates button > span {
+  color: var(--muted-foreground);
+}
+.dates button[data-weekend] {
+  color: var(--muted-foreground);
+}
+.dates button:hover {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+.dates button[aria-current='date'] {
+  font-weight: 700;
+}
+/* The open day looks like a chosen knife in the picker. */
+.dates button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  box-shadow: inset 0 0 0 1px var(--primary);
+  font-weight: 700;
+}
+.dates button[aria-pressed='true'],
+.dates button[aria-pressed='true'] > span {
+  color: var(--foreground);
+}
+/* The open day runs down through the lanes. */
+.selected {
+  position: absolute;
+  inset-block: 0;
+  min-width: 2px;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  pointer-events: none;
+}
+
 /* The last Monday has no room beside the one before it on a phone. */
 @container (max-width: 380px) {
   .axis span[data-last] {
@@ -166,31 +212,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* White in dark styles too, like the background of the photos. */
-.plate {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 66px;
-  height: 40px;
-  overflow: hidden;
-  border-radius: 9px;
-  background: #fff;
-  color: #55555a;
-}
-.cutout {
-  padding: 5px 7px;
-  object-fit: contain;
-}
-.photo {
-  object-fit: cover;
-}
-/* The photo appears trimmed, instead of jumping once it has been read. */
-.photo[data-reading] {
-  opacity: 0;
-}
-
 .track {
   position: relative;
   grid-area: track;
@@ -333,7 +354,7 @@
   display: none;
   content: attr(data-hint);
 }
-.days button:nth-child(n + 19)::after {
+.days button[data-late]::after {
   right: 0;
   left: auto;
 }
@@ -372,10 +393,39 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px 12px;
+  justify-content: space-between;
+  gap: 10px 20px;
   padding-top: 14px;
   border-top: 1px solid var(--carry-line);
+  color: var(--muted-foreground);
+  font-size: var(--carry-small);
+}
+.help {
+  margin: 0;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend svg {
+  width: 13px;
+  height: 13px;
+}
+.actions {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 12px;
 }
 
 .note,
@@ -398,6 +448,9 @@
 }
 /* Days are narrow, so the ring stays inside its own lane. The light line in it
  * keeps it visible on a bar. */
+.root .dates button:focus-visible {
+  outline-offset: -2px;
+}
 .root .days button:focus-visible {
   outline-offset: -1px;
   box-shadow: inset 0 0 0 2px var(--card);
@@ -420,9 +473,9 @@
   .who strong {
     -webkit-line-clamp: 2;
   }
-  .lane .plate {
-    width: 76px;
-    height: 42px;
+  .lane {
+    --plate-width: 76px;
+    --plate-height: 42px;
   }
   .track {
     margin-top: 0;
@@ -448,13 +501,32 @@
   }
 }
 
+/* Here a day is narrower than its date, so every other date is left out and
+ * the open one reaches a little over its neighbors. */
+@container (min-width: 820px) and (max-width: 999px) {
+  .dates button[aria-pressed='true'] {
+    position: relative;
+    margin-inline: -3px;
+  }
+  .dates button:nth-last-child(even):not([aria-pressed='true']) b {
+    visibility: hidden;
+  }
+}
+
+@container (min-width: 1160px) {
+  .dates button {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+}
+
 @container (min-width: 1000px) {
   .head,
   .lane {
     grid-template-columns: 230px minmax(0, 1fr) 62px 124px;
   }
-  .lane .plate {
-    width: 92px;
-    height: 46px;
+  .lane {
+    --plate-width: 92px;
+    --plate-height: 46px;
   }
 }

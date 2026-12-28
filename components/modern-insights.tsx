@@ -497,10 +497,11 @@ export function ModernInsights() {
               <Panel
                 eyebrow="Carry"
                 title="Carry log"
-                description="What was in your pocket, day by day."
+                description="What was in your pocket over the last five weeks."
+                action={<DetailLink href="/carry">Details</DetailLink>}
               >
                 <div className={styles.careBody}>
-                  <CarryLog />
+                  <CarryLog summary />
                 </div>
               </Panel>
             )}

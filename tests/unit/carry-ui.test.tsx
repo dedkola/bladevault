@@ -11,6 +11,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CarriedDetail, CarryActions } from '@/components/carry/carry-actions'
 import { CarryLog } from '@/components/carry/carry-log'
@@ -205,7 +206,17 @@ describe('Carry today in Studio', () => {
   })
 })
 
-describe('Carry log on Insights', () => {
+function Log() {
+  const [day, setDay] = useState('2026-12-22')
+  return (
+    <>
+      <output aria-label="Open day">{day}</output>
+      <CarryLog day={day} onSelectDay={setDay} />
+    </>
+  )
+}
+
+describe('Carry log', () => {
   beforeEach(() => {
     // Test events have no real pointer behind them, so capturing one throws.
     vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(
@@ -216,7 +227,7 @@ describe('Carry log on Insights', () => {
   const show = () =>
     render(
       <CarryProvider>
-        <CarryLog />
+        <Log />
       </CarryProvider>,
     )
 
@@ -225,6 +236,10 @@ describe('Carry log on Insights', () => {
     expect(await screen.findByText(/No carries logged yet/)).toBeVisible()
   })
 
+  const allLanes = () =>
+    within(screen.getByRole('list', { name: 'Knives' })).getAllByRole(
+      'listitem',
+    )
   const lane = (name: RegExp) => screen.findByRole('group', { name })
   const day = async (knife: string, date: string) =>
     within(await lane(new RegExp(`^${knife}`))).getByRole('button', {
@@ -244,7 +259,7 @@ describe('Carry log on Insights', () => {
     expect(
       await screen.findByText(/^Bugout has been in your pocket every day/),
     ).toBeVisible()
-    const lanes = screen.getAllByRole('listitem')
+    const lanes = allLanes()
     expect(lanes).toHaveLength(2)
     expect(lanes[0]).toHaveTextContent('5 days')
     await waitFor(() =>
@@ -353,11 +368,11 @@ describe('Carry log on Insights', () => {
     maintenance = [care(bugout.id, 'sharpening', '2026-12-18')]
     show()
     await lane(/^Benchmade Bugout/)
-    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(allLanes()).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Previous 5 weeks' }))
     expect(screen.getByText(/^Nothing logged from Oct 14/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: '6 months' }))
-    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(allLanes()).toHaveLength(2)
     // Without day buttons, the care marks carry their own text.
     expect(await lane(/^Benchmade Bugout/)).toHaveTextContent(
       'Sharpened, Dec 18',
@@ -365,6 +380,41 @@ describe('Carry log on Insights', () => {
     expect(
       screen.queryByRole('button', { name: /Previous/ }),
     ).not.toBeInTheDocument()
+  })
+
+  it('opens a day from its date and follows the open day', async () => {
+    const user = userEvent.setup()
+    stored = [{ knifeId: bugout.id, day: '2026-12-22' }]
+    show()
+    await lane(/^Benchmade Bugout/)
+    const dates = screen.getByRole('group', { name: 'Open a day' })
+    const date = within(dates).getByRole('button', {
+      name: 'Friday, December 18',
+    })
+    await user.click(date)
+    expect(date).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Open day')).toHaveTextContent('2026-12-18')
+    await user.keyboard('{ArrowLeft}{Enter}')
+    expect(screen.getByLabelText('Open day')).toHaveTextContent('2026-12-17')
+    // Changing the period keeps the open day on screen.
+    await user.click(screen.getByRole('button', { name: 'Year' }))
+    expect(screen.queryByRole('group', { name: 'Open a day' })).toBeNull()
+    expect(screen.getByText(/Switch to 5 weeks to change days\./)).toBeVisible()
+  })
+
+  it('is a short overview without controls on Insights', async () => {
+    stored = ['bugout-1', 'mini', bugout.id, 'sold'].map((knifeId) => ({
+      knifeId,
+      day: '2026-12-21',
+    }))
+    render(
+      <CarryProvider>
+        <CarryLog summary />
+      </CarryProvider>,
+    )
+    await lane(/^Benchmade Bugout/)
+    expect(allLanes()).toHaveLength(3)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('reports a log that could not be loaded', async () => {

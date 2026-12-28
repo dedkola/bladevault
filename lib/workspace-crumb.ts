@@ -4,6 +4,7 @@ export function workspaceCrumb(pathname: string): [string, string] {
   if (pathname.startsWith('/collection/'))
     return ['Collection', 'Knife details']
   if (pathname.startsWith('/add')) return ['Collection', 'Add knife']
+  if (pathname === '/carry') return ['Collection', 'Carry']
   if (pathname === '/studio') return ['Studio', 'Visual library']
   if (pathname.startsWith('/compare')) return ['Compare', 'Saved comparisons']
   if (pathname.startsWith('/wishlist')) return ['Collection', 'Wishlist']

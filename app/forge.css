@@ -1380,11 +1380,16 @@ html[data-theme-variant] [data-modern-insights] [class*='makerTrack'] > span {
 }
 
 /* Segmented range picker (Blade / Overall / Weight / Thickness) as pills. */
-html[data-theme-variant] [data-modern-insights] [class*='range'] {
+html[data-theme-variant]
+  :is([data-modern-insights], [data-carry-page])
+  [class*='range'] {
   border-radius: var(--forge-pill);
 }
 
-html[data-theme-variant] [data-modern-insights] [class*='range'] button {
+html[data-theme-variant]
+  :is([data-modern-insights], [data-carry-page])
+  [class*='range']
+  button {
   border-radius: var(--forge-pill);
   font-size: 12px;
   font-weight: 500;
@@ -1830,7 +1835,7 @@ html[data-theme-variant]
     [data-slot='tabs-list']:not([data-folder-tabs]),
     [data-studio] [class*='segmented'],
     [data-logs-filter-row] [aria-label='Filter history event type'],
-    [data-modern-insights] [class*='range']
+    :is([data-modern-insights], [data-carry-page]) [class*='range']
   ) {
   display: inline-flex;
   align-items: center;
@@ -1850,7 +1855,7 @@ html[data-theme-variant]
     [data-slot='tabs-list']:not([data-folder-tabs]),
     [data-studio] [class*='segmented'],
     [data-logs-filter-row] [aria-label='Filter history event type'],
-    [data-modern-insights] [class*='range']
+    :is([data-modern-insights], [data-carry-page]) [class*='range']
   )
   > :is(button, [data-slot='tabs-trigger']) {
   width: auto;
@@ -1886,7 +1891,7 @@ html[data-theme-variant]
     [data-slot='tabs-list']:not([data-folder-tabs]),
     [data-studio] [class*='segmented'],
     [data-logs-filter-row] [aria-label='Filter history event type'],
-    [data-modern-insights] [class*='range']
+    :is([data-modern-insights], [data-carry-page]) [class*='range']
   )
   > :is(button, [data-slot='tabs-trigger']):hover {
   border-color: transparent;
@@ -1901,7 +1906,7 @@ html[data-theme-variant]
     [data-slot='tabs-list']:not([data-folder-tabs]),
     [data-studio] [class*='segmented'],
     [data-logs-filter-row] [aria-label='Filter history event type'],
-    [data-modern-insights] [class*='range']
+    :is([data-modern-insights], [data-carry-page]) [class*='range']
   )
   > :is(
     button[aria-pressed='true'],
@@ -2196,7 +2201,7 @@ html[data-theme-variant]
     [data-slot='tabs-list']:not([data-folder-tabs]),
     [data-studio] [class*='segmented'],
     [data-logs-filter-row] [aria-label='Filter history event type'],
-    [data-modern-insights] [class*='range']
+    :is([data-modern-insights], [data-carry-page]) [class*='range']
   ) {
   position: relative;
   isolation: isolate;

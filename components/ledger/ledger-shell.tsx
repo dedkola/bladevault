@@ -15,6 +15,7 @@ import { AddKnifeSplit } from '@/components/add-knife-split'
 import { useCurrentTabInView } from '@/hooks/use-current-tab-in-view'
 import { WorkspaceFooter } from '@/components/workspace-footer'
 import { WorkspaceHeaderActionsContext } from '@/components/workspace-header-actions'
+import { CarryNavBadge } from '@/components/carry/carry-nav-count'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useCareInbox } from '@/components/providers/care-inbox-provider'
 import { useComparisons } from '@/components/providers/comparisons-provider'
@@ -25,6 +26,7 @@ const tabs = [
   { href: '/insights', label: 'Insights' },
   { href: '/inbox', label: 'Inbox' },
   { href: '/collection', label: 'Collection' },
+  { href: '/carry', label: 'Carry' },
   { href: '/studio', label: 'Studio' },
   { href: '/compare', label: 'Compare' },
   { href: '/wishlist', label: 'Wishlist' },
@@ -134,6 +136,7 @@ export function LedgerShell({ children }: { children: React.ReactNode }) {
                       </small>
                     </>
                   )}
+                  {href === '/carry' && <CarryNavBadge as="small" />}
                   {href === '/wishlist' && wishlist.total > 0 && (
                     <>
                       <span className="sr-only">

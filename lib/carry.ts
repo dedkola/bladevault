@@ -157,6 +157,99 @@ export function recentCarryLanes<
   )
 }
 
+/** How far back knives count as carried together. */
+const CARRY_SET_DAYS = 90
+
+/** Two or more knives carried on the same days. */
+export type CarrySet<T> = { knives: T[]; days: number }
+
+type CarryKnife = Pick<Knife, 'id' | 'sold'> & {
+  wishlistOnly?: boolean
+  pinned?: boolean
+}
+
+/**
+ * Combinations carried on at least two days before `day`, most days first.
+ * `day` itself is left out, so the list stays still while it is edited.
+ */
+export function carrySets<T extends CarryKnife>(
+  knives: readonly T[],
+  entries: readonly CarryEntry[],
+  day: string,
+): CarrySet<T>[] {
+  const from = shiftCarryDay(day, -CARRY_SET_DAYS)
+  const recent = entries.filter((entry) => entry.day >= from && entry.day < day)
+  const knifeById = new Map(knives.map((knife) => [knife.id, knife]))
+  const daysById = new Map<string, number>()
+  const idsByDay = new Map<string, string[]>()
+  for (const { knifeId, day: carried } of recent) {
+    daysById.set(knifeId, (daysById.get(knifeId) ?? 0) + 1)
+    idsByDay.set(carried, [...(idsByDay.get(carried) ?? []), knifeId])
+  }
+  const sets = new Map<string, CarrySet<T> & { lastDay: string }>()
+  for (const [carried, ids] of idsByDay) {
+    const together = ids
+      .flatMap((id) => knifeById.get(id) ?? [])
+      .sort(
+        (left, right) =>
+          daysById.get(right.id)! - daysById.get(left.id)! ||
+          left.id.localeCompare(right.id),
+      )
+    // A sold or deleted knife cannot be logged again, so neither can its set.
+    if (together.length !== ids.length || !together.every(canCarry)) continue
+    if (together.length < 2) continue
+    const key = JSON.stringify(together.map(({ id }) => id))
+    const set = sets.get(key) ?? { knives: together, days: 0, lastDay: '' }
+    set.days += 1
+    if (carried > set.lastDay) set.lastDay = carried
+    sets.set(key, set)
+  }
+  return [...sets.values()]
+    .filter(({ days }) => days > 1)
+    .sort(
+      (left, right) =>
+        right.days - left.days || right.lastDay.localeCompare(left.lastDay),
+    )
+    .map(({ knives: together, days }) => ({ knives: together, days }))
+}
+
+/**
+ * Knives to offer for `day` with one tap: everything carried in the 30 days
+ * before it, then older carries and pinned knives until there are `atLeast`,
+ * then any other knife already logged for the day.
+ */
+export function carryShelf<T extends CarryKnife>(
+  knives: readonly T[],
+  entries: readonly CarryEntry[],
+  day: string,
+  atLeast: number,
+): T[] {
+  const others = entries.filter((entry) => entry.day !== day)
+  const shelf = new Set(
+    recentCarryLanes(knives, others, day).map(({ knife }) => knife),
+  )
+  const carryable = knives.filter(canCarry)
+  for (const knife of [
+    ...buildCarryLanes(carryable, others).map((lane) => lane.knife),
+    ...carryable.filter((knife) => knife.pinned),
+  ]) {
+    if (shelf.size >= atLeast) break
+    shelf.add(knife)
+  }
+  const logged = new Set(
+    entries.filter((entry) => entry.day === day).map(({ knifeId }) => knifeId),
+  )
+  for (const knife of knives) if (logged.has(knife.id)) shelf.add(knife)
+  return [...shelf]
+}
+
+/** "Mink", "Mink and Porcupine" or "Mink, Porcupine and Parallel". */
+export function joinNames(names: readonly string[]): string {
+  return names.length < 3
+    ? names.join(' and ')
+    : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
 /** "Dec 5" for a carry day. */
 export function formatCarryDay(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
@@ -164,6 +257,35 @@ export function formatCarryDay(day: string): string {
     month: 'short',
     day: 'numeric',
   })
+}
+
+/** "Today, December 28", "Yesterday, …" or "Friday, December 26". */
+export function carryDayTitle(day: string, today: string): string {
+  const date = new Date(`${day}T00:00:00Z`)
+  const ago = daysSinceCarry(day, today)
+  const name =
+    ago < 2
+      ? ['Today', 'Yesterday'][ago]
+      : date.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' })
+  const rest = date.toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'long',
+    day: 'numeric',
+    ...(day.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }),
+  })
+  return `${name}, ${rest}`
+}
+
+/** "3 days in a row", "last carried Dec 26" or "first carry" for a day. */
+export function describeCarryRun(
+  days: ReadonlySet<string>,
+  day: string,
+): string {
+  const runs = carryRuns([...days].filter((other) => other < day).concat(day))
+  const { days: length } = runs.at(-1)!
+  if (length > 1) return `${length} days in a row`
+  const before = runs.at(-2)
+  return before ? `last carried ${formatCarryDay(before.end)}` : 'first carry'
 }
 
 /** What is in the pocket now and for how long, in a sentence or two. */

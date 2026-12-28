@@ -9,7 +9,7 @@ export const SEGMENTED_SELECTOR = [
   "[data-slot='tabs-list']:not([data-folder-tabs])",
   "[data-studio] [class*='segmented']",
   "[data-logs-filter-row] [aria-label='Filter history event type']",
-  "[data-modern-insights] [class*='range']",
+  ":is([data-modern-insights], [data-carry-page]) [class*='range']",
 ].join(', ')
 
 const ACTIVE_SELECTOR =

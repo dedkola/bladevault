@@ -2,12 +2,12 @@
 
 import Link from 'next/link'
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
-  type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -22,7 +22,13 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react'
-import { KnifePlate, useKnifeCutout } from '@/components/carry/knife-plate'
+import {
+  KnifePlate,
+  knifeTone,
+  knifeTones,
+  useKnifeCutout,
+} from '@/components/carry/knife-plate'
+import { useDayCursor } from '@/components/carry/use-day-cursor'
 import { useCare } from '@/components/providers/care-provider'
 import { useCarry } from '@/components/providers/carry-provider'
 import { useKnives } from '@/components/providers/knives-provider'
@@ -38,6 +44,7 @@ import {
   canCarry,
   carryDaysBetween,
   carryRuns,
+  daysSinceCarry,
   describeCarry,
   formatCarryDay,
   shiftCarryDay,
@@ -50,15 +57,24 @@ import {
   type MaintenanceEvent,
 } from '@/lib/data'
 import { useMaintenanceHistory } from '@/lib/use-maintenance-history'
+import { cn } from '@/lib/utils'
 import styles from './carry-log.module.css'
 
-const RANGES = [
-  { days: 35, label: '5 weeks' },
-  { days: 182, label: '6 months' },
-] as const
+type Range = 'days' | 'months' | 'year'
 /** Days are wide enough to pick one by one only in the short range. */
 const EDITABLE_RANGE = 35
+/** Fewer days where the dates of five weeks would run into each other. */
+const NARROW_WIDTH = 640
+const rangesFor = (narrow: boolean) =>
+  [
+    narrow
+      ? { id: 'days', days: 14, label: '2 weeks' }
+      : { id: 'days', days: EDITABLE_RANGE, label: '5 weeks' },
+    { id: 'months', days: 182, label: '6 months' },
+    { id: 'year', days: 365, label: 'Year' },
+  ] as const satisfies readonly { id: Range; days: number; label: string }[]
 const LANE_LIMIT = 7
+const SUMMARY_LIMIT = 3
 
 const CARE_ICONS: Record<CareSessionKind, LucideIcon> = {
   sharpening: Slice,
@@ -75,6 +91,12 @@ const CARE_ORDER: CareSessionKind[] = [
   'cleaning',
   'other',
 ]
+const CARE_LEGEND = [
+  ['sharpening', 'Sharpened'],
+  ['lubrication', 'Lubricated'],
+  ['cleaning', 'Cleaned'],
+  ['service', 'Service'],
+] as const satisfies readonly (readonly [CareSessionKind, string])[]
 
 type Change = { knife: Knife; days: readonly string[]; carried: boolean }
 type Drag = { knifeId: string; from: string; to: string; carried: boolean }
@@ -116,11 +138,91 @@ function careKind(events: readonly MaintenanceEvent[]): CareSessionKind {
   return CARE_ORDER.find((kind) => kinds.includes(kind)) ?? 'other'
 }
 
+/** The open day as a column behind the bars and the dates. */
+function SelectedDay({
+  day,
+  windowDays,
+}: {
+  day: string | null
+  windowDays: readonly string[]
+}) {
+  const index = day === null ? -1 : windowDays.indexOf(day)
+  if (index < 0) return null
+  return (
+    <span
+      aria-hidden="true"
+      className={styles.selected}
+      style={{
+        left: `${(index / windowDays.length) * 100}%`,
+        width: `${100 / windowDays.length}%`,
+      }}
+    />
+  )
+}
+
+/** The dates above the lanes; each opens its day on the page. */
+function DateRow({
+  windowDays,
+  today,
+  selectedDay,
+  onSelectDay,
+}: {
+  windowDays: readonly string[]
+  today: string
+  selectedDay: string
+  onSelectDay: (day: string) => void
+}) {
+  const cursor = useDayCursor(windowDays[0], windowDays.at(-1)!, selectedDay)
+  return (
+    <div
+      role="group"
+      aria-label="Open a day"
+      className={styles.dates}
+      style={{ '--days': windowDays.length } as CSSProperties}
+      onKeyDown={cursor.onKeyDown}
+    >
+      {windowDays.map((day) => {
+        const weekday = formatDay(day, { weekday: 'short' })
+        return (
+          <button
+            key={day}
+            type="button"
+            data-day={day}
+            data-weekend={/^S/.test(weekday) || undefined}
+            tabIndex={day === cursor.tabDay ? 0 : -1}
+            aria-pressed={day === selectedDay}
+            aria-current={day === today ? 'date' : undefined}
+            aria-label={formatDay(day, {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            })}
+            title={formatDay(day, {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            })}
+            onClick={() => {
+              cursor.setCursor(day)
+              onSelectDay(day)
+            }}
+          >
+            <span>{weekday[0]}</span>
+            <b>{Number(day.slice(8))}</b>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function Lane({
   lane,
   care,
   sinceText,
   windowDays,
+  selectedDay,
+  readOnly,
   drag,
   onDrag,
   onCommit,
@@ -129,6 +231,9 @@ function Lane({
   care: CareDays
   sinceText: ReactNode
   windowDays: readonly string[]
+  /** The day open on the page, marked through every lane. */
+  selectedDay: string | null
+  readOnly: boolean
   drag: Drag | null
   onDrag: (drag: Drag | null) => void
   onCommit: (change: Change) => void
@@ -137,12 +242,11 @@ function Lane({
   const plate = useKnifeCutout(knife)
   const start = windowDays[0]
   const end = windowDays.at(-1)!
-  const [cursor, setCursor] = useState(end)
+  const cursor = useDayCursor(start, end)
   // The browser sends a click after a press that already changed the days.
   const pressedRef = useRef(false)
-  const trackRef = useRef<HTMLDivElement>(null)
-  const editable = windowDays.length <= EDITABLE_RANGE && canCarry(knife)
-  const focusDay = cursor >= start && cursor <= end ? cursor : end
+  const isFar = windowDays.length > EDITABLE_RANGE
+  const editable = !readOnly && !isFar && canCarry(knife)
 
   const shown = useMemo(() => {
     if (!drag) return days
@@ -194,7 +298,7 @@ function Lane({
     if (event.button !== 0 || !day) return
     event.currentTarget.setPointerCapture(event.pointerId)
     pressedRef.current = true
-    setCursor(day)
+    cursor.setCursor(day)
     onDrag({ knifeId: knife.id, from: day, to: day, carried: !days.has(day) })
   }
 
@@ -228,28 +332,13 @@ function Lane({
     if (!pressedRef.current && day) commit(day, day, !days.has(day))
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const next = {
-      ArrowLeft: shiftCarryDay(focusDay, -1),
-      ArrowRight: shiftCarryDay(focusDay, 1),
-      Home: start,
-      End: end,
-    }[event.key]
-    if (!next) return
-    event.preventDefault()
-    if (next < start || next > end) return
-    setCursor(next)
-    trackRef.current
-      ?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)
-      ?.focus()
-  }
-
   return (
     <li
       className={styles.lane}
       style={
         {
           '--knife': plate.color,
+          '--lane-bar': knifeTone(plate.color),
           '--days': windowDays.length,
         } as CSSProperties
       }
@@ -259,9 +348,8 @@ function Lane({
         <strong>{shortName(knife)}</strong>
       </Link>
       <div
-        ref={trackRef}
         className={styles.track}
-        data-far={windowDays.length > EDITABLE_RANGE || undefined}
+        data-far={isFar || undefined}
         role="group"
         aria-label={`${fullName(knife)}, carried on ${plural(
           windowDays.filter((day) => days.has(day)).length,
@@ -274,9 +362,10 @@ function Lane({
           onPointerUp,
           onPointerCancel: endPress,
           onClick,
-          onKeyDown,
+          onKeyDown: cursor.onKeyDown,
         })}
       >
+        <SelectedDay day={selectedDay} windowDays={windowDays} />
         {runs.map((run) => {
           const text = plural(run.days, 'day', 'days')
           // The length is written in the part of the bar after its last mark.
@@ -337,7 +426,7 @@ function Lane({
         })}
         {editable && (
           <div className={styles.days}>
-            {windowDays.map((day) => {
+            {windowDays.map((day, index) => {
               const events = care.get(day)
               const hint = dayHint(day)
               return (
@@ -345,10 +434,11 @@ function Lane({
                   key={day}
                   type="button"
                   data-day={day}
-                  tabIndex={day === focusDay ? 0 : -1}
+                  tabIndex={day === cursor.tabDay ? 0 : -1}
                   aria-pressed={shown.has(day)}
                   aria-label={`${shortName(knife)}, ${hint}: ${shown.has(day) ? 'carried' : 'not carried'}${events ? `. ${careText(events)}` : ''}`}
                   data-hint={hint}
+                  data-late={index >= windowDays.length / 2 || undefined}
                   title={events && careText(events)}
                 />
               )
@@ -381,14 +471,37 @@ function Lane({
   )
 }
 
-/** Insights: one lane per carried knife, with its care days on the same line. */
-export function CarryLog() {
+type CarryLogProps =
+  /** Insights: the last weeks at a glance, without anything to change. */
+  | { summary: true; day?: undefined; onSelectDay?: undefined }
+  /** The Carry page: the whole log, together with the day open above it. */
+  | { summary?: false; day: string; onSelectDay: (day: string) => void }
+
+/** One lane per carried knife, with its care days on the same line. */
+export function CarryLog({
+  summary = false,
+  day: selectedDay,
+  onSelectDay,
+}: CarryLogProps) {
   const { status, entries, today, setCarriedDays } = useCarry()
   const { ownedKnives } = useKnives()
   const { reminders } = useCare()
   const history = useMaintenanceHistory()
-  const [range, setRange] = useState<number>(RANGES[0].days)
+  const [narrow, setNarrow] = useState(false)
+  const [rangeId, setRangeId] = useState<Range>('days')
+  const ranges = rangesFor(narrow)
+  const { days: range, label: rangeLabel } = ranges.find(
+    ({ id }) => id === rangeId,
+  )!
   const [page, setPage] = useState(0)
+  // The days on screen follow the open day, until the collector pages away.
+  const [followedDay, setFollowedDay] = useState(selectedDay)
+  const pageOf = (day: string | undefined, days: number) =>
+    day && today ? Math.floor(daysSinceCarry(day, today) / days) : 0
+  if (selectedDay !== followedDay) {
+    setFollowedDay(selectedDay)
+    setPage(pageOf(selectedDay, range))
+  }
   const [sort, setSort] = useState<Sort>('recent')
   const [expanded, setExpanded] = useState(false)
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -403,6 +516,15 @@ export function CarryLog() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [drag])
+
+  const measure = useCallback((node: HTMLDivElement | null) => {
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) =>
+      setNarrow(entry.contentRect.width < NARROW_WIDTH),
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
 
   // Changes show at once and stay in place while they are being saved.
   const lanes = useMemo(() => {
@@ -470,10 +592,11 @@ export function CarryLog() {
 
   if (!lanes.length)
     return (
-      <div className={styles.root}>
+      <div ref={measure} className={cn(styles.root, knifeTones)}>
         <p className={styles.note}>
-          No carries logged yet. Open a knife and select Carry today, or use the
-          arrow beside it to add a past day.
+          {summary
+            ? 'No carries logged yet. Select Details to log what is in your pocket.'
+            : 'No carries logged yet. Pick a knife above, or open one in your collection and select Carry today.'}
         </p>
         {undoButton}
       </div>
@@ -504,6 +627,7 @@ export function CarryLog() {
     today,
   )
   const isFar = range > EDITABLE_RANGE
+  const limit = summary ? SUMMARY_LIMIT : LANE_LIMIT
   const ticks = windowDays.flatMap((day, index) => {
     const date = new Date(`${day}T00:00:00Z`)
     if (isFar ? date.getUTCDate() !== 1 : date.getUTCDay() !== 1) return []
@@ -530,9 +654,9 @@ export function CarryLog() {
     ? sort === 'recent'
       ? lanes
       : sorted
-    : sorted.slice(0, LANE_LIMIT)
+    : sorted.slice(0, limit)
   const canExpand =
-    expanded || Math.min(LANE_LIMIT, sorted.length) < lanes.length
+    !summary && (expanded || Math.min(limit, sorted.length) < lanes.length)
 
   function sinceText(lane: CarryLane<Knife>) {
     // Without the history, "not logged" could be wrong.
@@ -552,80 +676,94 @@ export function CarryLog() {
       </>
     )
   }
-  const sortButton = (value: Sort, label: string) => (
-    <button
-      type="button"
-      data-sort={value}
-      aria-pressed={sort === value}
-      onClick={() => setSort(sort === value ? 'recent' : value)}
-    >
-      {label}
-    </button>
-  )
+  const heading = (value: Sort, label: string) =>
+    summary ? (
+      <span data-column={value}>{label}</span>
+    ) : (
+      <button
+        type="button"
+        data-column={value}
+        aria-pressed={sort === value}
+        onClick={() => setSort(sort === value ? 'recent' : value)}
+      >
+        {label}
+      </button>
+    )
 
   return (
-    <div className={styles.root}>
+    <div ref={measure} className={cn(styles.root, knifeTones)}>
       <div className={styles.top}>
         <p className={styles.sentence}>{describeCarry(lanes, today)}</p>
-        <div className={styles.controls}>
-          {(page > 0 || firstDay < start) && (
-            <div className={styles.pager}>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label={`Previous ${isFar ? '6 months' : '5 weeks'}`}
-                disabled={firstDay >= start}
-                onClick={() => setPage(page + 1)}
-              >
-                <ChevronLeft aria-hidden="true" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label={`Next ${isFar ? '6 months' : '5 weeks'}`}
-                disabled={page === 0}
-                onClick={() => setPage(page - 1)}
-              >
-                <ChevronRight aria-hidden="true" />
-              </Button>
+        {!summary && (
+          <div className={styles.controls}>
+            {(page > 0 || firstDay < start) && (
+              <div className={styles.pager}>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label={`Previous ${rangeLabel.toLowerCase()}`}
+                  disabled={firstDay >= start}
+                  onClick={() => setPage(page + 1)}
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label={`Next ${rangeLabel.toLowerCase()}`}
+                  disabled={page === 0}
+                  onClick={() => setPage(page - 1)}
+                >
+                  <ChevronRight aria-hidden="true" />
+                </Button>
+              </div>
+            )}
+            <div className={styles.rangeTabs} role="group" aria-label="Period">
+              {ranges.map(({ id, days, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={rangeId === id}
+                  onClick={() => {
+                    setRangeId(id)
+                    setPage(pageOf(selectedDay, days))
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-          )}
-          <div className={styles.rangeTabs} role="group" aria-label="Period">
-            {RANGES.map(({ days, label }) => (
-              <button
-                key={days}
-                type="button"
-                aria-pressed={range === days}
-                onClick={() => {
-                  setRange(days)
-                  setPage(0)
-                }}
-              >
-                {label}
-              </button>
-            ))}
           </div>
-        </div>
+        )}
       </div>
 
       <div className={styles.head}>
-        <div className={styles.axis} aria-hidden="true">
-          {ticks.map(({ day, left, label, isLast }) => (
-            <span
-              key={day}
-              data-last={isLast || undefined}
-              // The last date keeps room for itself inside the lane.
-              style={{ left: `min(${left}%, 100% - ${isFar ? 24 : 40}px)` }}
-            >
-              {label}
-            </span>
-          ))}
-        </div>
-        {sortButton('count', 'Carries')}
-        {sortButton('sharpening', 'Since sharpening')}
+        {onSelectDay && !isFar ? (
+          <DateRow
+            windowDays={windowDays}
+            today={today}
+            selectedDay={selectedDay}
+            onSelectDay={onSelectDay}
+          />
+        ) : (
+          <div className={styles.axis} aria-hidden="true">
+            {ticks.map(({ day, left, label, isLast }) => (
+              <span
+                key={day}
+                data-last={isLast || undefined}
+                // The last date keeps room for itself inside the lane.
+                style={{ left: `min(${left}%, 100% - ${isFar ? 24 : 40}px)` }}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+        )}
+        {heading('count', 'Carries')}
+        {heading('sharpening', 'Since sharpening')}
       </div>
       {visible.length ? (
-        <ul className={styles.lanes}>
+        <ul aria-label="Knives" className={styles.lanes}>
           {visible.map((lane) => (
             <Lane
               key={lane.knife.id}
@@ -633,6 +771,8 @@ export function CarryLog() {
               care={care.get(lane.knife.id) ?? NO_CARE}
               sinceText={sinceText(lane)}
               windowDays={windowDays}
+              selectedDay={selectedDay ?? null}
+              readOnly={summary}
               drag={drag?.knifeId === lane.knife.id ? drag : null}
               onDrag={setDrag}
               onCommit={(change) => void save(change)}
@@ -645,23 +785,45 @@ export function CarryLog() {
         </p>
       )}
 
-      {(undoButton || canExpand) && (
-        <div className={styles.foot}>
-          {undoButton}
-          {canExpand && (
-            <Button
-              variant="outline"
-              size="sm"
-              aria-expanded={expanded}
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded
-                ? 'Show fewer'
-                : `Show all ${number.format(lanes.length)}`}
-            </Button>
-          )}
-        </div>
-      )}
+      <div className={styles.foot}>
+        {!summary && (
+          <p className={styles.help}>
+            {isFar
+              ? `A dot above a lane is logged care. Switch to ${ranges[0].label} to change days.`
+              : 'Select a date to open it above. Click or drag along a line to add and remove days of that knife.'}
+          </p>
+        )}
+        {!isFar && (
+          <ul aria-label="Care marks" className={styles.legend}>
+            {CARE_LEGEND.map(([kind, label]) => {
+              const Icon = CARE_ICONS[kind]
+              return (
+                <li key={kind}>
+                  <Icon aria-hidden="true" />
+                  {label}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {!summary && (undoButton || canExpand) && (
+          <div className={styles.actions}>
+            {undoButton}
+            {canExpand && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded
+                  ? 'Show fewer'
+                  : `Show all ${number.format(lanes.length)}`}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

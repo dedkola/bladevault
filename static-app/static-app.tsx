@@ -37,6 +37,7 @@ import {
 
 const Insights = lazy(() => import('@/app/insights/page'))
 const Collection = lazy(() => import('@/app/collection/page'))
+const Carry = lazy(() => import('@/app/carry/page'))
 const Studio = lazy(() => import('@/app/studio/page'))
 const Add = lazy(() => import('@/app/add/page'))
 const Compare = lazy(() => import('@/app/compare/page'))
@@ -68,6 +69,7 @@ function Route() {
   if (pathname === '/') return <EntryPage />
   if (pathname === '/insights') return <Insights />
   if (pathname === '/collection') return <Collection />
+  if (pathname === '/carry') return <Carry />
   if (pathname === '/studio') return <Studio />
   if (pathname === '/add') return <Add />
   if (pathname === '/compare') return <Compare />

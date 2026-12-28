@@ -23,6 +23,7 @@ import {
   Wrench,
   Inbox,
   MessageSquare,
+  PocketKnife,
   X,
 } from 'lucide-react'
 import { CompareIcon } from '@/components/icons/compare-icon'
@@ -35,6 +36,7 @@ import { useCare } from '@/components/providers/care-provider'
 import { useMarketFilter } from '@/components/providers/market-provider'
 import { useCareInbox } from '@/components/providers/care-inbox-provider'
 import { CareInboxCount } from '@/components/care-inbox'
+import { CarryNavCount } from '@/components/carry/carry-nav-count'
 import { WishlistNavCount } from '@/components/wishlist/wishlist-nav-count'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -58,6 +60,7 @@ const links = [
   { href: '/insights', label: 'Insights', icon: LayoutDashboard },
   { href: '/inbox', label: 'Inbox', icon: Inbox },
   { href: '/collection', label: 'Collection', icon: Library },
+  { href: '/carry', label: 'Carry', icon: PocketKnife },
   { href: '/studio', label: 'Studio', icon: GalleryVertical },
   { href: '/compare', label: 'Compare', icon: CompareIcon },
   { href: '/wishlist', label: 'Wishlist', icon: Heart },
@@ -287,6 +290,9 @@ export function Sidebar() {
                   ) : null}
                   {link.href === '/wishlist' ? (
                     <WishlistNavCount active={isActive} />
+                  ) : null}
+                  {link.href === '/carry' ? (
+                    <CarryNavCount active={isActive} />
                   ) : null}
                   {link.href === '/inbox' ? <CareInboxCount /> : null}
                 </span>

@@ -8,6 +8,7 @@ import {
 } from '@/lib/price-monitor/notifications'
 import type { PopupNotificationSettings } from '@/lib/settings-shared'
 import {
+  getSystemMessageBox,
   isSystemMessageUnread,
   type SystemMessage,
 } from '@/lib/system-messages'
@@ -31,6 +32,8 @@ const SEEN_LIMIT = 500
 /**
  * Unread, open messages that could pop up. Achievements are left out: they
  * have their own celebration. Care messages count only while reminders are on.
+ * The carry question for `answeringDay` counts although it is read: it stays
+ * on screen until the collector has picked every knife.
  */
 export function collectPopupCandidates({
   care,
@@ -38,12 +41,14 @@ export function collectPopupCandidates({
   system,
   price,
   now,
+  answeringDay = null,
 }: {
   care: readonly CareNotification[]
   careEnabled: boolean
   system: readonly SystemMessage[]
   price: readonly PriceNotification[]
   now: Date
+  answeringDay?: string | null
 }): InboxPopupRef[] {
   const candidates: InboxPopupRef[] = []
   for (const row of price) {
@@ -55,7 +60,15 @@ export function collectPopupCandidates({
     })
   }
   for (const row of system) {
-    if (row.kind === 'achievement' || !isSystemMessageUnread(row)) continue
+    const answering =
+      row.kind === 'carry-question' &&
+      row.key === answeringDay &&
+      getSystemMessageBox(row) === 'open'
+    if (
+      row.kind === 'achievement' ||
+      (!isSystemMessageUnread(row) && !answering)
+    )
+      continue
     candidates.push({
       key: `system:${row.id}:${row.occurredAt}`,
       type: 'system',

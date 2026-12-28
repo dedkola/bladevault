@@ -15,6 +15,7 @@ import { readJsonResponse } from '@/lib/api-response'
 import {
   canCarry,
   formatCarryDay,
+  joinNames,
   type CarryChange,
   type CarryEntry,
 } from '@/lib/carry'
@@ -37,8 +38,15 @@ type CarryContextValue = {
     change: CarryDaysChange,
     knifeName: string,
   ) => Promise<string[]>
+  /** Logs or removes several knives on one day, reported as one change. */
+  setCarriedKnives: (
+    day: string,
+    knives: readonly CarriedKnife[],
+    carried: boolean,
+  ) => Promise<void>
 }
 
+type CarriedKnife = Pick<Knife, 'id' | 'name' | 'brand'>
 type CarryDaysChange = Omit<CarryChange, 'day'> & { days: readonly string[] }
 
 const CarryContext = createContext<CarryContextValue>({
@@ -47,6 +55,9 @@ const CarryContext = createContext<CarryContextValue>({
   entries: [],
   today: null,
   setCarriedDays: async () => {
+    throw new Error('The carry log is unavailable here.')
+  },
+  setCarriedKnives: async () => {
     throw new Error('The carry log is unavailable here.')
   },
 })
@@ -137,15 +148,14 @@ export function CarryProvider({ children }: { children: React.ReactNode }) {
     }
   }, [externalChange])
 
-  const saveDays = useCallback(
+  const saveChanges = useCallback(
     async (
-      { knifeId, days, carried }: CarryDaysChange,
-      knifeName: string,
-    ): Promise<string[]> => {
-      const saved: string[] = []
+      changes: readonly CarryChange[],
+      describe: (saved: readonly CarryChange[]) => string,
+    ): Promise<CarryChange[]> => {
+      const saved: CarryChange[] = []
       try {
-        for (const day of days) {
-          const change = { knifeId, day, carried }
+        for (const change of changes) {
           const response = await fetch('/api/carry', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -156,17 +166,18 @@ export function CarryProvider({ children }: { children: React.ReactNode }) {
             throw new Error(data.error || 'The carry log could not be saved.')
           savedRef.current += 1
           setEntries((current) => applyChange(current, change))
-          saved.push(day)
+          saved.push(change)
         }
-        if (saved.length) showFeedback(describeSaved(knifeName, saved, carried))
+        if (saved.length) showFeedback(describe(saved))
       } catch (error) {
         const reason =
           error instanceof Error
             ? error.message
             : 'The carry log could not be saved.'
+        const unit = changes[0].day === changes.at(-1)?.day ? 'knives' : 'days'
         showFeedback(
           saved.length
-            ? `${reason} Only ${saved.length} of ${days.length} days were saved.`
+            ? `${reason} Only ${saved.length} of ${changes.length} ${unit} were saved.`
             : reason,
           'error',
         )
@@ -176,18 +187,62 @@ export function CarryProvider({ children }: { children: React.ReactNode }) {
     },
     [scheduleVaultBackup, showFeedback],
   )
-  const setCarriedDays = useCallback(
-    (change: CarryDaysChange, knifeName: string) => {
-      const result = queueRef.current.then(() => saveDays(change, knifeName))
+  const enqueue = useCallback(
+    (...args: Parameters<typeof saveChanges>) => {
+      const result = queueRef.current.then(() => saveChanges(...args))
       queueRef.current = result
       return result
     },
-    [saveDays],
+    [saveChanges],
+  )
+  const setCarriedDays = useCallback(
+    async (
+      { knifeId, days, carried }: CarryDaysChange,
+      knifeName: string,
+    ): Promise<string[]> => {
+      const saved = await enqueue(
+        days.map((day) => ({ knifeId, day, carried })),
+        (changes) =>
+          describeSaved(
+            knifeName,
+            changes.map(({ day }) => day),
+            carried,
+          ),
+      )
+      return saved.map(({ day }) => day)
+    },
+    [enqueue],
+  )
+  const setCarriedKnives = useCallback(
+    async (day: string, knives: readonly CarriedKnife[], carried: boolean) => {
+      await enqueue(
+        knives.map(({ id }) => ({ knifeId: id, day, carried })),
+        () =>
+          describeSaved(
+            joinNames(
+              knives.map(
+                ({ brand, name }) =>
+                  `${brand} ${name}`.trim() || 'Untitled knife',
+              ),
+            ),
+            [day],
+            carried,
+          ),
+      )
+    },
+    [enqueue],
   )
 
   const value = useMemo<CarryContextValue>(
-    () => ({ available: true, status, entries, today, setCarriedDays }),
-    [status, entries, today, setCarriedDays],
+    () => ({
+      available: true,
+      status,
+      entries,
+      today,
+      setCarriedDays,
+      setCarriedKnives,
+    }),
+    [status, entries, today, setCarriedDays, setCarriedKnives],
   )
   return <CarryContext.Provider value={value}>{children}</CarryContext.Provider>
 }
@@ -253,5 +308,47 @@ export function useCarryToday(
     toggle: async () => {
       if (today) await toggleDay(today)
     },
+  }
+}
+
+/**
+ * One day of the log for a knife picker. A tap shows at once, while the
+ * changes are still being saved in their order.
+ */
+export function useCarryDay(day: string) {
+  const { status, entries, setCarriedKnives } = useCarry()
+  const [pending, setPending] = useState<
+    readonly { ids: readonly string[]; carried: boolean }[]
+  >([])
+  const carried = useMemo(() => {
+    const ids = new Set(
+      entries
+        .filter((entry) => entry.day === day)
+        .map(({ knifeId }) => knifeId),
+    )
+    for (const change of pending)
+      for (const id of change.ids)
+        if (change.carried) ids.add(id)
+        else ids.delete(id)
+    return ids
+  }, [entries, day, pending])
+
+  async function setKnives(knives: readonly CarriedKnife[], add: boolean) {
+    const changed = knives.filter(({ id }) => carried.has(id) !== add)
+    if (!changed.length) return
+    const change = { ids: changed.map(({ id }) => id), carried: add }
+    setPending((list) => [...list, change])
+    try {
+      await setCarriedKnives(day, changed, add)
+    } finally {
+      setPending((list) => list.filter((item) => item !== change))
+    }
+  }
+
+  return {
+    /** Ids of the knives carried on this day. */
+    carried: carried as ReadonlySet<string>,
+    disabled: status !== 'ready',
+    setKnives,
   }
 }

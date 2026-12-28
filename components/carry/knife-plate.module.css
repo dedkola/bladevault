@@ -1,0 +1,40 @@
+/* How a color read from a photo is made readable, see knifeTone(). */
+.tones {
+  --tone-low: 0.42;
+  --tone-high: 0.53;
+  --tone-shift: 0.05;
+  --tone-gain: 1.4;
+  --tone-chroma: 0.14;
+}
+:global(.dark) .tones {
+  --tone-low: 0.68;
+  --tone-high: 0.76;
+  --tone-shift: 0.18;
+  --tone-gain: 1.2;
+  --tone-chroma: 0.12;
+}
+
+/* White in dark styles too, like the background of the photos. */
+.plate {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--plate-width, 66px);
+  height: var(--plate-height, 40px);
+  overflow: hidden;
+  border-radius: 9px;
+  background: #fff;
+  color: #55555a;
+}
+.cutout {
+  padding: 5px 7px;
+  object-fit: contain;
+}
+.photo {
+  object-fit: cover;
+}
+/* The photo appears trimmed, instead of jumping once it has been read. */
+.photo[data-reading] {
+  opacity: 0;
+}
