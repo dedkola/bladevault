@@ -140,6 +140,8 @@ export function BenchWorkspaceProvider({
   if (draft && (!draftHolds || draft.value === urlQuery)) setDraft(null)
   const query = draft && draftHolds ? draft.value : urlQuery
   const queryTimer = useRef(0)
+  /** The search `queryTimer` is about to write. */
+  const pendingQuery = useRef<string | null>(null)
   useEffect(() => () => window.clearTimeout(queryTimer.current), [])
 
   const writeFilters = useCallback(
@@ -166,6 +168,22 @@ export function BenchWorkspaceProvider({
     [],
   )
 
+  /** Writes a search still waiting for its delay right away. */
+  const flushQuery = useCallback(() => {
+    window.clearTimeout(queryTimer.current)
+    const value = pendingQuery.current
+    if (value === null) return
+    pendingQuery.current = null
+    const next = value.trim() ? value : ''
+    setDraft(
+      (current) => current && { ...current, bases: [...current.bases, next] },
+    )
+    writeFilters((params) => {
+      if (next) params.set('q', next)
+      else params.delete('q')
+    })
+  }, [writeFilters])
+
   const setQuery = useCallback(
     (value: string) => {
       setDraft((current) => ({
@@ -173,23 +191,15 @@ export function BenchWorkspaceProvider({
         value,
       }))
       window.clearTimeout(queryTimer.current)
-      queryTimer.current = window.setTimeout(() => {
-        const next = value.trim() ? value : ''
-        setDraft(
-          (current) =>
-            current && { ...current, bases: [...current.bases, next] },
-        )
-        writeFilters((params) => {
-          if (next) params.set('q', next)
-          else params.delete('q')
-        })
-      }, QUERY_DELAY_MS)
+      pendingQuery.current = value
+      queryTimer.current = window.setTimeout(flushQuery, QUERY_DELAY_MS)
     },
-    [urlQuery, writeFilters],
+    [urlQuery, flushQuery],
   )
 
   const clearFilters = useCallback(() => {
     window.clearTimeout(queryTimer.current)
+    pendingQuery.current = null
     setDraft(null)
     writeFilters((params) => {
       for (const key of [...params.keys()]) params.delete(key)
@@ -268,6 +278,9 @@ export function BenchWorkspaceProvider({
   const open = useCallback(
     (id: string) => {
       const href = hrefFor(id)
+      // A search typed just now belongs to the entry being left, so Back
+      // brings it back.
+      flushQuery()
       if (!onCollection) {
         router.push(href)
         return
@@ -278,12 +291,14 @@ export function BenchWorkspaceProvider({
       if (current) window.history.replaceState(null, '', href)
       else window.history.pushState(null, '', href)
     },
-    [hrefFor, onCollection, router],
+    [flushQuery, hrefFor, onCollection, router],
   )
 
   const close = useCallback(() => {
-    if (onCollection) window.history.pushState(null, '', hrefFor(null))
-  }, [hrefFor, onCollection])
+    if (!onCollection) return
+    flushQuery()
+    window.history.pushState(null, '', hrefFor(null))
+  }, [flushQuery, hrefFor, onCollection])
 
   const step = useCallback(
     (delta: 1 | -1) => {

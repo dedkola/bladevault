@@ -57,6 +57,45 @@ test('opens a knife from the sidebar search beside its market', async ({
   await expect(search).toHaveValue('psk')
 })
 
+test('keeps a search when a knife opens or closes right after typing', async ({
+  page,
+  request,
+}) => {
+  await seedKnife(request)
+  const fixed = await seedKnife(request, { name: 'PSK' })
+  await request.post('/api/settings', { data: { themeStyle: 'bench' } })
+  await page.clock.install()
+  await page.goto('/collection')
+  const sidebar = page.getByRole('complementary', { name: 'Find a knife' })
+  await expect(sidebar.getByRole('status')).toHaveText('2 knives')
+
+  // With the page's clock stopped, the delay before a typed search reaches
+  // the URL never ends, as if every key came right after the last one.
+  await page.clock.pauseAt(Date.now() + 10_000)
+  const search = sidebar.getByRole('textbox', { name: 'Search knives' })
+  await search.fill('psk')
+  await expect(sidebar.getByRole('status')).toHaveText('1 of 2')
+  await expect(page).toHaveURL(/\/collection$/)
+  await search.press('Enter')
+  const knife = page.getByRole('region', { name: 'Knife', exact: true })
+  await expect(knife.getByRole('heading', { name: 'PSK' })).toBeVisible()
+  await page.goBack()
+  await expect(knife).toHaveCount(0)
+  await expect(page).toHaveURL(/\/collection\?q=psk$/)
+  await expect(search).toHaveValue('psk')
+
+  // Closing the knife leaves its entry the same way.
+  await page.goForward()
+  await expect(knife).toBeVisible()
+  await search.fill('bug')
+  await expect(search).toHaveValue('bug')
+  await knife.getByRole('button', { name: 'Close knife' }).click()
+  await expect(page).toHaveURL(/\/collection\?q=bug$/)
+  await page.goBack()
+  await expect(page).toHaveURL(new RegExp(`q=bug&knife=${fixed.knife.id}$`))
+  await expect(search).toHaveValue('bug')
+})
+
 test('remembers the width of the knife and market columns', async ({
   page,
   request,
