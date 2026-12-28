@@ -28,6 +28,7 @@
 - [Customize cards and collection appearance](guides/customize-appearance.md)
 - [Compare knives](guides/compare.md)
 - [Show off your collection in Studio](guides/studio.md)
+- [Log what you carry](guides/carry.md)
 - [Keep notes on a knife](guides/notes.md)
 - [Log maintenance and sharpening](guides/log-maintenance.md)
 - [Plan purchases with the Wishlist](guides/wishlist.md)
