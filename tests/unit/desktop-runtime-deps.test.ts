@@ -88,7 +88,7 @@ function makeProject({ aliasAsCopy }: { aliasAsCopy: boolean }) {
   return { root, standalone, alias }
 }
 
-// The Sentry layout behind the 2.6.x Windows failure: the injection alias
+// The package layout behind the 2.6.x Windows failure: the injection alias
 // needs utils and core, utils needs core and conventions, core needs
 // conventions, and the top-level core is a stub of another version. Nesting
 // each dependency under the one that needs it made paths too long for the
