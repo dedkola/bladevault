@@ -102,7 +102,7 @@
     "typescript": "^6.0.3",
     "vite": "^8.4.2",
     "vitest": "^5.1.2",
-    "wrangler": "4.173.1"
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "next": {
