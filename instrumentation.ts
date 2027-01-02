@@ -46,6 +46,26 @@ export async function register() {
       }
     }
 
+    // Old restore copies and unfinished backups can take many gigabytes.
+    // Runs in the background. Dev servers use the real vault, so never there.
+    if (
+      process.env.NEXT_PHASE !== 'phase-production-build' &&
+      process.env.NODE_ENV === 'production'
+    ) {
+      try {
+        const { removeLeftoversAtStartup } =
+          await import('./lib/vault-leftovers')
+        void removeLeftoversAtStartup().catch((error) => {
+          console.error('[bladevault-cleanup] Startup cleanup failed', error)
+        })
+      } catch (error) {
+        console.error(
+          '[bladevault-cleanup] Could not start the startup cleanup',
+          error,
+        )
+      }
+    }
+
     // Stop the price worker, release its lease and exit on SIGTERM/SIGINT,
     // and when the desktop app that started this server is gone: Next alone
     // can wait forever on open connections (lib/server-shutdown).

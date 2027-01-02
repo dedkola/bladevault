@@ -27,20 +27,19 @@ import {
   endLocalRestore,
   getLocalDataDirPath,
   LOCAL_DB_SCHEMA_VERSION,
+  VAULT_ENTRY_NAMES,
 } from '@/lib/local-db'
+import { removeVaultLeftovers } from '@/lib/vault-leftovers'
 
 function shouldIgnoreSystemEntry(name: string): boolean {
   return name === '.DS_Store' || name === '__MACOSX' || name.startsWith('._')
 }
 
-function shouldIgnoreCopiedDataEntry(
-  name: string,
-  includeSqliteSidecars: boolean,
-): boolean {
+function shouldIgnoreCopiedDataEntry(name: string): boolean {
   return (
     shouldIgnoreSystemEntry(name) ||
-    (!includeSqliteSidecars &&
-      (name.endsWith('.sqlite-wal') || name.endsWith('.sqlite-shm')))
+    name.endsWith('.sqlite-wal') ||
+    name.endsWith('.sqlite-shm')
   )
 }
 
@@ -48,11 +47,10 @@ async function ensureDirectory(dirPath: string) {
   await fs.mkdir(dirPath, { recursive: true })
 }
 
-async function listDataEntries(dirPath: string, includeSqliteSidecars = false) {
+async function listDataEntries(dirPath: string) {
   try {
     return (await fs.readdir(dirPath, { withFileTypes: true })).filter(
-      (entry) =>
-        !shouldIgnoreCopiedDataEntry(entry.name, includeSqliteSidecars),
+      (entry) => !shouldIgnoreCopiedDataEntry(entry.name),
     )
   } catch (error) {
     if (
@@ -67,19 +65,54 @@ async function listDataEntries(dirPath: string, includeSqliteSidecars = false) {
   }
 }
 
-async function copyDirectoryContents(
-  sourceDir: string,
-  targetDir: string,
-  includeSqliteSidecars = false,
-) {
+async function entryExists(entryPath: string): Promise<boolean> {
+  try {
+    await fs.lstat(entryPath)
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    throw error
+  }
+}
+
+async function findVaultEntries(directory: string): Promise<string[]> {
+  const found: string[] = []
+  for (const name of VAULT_ENTRY_NAMES)
+    if (await entryExists(path.join(directory, name))) found.push(name)
+  return found
+}
+
+/**
+ * Which top-level entries a restore moves out of and into the data folder.
+ * Only the vault itself is replaced. Anything else the user keeps there stays,
+ * and the backup's version of such a file is used only if it is missing.
+ */
+async function planReplacement(dataDir: string, stagingDir: string) {
+  // Both sides are looked up by path: macOS and Windows ignore case, so the
+  // photo folder can be listed as `Images`.
+  const oldEntries = await findVaultEntries(dataDir)
+  const newEntries = await findVaultEntries(stagingDir)
+  for (const { name } of await listDataEntries(stagingDir))
+    if (
+      !VAULT_ENTRY_NAMES.includes(name.toLowerCase()) &&
+      !(await entryExists(path.join(dataDir, name)))
+    )
+      newEntries.push(name)
+  // Never move the current vault aside with nothing to put in its place.
+  if (!newEntries.includes('bladevault.sqlite'))
+    throw new Error('The prepared backup is missing. Try the restore again.')
+  return { oldEntries, newEntries }
+}
+
+async function copyDirectoryContents(sourceDir: string, targetDir: string) {
   await ensureDirectory(targetDir)
-  const entries = await listDataEntries(sourceDir, includeSqliteSidecars)
+  const entries = await listDataEntries(sourceDir)
 
   for (const entry of entries) {
     const source = path.join(sourceDir, entry.name)
     const destination = path.join(targetDir, entry.name)
     if (entry.isDirectory()) {
-      await copyDirectoryContents(source, destination, includeSqliteSidecars)
+      await copyDirectoryContents(source, destination)
     } else if (entry.isFile()) {
       try {
         await fs.copyFile(source, destination, constants.COPYFILE_FICLONE_FORCE)
@@ -268,6 +301,7 @@ export async function replaceLocalDataFromDirectory(
     restoreGuard = true
     closeLocalDb()
     clearStorageCache()
+    const replacement = await planReplacement(currentDataDir, stagingDir)
     await ensureDirectory(safetyBackupDir)
     journal = {
       ownerPid: process.pid,
@@ -275,12 +309,7 @@ export async function replaceLocalDataFromDirectory(
       state: 'switching',
       stagingDir,
       safetyBackupDir,
-      oldEntries: (await listDataEntries(currentDataDir, true)).map(
-        (entry) => entry.name,
-      ),
-      newEntries: (await listDataEntries(stagingDir)).map(
-        (entry) => entry.name,
-      ),
+      ...replacement,
     }
     await saveRestoreJournal(currentDataDir, journal)
     try {
@@ -319,12 +348,14 @@ export async function replaceLocalDataFromDirectory(
     await fs
       .rm(getLocalRestoreJournalPath(currentDataDir), { force: true })
       .catch(() => {})
-    const safetyBackupCreated = journal.oldEntries.length > 0
     journal = null
+    // The safety copy only served the rollback above. Keeping it would add a
+    // whole vault to the disk with every restore. The restore is complete, so
+    // its result does not wait for the deletion, which never throws.
+    void removeVaultLeftovers(currentDataDir)
     return {
       ok: true,
       restoredAt: new Date().toISOString(),
-      safetyBackupCreated,
       generation: getVaultGeneration(currentDataDir),
     }
   } catch (error) {

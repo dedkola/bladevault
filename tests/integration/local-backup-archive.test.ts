@@ -6,7 +6,7 @@ import os from 'os'
 import path from 'path'
 import * as unzipper from 'unzipper'
 import { ZipFile } from 'yazl'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as activityRoute from '@/app/api/activity/route'
 import * as localBackupRoute from '@/app/api/local-backup/archive/route'
 import * as logsRoute from '@/app/api/logs/route'
@@ -233,8 +233,15 @@ describe('local backup archive route', () => {
     expect(restored.status).toBe(200)
     await expect(restored.json()).resolves.toMatchObject({
       manifest: { knifeCount: 1, imageCount: 1 },
-      safetyBackupCreated: true,
     })
+    const { dataDir } = vault
+    await vi.waitFor(async () =>
+      expect(
+        (await fs.readdir(dataDir)).filter((entry) =>
+          /^\._bladevault-(before-restore|restore-stage)-/.test(entry),
+        ),
+      ).toEqual([]),
+    )
 
     storage = new LocalStorage()
     const restoredKnife = await storage.getKnifeById(knife.id)

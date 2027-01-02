@@ -161,6 +161,41 @@ describe('local restore rollback and recovery', () => {
     expect(recoverInterruptedLocalRestore(vault.dataDir)).toBe(false)
   })
 
+  it('puts a linked folder back even though the link no longer resolves', async () => {
+    const journal = await recoveryFixture()
+    const moved = path.join(journal.safetyBackupDir, 'a.txt')
+    await fs.rm(moved)
+    await fs.symlink(path.join('..', 'photos-elsewhere'), moved)
+    expect(recoverInterruptedLocalRestore(vault.dataDir)).toBe(true)
+    expect(await fs.readlink(path.join(vault.dataDir, 'a.txt'))).toBe(
+      path.join('..', 'photos-elsewhere'),
+    )
+    expect(await fs.readdir(journal.safetyBackupDir)).toEqual([])
+  })
+
+  it('stops the rollback when an entry cannot be checked', async () => {
+    const journal = await recoveryFixture()
+    const lstat = fsSync.lstatSync.bind(fsSync)
+    vi.spyOn(fsSync, 'lstatSync').mockImplementation(((
+      target: string,
+      options: object,
+    ) => {
+      if (String(target) === path.join(journal.safetyBackupDir, 'b.txt'))
+        throw Object.assign(new Error('i/o error'), { code: 'EIO' })
+      return lstat(target, options)
+    }) as typeof fsSync.lstatSync)
+    expect(() => recoverInterruptedLocalRestore(vault.dataDir)).toThrow(
+      'i/o error',
+    )
+    vi.restoreAllMocks()
+    expect(
+      await fs.readFile(path.join(journal.safetyBackupDir, 'b.txt'), 'utf8'),
+    ).toBe('old b')
+    await expect(
+      fs.access(getLocalRestoreJournalPath(vault.dataDir)),
+    ).resolves.toBeUndefined()
+  })
+
   it('cleans a committed journal while keeping the new collection and the safety copy', async () => {
     const journal = await recoveryFixture('committed')
     expect(recoverInterruptedLocalRestore(vault.dataDir)).toBe(true)

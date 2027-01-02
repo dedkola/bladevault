@@ -207,6 +207,10 @@ type McpRuntimeStatus = {
   }
 }
 
+// No copy of the replaced vault is kept, so both restore prompts say so.
+const RESTORE_REPLACES_VAULT =
+  'This permanently replaces your current collection and photos. To keep them, download a full backup first.'
+
 const settingsTabTriggerClassName =
   'flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors xl:w-full'
 
@@ -1362,7 +1366,7 @@ export default function SettingsView() {
     const label = getCloudBackupProviderLabel(provider)
     if (
       !window.confirm(
-        `Restore the backup from ${label} and replace the local database on this device? You can keep browsing while editing is temporarily paused.`,
+        `Restore the backup from ${label}?\n\n${RESTORE_REPLACES_VAULT} You can keep browsing during the restore, but editing is paused.`,
       )
     ) {
       return
@@ -1483,7 +1487,7 @@ export default function SettingsView() {
       const manifest = inspectData.manifest
       const createdAt = formatSyncTime(manifest.createdAt, settings?.timeFormat)
       const confirmed = window.confirm(
-        `Restore ${manifest.knifeCount} knives and ${manifest.imageCount} images from the backup created ${createdAt}?\n\nThis replaces the current local database and images. BladeVault will keep a safety copy of the current data.`,
+        `Restore ${manifest.knifeCount} knives and ${manifest.imageCount} images from the backup created ${createdAt}?\n\n${RESTORE_REPLACES_VAULT}`,
       )
       if (!confirmed) {
         setLocalBackupStatus('idle')

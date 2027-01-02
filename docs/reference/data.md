@@ -43,7 +43,7 @@ You can also change that setting's value directly to choose a replacement passwo
 
 Open **Settings → Backup & Restore → Download ZIP** to save a portable full-vault backup without a cloud account. The archive includes the database, collection settings, Smart Collections, saved comparisons, history, and local images.
 
-Use **Restore from local ZIP** in the same panel to validate an archive and review its contents before replacing the current vault. BladeVault creates a safety copy of the current data before restoring. The panel also offers **Print Report** to open the Overview for printing or saving as a PDF.
+Use **Restore from local ZIP** in the same panel to validate an archive and review its contents before replacing the current vault. The restore permanently replaces the current data, so download a full backup first if you may need it again. The panel also offers **Print Report** to open the Overview for printing or saving as a PDF.
 
 Saved comparisons are included in full-vault backups, but changing a comparison list does not trigger an automatic backup. When upgrading from before v1.2.0, the old comparison selection becomes **My comparison**.
 
