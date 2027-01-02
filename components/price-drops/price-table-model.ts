@@ -137,9 +137,11 @@ export const SECTION_FILTER: Record<
   (source: MonitoredSource) => boolean
 > = {
   all: () => true,
-  // What a buyer counts as a drop: a store cut its price, or the knife can
-  // be bought below its regular price now, even at a store just added.
-  drops: (source) => source.result === 'drop' || isBelowPaid(source),
+  // What a buyer counts as a drop: the knife can be bought below its regular
+  // price now, even at a store just added, or a store cut its price. A cut
+  // that still leaves the price above the regular one is no bargain.
+  drops: (source) =>
+    isBelowPaid(source) || (source.result === 'drop' && !isAbovePaid(source)),
   // The mirror of Down: a store raised its price, or sells above the
   // regular price now, even one just added or restocked. `sectionRows` then
   // drops knives another store sells at or below the regular price.
@@ -312,15 +314,20 @@ const byName = (a: { knife: KnifeRef }, b: { knife: KnifeRef }) =>
 
 /**
  * How much cheaper a row is, in percent: against the regular price, or the
- * store's own cut when that is bigger.
+ * store's own cut when no regular price is known.
  */
 function savingPct(source: MonitoredSource): number {
   const regular = vsPaid(source)
-  return Math.max(
-    regular && regular.pct < 0 ? -regular.pct : 0,
-    source.result === 'drop' && source.deltaPct !== null
-      ? Math.abs(source.deltaPct)
-      : 0,
+  if (regular) return Math.max(0, -regular.pct)
+  return source.result === 'drop' ? Math.abs(source.deltaPct ?? 0) : 0
+}
+
+/** When a row last changed: its price or stock, or when it sold out. */
+function changeTime(section: Section, source: MonitoredSource): string {
+  return (
+    (section === 'oos'
+      ? source.since
+      : (source.changedAt ?? source.restockedAt)) ?? ''
   )
 }
 
@@ -357,7 +364,7 @@ function newestKnives(list: MonitoredSource[]): MonitoredSource[] {
 }
 
 /**
- * Rows for a section: by result (drops first) unless a column is sorted;
+ * Rows for a section: the latest change first unless a column is sorted;
  * Drops puts the biggest saving first. `trendPct` feeds the Trend sort.
  * Missing values always sort last. Recently checked keeps every listing of
  * the newest `RECENT_KNIVES` knives, newest check first.
@@ -389,8 +396,8 @@ export function sortRows(
   else
     sorted.sort(
       (a, b) =>
+        changeTime(section, b).localeCompare(changeTime(section, a)) ||
         RESULT_ORDER[a.result] - RESULT_ORDER[b.result] ||
-        (b.changedAt ?? '').localeCompare(a.changedAt ?? '') ||
         byName(a, b),
     )
   return sorted
@@ -401,6 +408,11 @@ export type KnifeGroup = {
   /** The row that stands for the knife: its best in-stock price. */
   lead: MonitoredSource
   sources: MonitoredSource[]
+}
+
+/** Knives in a list of listings: a knife's stores are one item. */
+export function countKnives(sources: readonly MonitoredSource[]): number {
+  return new Set(sources.map((source) => source.knife.id)).size
 }
 
 /** The cheapest in-stock listing, else the most notable result. */

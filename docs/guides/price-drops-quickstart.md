@@ -63,7 +63,7 @@ For one knife, open its **Market** tab and use **Alerts for this knife**:
 - **Let AI help.** Connect an AI model to read prices the parsers miss, find knives at other stores, and supervise monitoring. See [Set up AI](ai-setup.md).
 - **Keep checking with the window closed.** In the desktop app, turn on **Keep running in the background**. See [Keep checking with the desktop app closed](price-drops.md#keep-checking-with-the-desktop-app-closed).
 - **Get system notifications.** Turn on **Desktop notifications for price drops** in **Settings → Notifications**. See [Inbox and notifications](inbox-and-notifications.md).
-- **Export history.** Select **Export CSV** on the **Market** tab, or **Export all** on Price Drops.
+- **Export history.** Select **Export CSV** on the **Market** tab, or the download button on Price Drops for every knife.
 
 ## Related
 

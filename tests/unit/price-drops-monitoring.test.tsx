@@ -23,9 +23,9 @@ vi.mock('@/components/price-drops/knife-price-panel', () => ({
     </button>
   ),
 }))
-vi.mock('@/components/price-drops/monitoring-status', () => ({
-  MonitoringStatus: () => null,
-  ResultBadge: () => null,
+// The card on top repeats the knives listed; it has its own tests.
+vi.mock('@/components/price-drops/price-highlights', () => ({
+  PriceHighlights: () => null,
 }))
 
 const { PriceDropsView } =
@@ -158,6 +158,7 @@ beforeEach(() => {
             },
             monitored,
             variantsSelling: [],
+            round: { slowStores: [] },
           },
         })
       }

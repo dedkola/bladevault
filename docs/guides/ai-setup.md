@@ -81,7 +81,7 @@ The **AI supervisor** looks over all of price monitoring and decides what needs 
 
 The supervisor runs after price or stock changes and on a regular schedule; **Run now** starts a run at once. It can change the order of checks but never their pace, never solves a bot check, and never sees product links, notes, or keys.
 
-Follow it on **Price Drops**: the **AI supervisor** strip shows its mode and latest summary, and the **Supervisor** tab lists every run with its actions. See [Let AI supervise monitoring](price-drops.md#let-ai-supervise-monitoring) for every action and limit.
+Follow it on **Price Drops**: select the status line to see its mode and what it did today, and **AI log** for every run with its actions. See [Let AI supervise monitoring](price-drops.md#let-ai-supervise-monitoring) for every action and limit.
 
 ## Pick a model
 

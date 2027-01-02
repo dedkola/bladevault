@@ -17,8 +17,8 @@ import { Button } from '@/components/ui/button'
 import { useKnives } from '@/components/providers/knives-provider'
 import { useWishlist } from '@/components/providers/wishlist-provider'
 import { knivesLabel } from '@/components/price-drops/monitor-scope-settings'
-import { readJsonResponse } from '@/lib/api-response'
 import { hasServerRuntime } from '@/lib/runtime-capabilities'
+import { savePriceMonitoring } from '@/lib/save-price-monitoring'
 import {
   getThemeFamily,
   SETTINGS_UPDATED_EVENT,
@@ -232,28 +232,6 @@ export function PriceMonitoringQuickMenu() {
     close(false)
   }
 
-  /** POSTs a partial monitoring patch and shares the saved settings. */
-  const postMonitoring = async (
-    patch: { enabled: boolean } | { scope: { kind: PriceMonitorScopeKind } },
-    failure: string,
-  ) => {
-    const response = await fetch('/api/settings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ priceMonitoring: patch }),
-    })
-    const data = await readJsonResponse<{
-      error?: string
-      settings?: AppSettings
-    }>(response)
-    if (!response.ok || !data.settings) throw new Error(data.error || failure)
-    window.dispatchEvent(
-      new CustomEvent<Partial<AppSettings>>(SETTINGS_UPDATED_EVENT, {
-        detail: data.settings,
-      }),
-    )
-  }
-
   const toggleEnabled = async () => {
     if (!queue || saving) return
     const enabled = !queue.enabled
@@ -263,7 +241,7 @@ export function PriceMonitoringQuickMenu() {
     setQueue((current) => (current ? { ...current, enabled } : current))
     setSaving(true)
     try {
-      await postMonitoring({ enabled }, failure)
+      await savePriceMonitoring({ enabled }, failure)
     } catch (error) {
       setQueue((current) =>
         current ? { ...current, enabled: !enabled } : current,
@@ -284,7 +262,7 @@ export function PriceMonitoringQuickMenu() {
       while (pendingScopeRef.current) {
         const kind = pendingScopeRef.current
         pendingScopeRef.current = null
-        await postMonitoring({ scope: { kind } }, failure)
+        await savePriceMonitoring({ scope: { kind } }, failure)
       }
     } catch (error) {
       pendingScopeRef.current = null

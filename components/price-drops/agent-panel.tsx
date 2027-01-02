@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Bot, ChevronRight, Loader2 } from 'lucide-react'
+import { ChevronRight, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type {
   AgentAction,
@@ -18,13 +18,11 @@ import { cn } from '@/lib/utils'
 import { useKnives } from '@/components/providers/knives-provider'
 import { getHourCycle } from '@/lib/time-format'
 import { clockTime, relativeTime, storeLabel } from './price-format'
-import { StatusDot, useMinuteClock } from './price-ui'
+import { useMinuteClock } from './price-ui'
 
 /**
- * The AI supervisor on Price Drops: a status strip above Monitoring status
- * (mode, latest summary, coverage, what it did, what needs the user) and a
- * Supervisor tab beside the price sections (a run timeline and each run's
- * actions).
+ * The AI supervisor's log on Price Drops: a run timeline and each run's
+ * actions. Its mode is set in Settings.
  */
 export type AgentState = {
   mode: PriceAgentMode
@@ -63,7 +61,7 @@ async function readJson<T>(response: Response, fallback: string): Promise<T> {
 /** The supervisor's state, refreshed every minute and after changes. */
 export function useAgentState(version: number) {
   const [state, setState] = useState<AgentState | null>(null)
-  const [busy, setBusy] = useState<'run' | 'mode' | 'note' | null>(null)
+  const [busy, setBusy] = useState<'run' | 'note' | null>(null)
   const [notice, setNotice] = useState<{
     tone: 'ok' | 'error'
     text: string
@@ -123,30 +121,6 @@ export function useAgentState(version: number) {
     }
   }
 
-  const setMode = async (mode: PriceAgentMode) => {
-    setBusy('mode')
-    setNotice(null)
-    try {
-      setState(
-        await readJson<AgentState>(
-          await fetch('/api/prices/agent', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mode }),
-          }),
-          'Could not change the supervisor.',
-        ),
-      )
-    } catch (error) {
-      setNotice({
-        tone: 'error',
-        text: error instanceof Error ? error.message : String(error),
-      })
-    } finally {
-      setBusy(null)
-    }
-  }
-
   const forgetNote = async (noteId: number) => {
     setBusy('note')
     setNotice(null)
@@ -171,7 +145,7 @@ export function useAgentState(version: number) {
     }
   }
 
-  return { state, busy, notice, run, setMode, forgetNote }
+  return { state, busy, notice, run, forgetNote }
 }
 
 type AgentControls = ReturnType<typeof useAgentState>
@@ -180,39 +154,6 @@ const MODE_LABEL: Record<PriceAgentMode, string> = {
   off: 'Off',
   observe: 'Observe',
   act: 'Act',
-}
-
-function ModeSwitch({ controls }: { controls: AgentControls }) {
-  const { state, busy, setMode } = controls
-  if (!state) return null
-  return (
-    <div
-      role="radiogroup"
-      aria-label="AI supervisor mode"
-      className="inline-flex rounded-lg border border-[var(--bladevault-line)] p-0.5"
-    >
-      {(Object.keys(MODE_LABEL) as PriceAgentMode[]).map((mode) => (
-        <button
-          key={mode}
-          type="button"
-          role="radio"
-          aria-checked={state.mode === mode}
-          disabled={busy !== null || !state.aiConfigured}
-          onClick={() => {
-            if (state.mode !== mode) void setMode(mode)
-          }}
-          className={cn(
-            'rounded-md px-2.5 py-0.5 text-xs transition-colors disabled:opacity-60 sm:text-[13px]',
-            state.mode === mode
-              ? 'bg-[var(--bladevault-nav-active-bg)] font-semibold text-[var(--bladevault-nav-active-fg)]'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {MODE_LABEL[mode]}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 function RunButton({ controls }: { controls: AgentControls }) {
@@ -230,27 +171,6 @@ function RunButton({ controls }: { controls: AgentControls }) {
       {running ? <Loader2 className="size-3.5 animate-spin" /> : null}
       {running ? 'Running…' : 'Run now'}
     </Button>
-  )
-}
-
-/** Points to where the store pages that need the user are listed. */
-function NeedsYou({ needsYou }: { needsYou: AgentState['needsYou'] }) {
-  const { count, href } = needsYou
-  if (!count || !href) return null
-  const inbox = href.startsWith('/inbox')
-  return (
-    <p className="pd-agent-attn">
-      <b>Needs you:</b> {count} store{' '}
-      {count === 1 ? 'page needs' : 'pages need'} your call.{' '}
-      <Link
-        href={href}
-        className="font-medium underline underline-offset-2"
-        data-agent-needs-you
-      >
-        {inbox ? 'Open the Inbox' : 'Open Needs attention'}
-      </Link>
-      {inbox ? ' for a suggested fix and buttons for each.' : '.'}
-    </p>
   )
 }
 
@@ -335,191 +255,6 @@ function CoverageMeter({ coverage }: { coverage: AgentCoverage }) {
   )
 }
 
-const KIND_SUMMARY: Record<AgentAction['kind'], [string, string]> = {
-  check: ['check moved forward', 'checks moved forward'],
-  retryWithAi: ['page retried with AI', 'pages retried with AI'],
-  findPage: ['moved page searched for', 'moved pages searched for'],
-  fetchMode: ['loading change', 'loading changes'],
-  pause: ['page paused', 'pages paused'],
-  searchOtherStore: ['other-store search', 'other-store searches'],
-  watchClosely: ['knife watched closely', 'knives watched closely'],
-  crossCheck: ['knife cross-checked', 'knives cross-checked'],
-  advise: ['note to the Inbox', 'notes to the Inbox'],
-  ask: ['question in the Inbox', 'questions in the Inbox'],
-  remember: ['note kept', 'notes kept'],
-  forget: ['note forgotten', 'notes forgotten'],
-}
-
-/** A: the strip above Monitoring status. */
-export function AgentStrip({
-  controls,
-  now,
-}: {
-  controls: AgentControls
-  now: number
-}) {
-  const { state, notice } = controls
-  if (!state || !state.aiConfigured) return null
-  const last = state.runs[0]
-  const done = last?.mode === 'act' ? 'applied' : 'proposed'
-  const counts = new Map<AgentAction['kind'], number>()
-  for (const action of last?.actions ?? [])
-    if (action.status === done)
-      counts.set(action.kind, (counts.get(action.kind) ?? 0) + 1)
-  const refused =
-    last?.actions.filter((action) => action.status === 'refused').length ?? 0
-
-  // Off and never run: one line with a way to turn it on.
-  if (state.mode === 'off' && !last)
-    return (
-      <section
-        data-agent-strip="off"
-        aria-labelledby="agent-strip-title"
-        className="mb-4 rounded-xl border border-[var(--bladevault-line)] bg-card"
-      >
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
-          <h2
-            id="agent-strip-title"
-            className="flex items-center gap-2 text-sm font-semibold"
-          >
-            <StatusDot tone="idle" />
-            <Bot className="size-4 text-muted-foreground" aria-hidden="true" />
-            AI supervisor
-            <span className="rounded-full border border-[var(--bladevault-line)] px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
-              off
-            </span>
-          </h2>
-          <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-            AI can decide which checks go first.{' '}
-            <Link href="/settings?tab=prices" className="underline">
-              Learn more
-            </Link>
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-7"
-            disabled={controls.busy !== null}
-            onClick={() => void controls.setMode('observe')}
-          >
-            {controls.busy === 'mode' ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : null}
-            Turn on
-          </Button>
-        </div>
-        {state.needsYou.count || notice ? (
-          <div className="space-y-2 px-4 pb-3 text-sm">
-            <NeedsYou needsYou={state.needsYou} />
-            {notice ? (
-              <p role="status" className="text-xs text-destructive">
-                {notice.text}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-    )
-
-  return (
-    <section
-      data-agent-strip
-      aria-labelledby="agent-strip-title"
-      className="mb-4 rounded-xl border border-[var(--bladevault-line)] bg-card"
-    >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--bladevault-line)]/60 px-4 py-3">
-        <h2
-          id="agent-strip-title"
-          className="flex items-center gap-2 text-sm font-semibold"
-        >
-          <StatusDot
-            tone={
-              state.running
-                ? 'run'
-                : state.mode === 'off'
-                  ? 'idle'
-                  : last && !last.ok
-                    ? 'bad'
-                    : 'ok'
-            }
-          />
-          <Bot className="size-4 text-muted-foreground" aria-hidden="true" />
-          AI supervisor
-          <span className="rounded-full border border-[var(--bladevault-line)] px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
-            {state.mode === 'off'
-              ? 'off'
-              : `${MODE_LABEL[state.mode]} · ${scheduleText(state)} · ${state.usage === 'unlimited' ? 'Unlimited' : 'Limited'}`}
-          </span>
-        </h2>
-        <div className="flex flex-wrap items-center gap-2">
-          {last ? (
-            <span className="text-xs text-muted-foreground">
-              Last run {relativeTime(last.startedAt, now, 'short')}
-              {state.nextRunAt && state.mode !== 'off'
-                ? ` · next ${Date.parse(state.nextRunAt) <= now ? 'soon' : relativeTime(state.nextRunAt, now, 'short')}`
-                : ''}
-            </span>
-          ) : null}
-          <ModeSwitch controls={controls} />
-          <RunButton controls={controls} />
-        </div>
-      </header>
-      <div className="space-y-3 px-4 py-3 text-sm">
-        {last ? (
-          last.ok ? (
-            <p>{last.summary || 'Nothing needed attention.'}</p>
-          ) : (
-            <p className="text-destructive">
-              The last run failed: {last.error}
-            </p>
-          )
-        ) : state.mode !== 'off' ? (
-          <p className="text-muted-foreground">
-            No runs yet. The first one starts within a minute, or select Run
-            now.
-          </p>
-        ) : null}
-        {last?.coverage ? <CoverageMeter coverage={last.coverage} /> : null}
-        {last?.ok && (counts.size || refused) ? (
-          <div className="flex flex-wrap gap-1.5">
-            {[...counts].map(([kind, count]) => (
-              <span
-                key={kind}
-                className="pd-badge"
-                data-result={done === 'applied' ? 'drop' : 'pending'}
-              >
-                {done === 'applied' ? '✓' : '○'} {count}{' '}
-                {KIND_SUMMARY[kind][count === 1 ? 0 : 1]}
-                {done === 'proposed' ? ' (proposed)' : ''}
-              </span>
-            ))}
-            {refused ? (
-              <span className="pd-badge" data-result="same">
-                — {refused} refused
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-        <NeedsYou needsYou={state.needsYou} />
-        {notice ? (
-          <p
-            role="status"
-            className={cn(
-              'text-xs',
-              notice.tone === 'error'
-                ? 'text-destructive'
-                : 'text-muted-foreground',
-            )}
-          >
-            {notice.text}
-          </p>
-        ) : null}
-      </div>
-    </section>
-  )
-}
-
 type Filter = 'all' | 'done' | 'refused'
 
 const STATUS_RESULT: Record<AgentAction['status'] | 'failed', string> = {
@@ -547,7 +282,7 @@ const ACTION_LABEL: Record<AgentAction['kind'], string> = {
 /** Groups of this size or more collapse into one expandable row. */
 const GROUP_MIN = 3
 
-/** True when the Supervisor tab has something to show. */
+/** True when the supervisor's log has something to show. */
 export function hasAgentActivity(state: AgentState | null): boolean {
   return Boolean(
     state && state.aiConfigured && (state.mode !== 'off' || state.runs.length),
@@ -952,7 +687,7 @@ function RunActions({
 }
 
 /**
- * C: the Supervisor tab. Runs read left to right as a timeline; the selected
+ * The supervisor's log. Runs read left to right as a timeline; the selected
  * run's actions fill a wide table beside its summary and coverage.
  */
 export function AgentActivity({
@@ -1036,6 +771,17 @@ export function AgentActivity({
         <span className="ml-auto">
           <RunButton controls={controls} />
         </span>
+        {controls.notice ? (
+          <p
+            role="status"
+            className={cn(
+              'basis-full',
+              controls.notice.tone === 'error' && 'text-destructive',
+            )}
+          >
+            {controls.notice.text}
+          </p>
+        ) : null}
       </div>
 
       {run ? (

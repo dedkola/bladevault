@@ -1,6 +1,5 @@
 'use client'
 
-import type { PriceMonitorScopeKind } from '@/lib/settings-shared'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
@@ -51,13 +50,9 @@ import type {
 import { cn } from '@/lib/utils'
 import { useKnives } from '@/components/providers/knives-provider'
 import { getHourCycle } from '@/lib/time-format'
+import { SETTINGS_UPDATED_EVENT } from '@/lib/settings-shared'
 import type { PriceTrends, WishlistTrend } from '@/lib/wishlist'
-import {
-  AgentActivity,
-  AgentStrip,
-  hasAgentActivity,
-  useAgentState,
-} from './agent-panel'
+import { AgentActivity, hasAgentActivity, useAgentState } from './agent-panel'
 import {
   AttentionButtons,
   attentionResultText,
@@ -65,9 +60,11 @@ import {
   postAttentionAction,
 } from './attention-actions'
 import { KnifePricePanel } from './knife-price-panel'
-import { MonitoringStatus, ResultBadge } from './monitoring-status'
 import type { AttentionActionRequest } from '@/lib/price-monitor/attention-filter'
 import { PriceExportButton } from './price-export-button'
+import { PriceHighlights } from './price-highlights'
+import type { StatusQueue } from './price-highlights-model'
+import { ResultBadge } from './result-badge'
 import { RetireHintNotice } from './retire-hint'
 import { UndoToast } from './undo-toast'
 import { UnmonitoredRow } from './unmonitored-row'
@@ -92,6 +89,7 @@ import {
 } from './row-price-chart-model'
 import {
   buyableStores,
+  countKnives,
   EMPTY_TEXT,
   groupByKnife,
   hasBuyablePrice,
@@ -129,43 +127,14 @@ type QueueLane = {
   circuit: 'closed' | 'open'
   cooldownUntil: string | null
   checking: boolean
+  last24h: { checks: number }
 }
 
-type QueueRound = {
-  id: number
-  trigger: 'scheduled' | 'manual'
-  startedAt: string
-  /** Knives in the round, and how many are done. */
-  knives: number
-  done: number
-}
-
-type QueueSnapshot = {
-  enabled: boolean
-  /** Check now requests waiting. */
-  waiting: number
-  /** Scheduled links due now, waiting for their store's turn. */
-  backlog?: number
-  /** Check all now in progress, if any. */
-  round: QueueRound | null
-  /** The last Check all that finished, if any. */
-  lastRound: { id: number } | null
-  /** The supervisor's Retry with AI: items waiting, and with a time. */
-  retries: { waiting: number; scheduled: number; nextAt: string | null }
+type QueueSnapshot = Omit<StatusQueue, 'round' | 'lanes'> & {
+  /** Where the checks run, for calendar days. */
+  timeZone: string
+  round: { id: number; knives: number; done: number } | null
   lanes: QueueLane[]
-  /** What to monitor; `knives` counts the ones that come first. */
-  scope?: { kind: PriceMonitorScopeKind; knives: number | null }
-  /**
-   * The rest of the collection, checked at most once a day; null while off.
-   * `done` knives were checked in the last 24 hours.
-   */
-  collectionPass?: { knives: number; done: number } | null
-}
-
-const SCOPE_LABEL = {
-  wishlist: 'Wishlist',
-  everything: 'Wishlist first',
-  selected: 'Wishlist + selected',
 }
 
 const OVERVIEW_REFRESH_MS = 60_000
@@ -197,6 +166,12 @@ function scrollParent(el: HTMLElement): HTMLElement {
  * Scroll a knife's row and its open details to the middle of the screen. When
  * they are taller than the screen, the row goes to the top instead.
  */
+/** Smooth, unless the reader asked for less motion. */
+const scrollBehavior = (): ScrollBehavior =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? 'instant'
+    : 'smooth'
+
 function centerKnife(
   list: HTMLElement,
   knifeId: string,
@@ -219,13 +194,7 @@ function centerKnife(
   return true
 }
 
-const STORAGE = {
-  section: 'bladevault.priceDrops.section',
-  statusCollapsed: 'bladevault.priceDrops.statusCollapsed',
-}
-
-const parseFlag = (raw: string | null) =>
-  raw === '1' ? '1' : raw === '0' ? '0' : null
+const SECTION_STORAGE = 'bladevault.priceDrops.section'
 
 type OverviewState = {
   overview: PriceOverview | null
@@ -292,7 +261,7 @@ function useOverview(version: number) {
   return { ...state, retry: () => setTick((value) => value + 1) }
 }
 
-/** The live queue; polled faster while Check all runs (or was just started). */
+/** The live queue; polled faster while Check all runs. */
 function useQueue(fast: boolean, version: number) {
   const [queue, setQueue] = useState<QueueSnapshot | null>(null)
   useEffect(() => {
@@ -348,19 +317,6 @@ function usePriceTrends(key: string | null) {
     return () => controller.abort()
   }, [key])
   return trends
-}
-
-/** "12 of 38 knives checked", with why the rest may wait. */
-function roundText(round: QueueRound, pausedStores: number): string {
-  const parts = [
-    `${Math.min(round.done, round.knives)} of ${round.knives} ${round.knives === 1 ? 'knife' : 'knives'} checked`,
-  ]
-  if (pausedStores)
-    parts.push(
-      `${pausedStores} ${pausedStores === 1 ? 'store is' : 'stores are'} paused after a bot check`,
-    )
-  else parts.push('every store at its own pace')
-  return parts.join(' · ')
 }
 
 async function requestCheck(sourceId: number) {
@@ -1294,42 +1250,6 @@ function laneNote(
   return null
 }
 
-function RoundProgress({
-  round,
-  pausedStores,
-}: {
-  round: QueueRound
-  pausedStores: number
-}) {
-  const done = Math.min(round.done, round.knives)
-  return (
-    <div data-price-round={round.trigger} className="mb-4 space-y-1.5">
-      <p
-        role="status"
-        aria-live="polite"
-        className="text-sm text-muted-foreground"
-      >
-        Check all: {roundText(round, pausedStores)}
-      </p>
-      <div
-        role="progressbar"
-        aria-label="Check all progress"
-        aria-valuemin={0}
-        aria-valuemax={round.knives}
-        aria-valuenow={done}
-        className="h-1.5 max-w-md overflow-hidden rounded-full bg-[var(--bladevault-surface-soft)]"
-      >
-        <div
-          className="h-full rounded-full bg-primary transition-[width] duration-500"
-          style={{
-            width: `${round.knives ? (done / round.knives) * 100 : 0}%`,
-          }}
-        />
-      </div>
-    </div>
-  )
-}
-
 /** Every order of the list; the default one depends on the tab. */
 const SORTS: Array<{ value: string; label: string; sort: Sort }> = [
   { value: 'default', label: 'Default', sort: null },
@@ -1385,7 +1305,7 @@ function sortLabel(
     ? 'Biggest saving'
     : section === 'recent'
       ? 'Newest check'
-      : 'By result'
+      : 'Latest change'
 }
 
 function sortValueOf(sort: Sort) {
@@ -1393,10 +1313,9 @@ function sortValueOf(sort: Sort) {
 }
 
 /**
- * Price Drops: a monitoring status timeline with checks per hour, then every
- * monitored store listing in tabs beside the selected knife's chart and
- * sources. The tab and selected knife live in the URL (`?section=`,
- * `?knife=`).
+ * Price Drops: the best prices and the latest changes on top, then every
+ * monitored knife in tabs, each opening its chart and sources. The tab and
+ * selected knife live in the URL (`?section=`, `?knife=`).
  */
 export function PriceDropsView({
   initialSection,
@@ -1413,11 +1332,9 @@ export function PriceDropsView({
   const trends = usePriceTrends(
     overview ? `${version}|${overview.kpis.lastSuccessAt ?? ''}` : null,
   )
-  // The round Check all started, so its end can be announced.
-  const [started, setStarted] = useState<number | null>(null)
   const [queueVersion, setQueueVersion] = useState(0)
   const [roundSeen, setRoundSeen] = useState<number | null>(null)
-  const queue = useQueue(started !== null || roundSeen !== null, queueVersion)
+  const queue = useQueue(roundSeen !== null, queueVersion)
   const agent = useAgentState(version)
   const now = useMinuteClock()
   const { timeFormat, showFeedback } = useKnives()
@@ -1425,7 +1342,7 @@ export function PriceDropsView({
   const canSolve = useSolveInBrowserAvailable()
   const narrow = useMediaQuery(NARROW_QUERY)
   const [storedSection, storeSection] = useStoredValue<Section>(
-    STORAGE.section,
+    SECTION_STORAGE,
     'all',
     parseSection,
   )
@@ -1434,16 +1351,11 @@ export function PriceDropsView({
     () => parseSection(initialSection) ?? (initialKnife ? 'all' : null),
   )
   const section = sectionChoice ?? storedSection
-  // The Supervisor tab sits beside the sections but is not a table filter.
+  // The supervisor's log takes the place of the list; it is not a filter.
   const [supervisorChoice, setSupervisorChoice] = useState(
     initialSection === 'supervisor',
   )
   const showSupervisor = supervisorChoice && hasAgentActivity(agent.state)
-  const [statusCollapsed, setStatusCollapsed] = useStoredValue(
-    STORAGE.statusCollapsed,
-    '0',
-    parseFlag,
-  )
   const [query, setQuery] = useState('')
   const [store, setStore] = useState<string>('all')
   const [sort, setSort] = useState<Sort>(null)
@@ -1453,7 +1365,6 @@ export function PriceDropsView({
   const [solveTarget, setSolveTarget] = useState<SolveTarget | null>(null)
   const [selected, setSelected] = useState<string | null>(initialKnife ?? null)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [checking, setChecking] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [bulkBusy, setBulkBusy] = useState(false)
   const [attentionBusy, setAttentionBusy] = useState(false)
@@ -1481,32 +1392,28 @@ export function PriceDropsView({
   const scrollTarget = useRef<{ knifeId: string; smooth: boolean } | null>(
     initialKnife ? { knifeId: initialKnife, smooth: false } : null,
   )
+  const [scrollRequest, setScrollRequest] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
+  const toolbarRef = useRef<HTMLDivElement>(null)
 
   const lanes = new Map(
     (queue?.lanes ?? []).map((lane) => [lane.laneKey, lane]),
   )
-  const checkingStores =
-    queue?.lanes.filter((lane) => lane.checking).length ?? 0
-  const pausedStores =
-    queue?.lanes.filter((lane) => lane.circuit === 'open').length ?? 0
-  const round = queue?.round ?? null
-  const retryCount = queue ? queue.retries.waiting + queue.retries.scheduled : 0
-  // A round seen running that is gone from the queue has finished, and so
-  // has the one Check all started once it is the last round (it may end
-  // between two polls). The table then reloads, and Check all says so.
+  const round = queue?.round?.id ?? null
+  // A Check all that is gone from the queue has finished: load its prices.
   // Derived from the polled queue, so it is applied while rendering (React's
   // pattern for state that follows other state).
-  const startedDone =
-    started !== null && !round && queue?.lastRound?.id === started
-  if (queue && ((round?.id ?? null) !== roundSeen || startedDone)) {
-    if (startedDone) {
-      setStarted(null)
-      setNotice('Check all finished.')
-    }
-    if (roundSeen !== null || startedDone) setVersion((value) => value + 1)
-    setRoundSeen(round?.id ?? null)
+  if (queue && round !== roundSeen) {
+    if (roundSeen !== null) setVersion((value) => value + 1)
+    setRoundSeen(round)
   }
+
+  // Checks paused or resumed here, in the footer menu or in Settings.
+  useEffect(() => {
+    const onSettings = () => setQueueVersion((value) => value + 1)
+    window.addEventListener(SETTINGS_UPDATED_EVENT, onSettings)
+    return () => window.removeEventListener(SETTINGS_UPDATED_EVENT, onSettings)
+  }, [])
 
   const monitored = (overview?.monitored ?? []).filter(
     (source) => (stoppedAt[source.knife.id] ?? 0) <= (loadedAt ?? 0),
@@ -1587,7 +1494,7 @@ export function PriceDropsView({
       window.history.replaceState(null, '', url)
   }, [section, selected, supervisorChoice])
 
-  // Bring a knife chosen outside the table (Inbox link, pin, AI note) to the
+  // Bring a knife chosen outside the table (Inbox link, card, AI note) to the
   // middle of the screen. Its details, chart and row photos load after the
   // table, so keep it centred while the layout settles, until the user scrolls.
   // The target is cleared only when following ends, so a re-run of this effect
@@ -1598,7 +1505,9 @@ export function PriceDropsView({
     if (!target || target.knifeId !== selectedKnife || !overview || !list)
       return
     const knifeId = target.knifeId
-    if (!centerKnife(list, knifeId, target.smooth ? 'smooth' : 'instant')) {
+    if (
+      !centerKnife(list, knifeId, target.smooth ? scrollBehavior() : 'instant')
+    ) {
       scrollTarget.current = null
       return
     }
@@ -1630,7 +1539,8 @@ export function PriceDropsView({
       detach()
     }
     return detach
-  }, [selectedKnife, overview])
+    // A new request scrolls again to a knife that is already open.
+  }, [selectedKnife, overview, scrollRequest])
 
   const changeSection = (value: Section) => {
     setSupervisorChoice(false)
@@ -1648,7 +1558,7 @@ export function PriceDropsView({
     setSelected(knifeId === selectedKnife ? null : knifeId)
   }
 
-  /** A timeline pin or AI note: clear filters that would hide the knife. */
+  /** The card on top or an AI note: clear filters that would hide the knife. */
   const selectFromOutside = (knifeId: string) => {
     if (!visibleKnives.has(knifeId) && monitoredKnives.has(knifeId)) {
       changeSection('all')
@@ -1656,33 +1566,32 @@ export function PriceDropsView({
       setStore('all')
     }
     scrollTarget.current = { knifeId, smooth: true }
+    setScrollRequest((count) => count + 1)
     setSelected(knifeId)
     if (narrow) setSheetOpen(true)
   }
 
-  const checkAll = async () => {
-    setChecking(true)
-    setNotice(null)
-    try {
-      const response = await fetch('/api/prices/check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scope: 'all' }),
-      })
-      const data = (await response.json().catch(() => ({}))) as {
-        round?: { id: number; knives: number }
-        error?: string
-      }
-      if (!response.ok || !data.round)
-        throw new Error(data.error ?? 'Could not start checks.')
-      if (data.round.knives) setStarted(data.round.id)
-      else setNotice('Nothing to check yet.')
-      setQueueVersion((value) => value + 1)
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Could not start checks.')
-    } finally {
-      setChecking(false)
-    }
+  /** Scrolls to the tabs and moves keyboard focus to the open one. */
+  const goToTabs = () => {
+    toolbarRef.current?.scrollIntoView({
+      block: 'start',
+      behavior: scrollBehavior(),
+    })
+    // After the new tab is drawn.
+    requestAnimationFrame(() =>
+      toolbarRef.current
+        ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        ?.focus({ preventScroll: true }),
+    )
+  }
+
+  /** A link of the card on top: that part of the list, from its start. */
+  const showList = (value: Section, search = '') => {
+    changeSection(value)
+    setQuery(search)
+    setStore('all')
+    setSort(null)
+    goToTabs()
   }
 
   const checkOne = async (source: MonitoredSource) => {
@@ -1871,89 +1780,7 @@ export function PriceDropsView({
   const header = (
     <PageHeader
       title="Price Drops"
-      description="Market prices for knives in your collection, checked gently store by store."
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          {queue ? (
-            <span
-              data-price-queue
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--bladevault-line)] px-2.5 py-1 text-xs text-muted-foreground"
-            >
-              <StatusDot tone={checkingStores || round ? 'run' : 'idle'} />
-              {!queue.enabled
-                ? 'Automatic checks are off'
-                : round
-                  ? `Check all: ${Math.min(round.done, round.knives)} of ${round.knives} ${round.knives === 1 ? 'knife' : 'knives'}`
-                  : checkingStores
-                    ? `${checkingStores} ${checkingStores === 1 ? 'store' : 'stores'} checking`
-                    : queue.backlog
-                      ? 'Waiting for the stores'
-                      : 'Up to date'}
-              {queue.enabled && queue.backlog ? ` · ${queue.backlog} due` : ''}
-              {queue.enabled && retryCount
-                ? ` · retry with AI ${retryCount}`
-                : ''}
-              {overview?.kpis.lastSuccessAt
-                ? ` · last check ${relativeTime(overview.kpis.lastSuccessAt, now)}`
-                : ''}
-            </span>
-          ) : null}
-          {queue?.scope ? (
-            <Link
-              href="/settings?tab=prices"
-              data-price-scope={queue.scope.kind}
-              title="What to monitor: change it in Settings"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bladevault-line)] px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              {queue.scope.knives
-                ? `${SCOPE_LABEL[queue.scope.kind]} · ${queue.scope.knives} ${queue.scope.knives === 1 ? 'knife' : 'knives'}`
-                : queue.scope.kind === 'everything'
-                  ? 'Wishlist is empty'
-                  : queue.scope.kind === 'wishlist'
-                    ? 'Wishlist is empty: nothing is monitored'
-                    : 'Wishlist is empty and no knife is chosen: nothing is monitored'}
-              <span className="underline">Change</span>
-            </Link>
-          ) : null}
-          {queue?.enabled && queue.collectionPass?.knives ? (
-            <span
-              data-price-collection-pass
-              title="The rest of the collection is checked about once a day, after What to monitor at each store, and notifies only about a super sale."
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bladevault-line)] px-2.5 py-1 text-xs text-muted-foreground"
-            >
-              {`Collection: ${Math.min(queue.collectionPass.done, queue.collectionPass.knives)} of ${queue.collectionPass.knives} checked today`}
-            </span>
-          ) : null}
-          <Button
-            size="sm"
-            onClick={() => void checkAll()}
-            disabled={
-              checking ||
-              round !== null ||
-              !overview?.kpis.monitoredKnives ||
-              queue?.enabled === false
-            }
-            aria-describedby={
-              queue?.enabled === false ? 'price-checks-off' : undefined
-            }
-            title={
-              queue?.enabled === false
-                ? 'Turn on automatic checks in Settings to check every knife.'
-                : round
-                  ? 'Check all is running: every knife is due at its stores.'
-                  : undefined
-            }
-          >
-            {checking || round ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="size-3.5" />
-            )}
-            Check all now
-          </Button>
-          <PriceExportButton label="Export all" />
-        </div>
-      }
+      description="Where the best prices are, and what changed while you were away."
     />
   )
 
@@ -1984,6 +1811,23 @@ export function PriceDropsView({
   const filtering = query.trim() !== '' || (store !== 'all' && !showUnmonitored)
   // A knife's stores are one item: one row per knife, its stores inside.
   const groups = groupByKnife(rows, filtered)
+  const tabs = SECTIONS.map((value) => ({
+    value,
+    count:
+      value === 'recent'
+        ? null
+        : value === 'unmonitored'
+          ? unmonitoredListed.length
+          : countKnives(
+              sectionRows(value, filtered, monitored, variantsSelling),
+            ),
+    // Needs attention is there only while some page does.
+  })).filter(
+    ({ value }) =>
+      value !== 'attention' ||
+      section === 'attention' ||
+      sectionRows('attention', monitored, monitored).length > 0,
+  )
   const visibleIds = rows.map((source) => source.sourceId)
   const allChecked =
     visibleIds.length > 0 && visibleIds.every((id) => checked.has(id))
@@ -2114,24 +1958,9 @@ export function PriceDropsView({
           </Button>
         </div>
       ) : null}
-      {round ? (
-        <RoundProgress round={round} pausedStores={pausedStores} />
-      ) : notice ? (
+      {notice ? (
         <p role="status" className="mb-4 text-sm text-muted-foreground">
           {notice}
-        </p>
-      ) : null}
-      {queue && !queue.enabled ? (
-        <p
-          id="price-checks-off"
-          className="mb-4 rounded-lg border border-[var(--bladevault-line)] bg-[var(--bladevault-surface-soft)] px-3 py-2 text-sm"
-        >
-          Automatic checks are off, so Check all now is unavailable. Check now
-          still works per knife and per store.{' '}
-          <Link href="/settings?tab=prices" className="underline">
-            Turn them on in Settings
-          </Link>
-          .
         </p>
       ) : null}
 
@@ -2154,55 +1983,50 @@ export function PriceDropsView({
         </Card>
       ) : (
         <>
-          <AgentStrip controls={agent} now={now} />
-          <MonitoringStatus
-            overview={overview}
+          <PriceHighlights
+            sources={monitored}
+            queue={queue}
+            lastPriceAt={kpis.lastSuccessAt}
+            slowStores={overview.round.slowStores ?? []}
+            agent={agent.state}
             now={now}
-            collapsed={statusCollapsed === '1'}
-            onCollapsedChange={(value) => setStatusCollapsed(value ? '1' : '0')}
-            onSelect={selectFromOutside}
+            dealCount={countKnives(sectionRows('drops', monitored, monitored))}
+            onOpenKnife={selectFromOutside}
+            onOpenModel={(model) => showList('all', model)}
+            onShowDeals={() => showList('drops')}
+            onShowAttention={() => showList('attention')}
+            onOpenLog={() => {
+              setSupervisorChoice(true)
+              goToTabs()
+            }}
           />
 
-          <div data-price-toolbar>
+          <div data-price-toolbar ref={toolbarRef}>
             <div role="tablist" aria-label="Price sections" data-price-tabs>
-              {SECTIONS.map((value) => {
-                const count =
-                  value === 'recent'
-                    ? null
-                    : value === 'unmonitored'
-                      ? unmonitoredListed.length
-                      : sectionRows(value, filtered, monitored, variantsSelling)
-                          .length
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    role="tab"
-                    aria-selected={!showSupervisor && section === value}
-                    onClick={() => changeSection(value)}
-                    data-price-tab
-                  >
-                    {SECTION_LABEL[value]}
-                    {count ? <span data-price-tab-count>{count}</span> : null}
-                  </button>
-                )
-              })}
-              {hasAgentActivity(agent.state) ? (
+              {tabs.map(({ value, count }) => (
                 <button
+                  key={value}
                   type="button"
                   role="tab"
-                  aria-selected={showSupervisor}
-                  onClick={() => setSupervisorChoice(true)}
+                  aria-selected={!showSupervisor && section === value}
+                  onClick={() => changeSection(value)}
                   data-price-tab
                 >
+                  {SECTION_LABEL[value]}
+                  {count ? <span data-price-tab-count>{count}</span> : null}
+                </button>
+              ))}
+              {/* Opened from the status line; gone once another tab opens. */}
+              {showSupervisor ? (
+                <button type="button" role="tab" aria-selected data-price-tab>
                   <Bot className="size-3.5" aria-hidden="true" />
-                  Supervisor
+                  AI log
                 </button>
               ) : null}
             </div>
             <div data-price-controls>
               <div data-price-tools className={cn(showSupervisor && 'hidden')}>
-                <div className="relative min-w-[12rem] flex-1 sm:w-60 sm:flex-none">
+                <div className="relative min-w-[9rem] flex-1 sm:w-36 sm:flex-none min-[1600px]:w-60">
                   <Search
                     className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
@@ -2211,7 +2035,7 @@ export function PriceDropsView({
                     type="search"
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search brand, name, model or store"
+                    placeholder="Search"
                     aria-label="Search monitored knives"
                     className="pl-8"
                   />
@@ -2288,6 +2112,7 @@ export function PriceDropsView({
                   </Button>
                 ) : null}
               </div>
+              {showSupervisor ? null : <PriceExportButton iconOnly />}
               <Link
                 href="/settings?tab=prices"
                 className={cn(

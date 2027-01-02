@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buyableStores,
+  countKnives,
   groupByKnife,
   isAbovePaid,
   isBelowPaid,
@@ -129,6 +130,49 @@ describe('price table model', () => {
     const drops = [full, cut, gone, newStore].filter(SECTION_FILTER.drops)
     expect(drops).toEqual([cut, newStore])
     expect(sortRows('drops', drops, null)).toEqual([newStore, cut])
+  })
+
+  it('leaves out of down a cut that still costs more than the regular price', () => {
+    const dearCut = source({
+      result: 'drop',
+      deltaPct: -60,
+      priceMinor: 11000,
+      paidMinor: 10000,
+    })
+    const cheap = source({
+      result: 'drop',
+      deltaPct: -50,
+      priceMinor: 9000,
+      paidMinor: 10000,
+    })
+    const cheaper = source({ priceMinor: 7000, paidMinor: 10000 })
+    const drops = [dearCut, cheap, cheaper].filter(SECTION_FILTER.drops)
+    expect(drops).toEqual([cheap, cheaper])
+    // The regular price decides the order, not the size of the last cut.
+    expect(sortRows('drops', drops, null)).toEqual([cheaper, cheap])
+  })
+
+  it('lists the latest change first', () => {
+    const at = (day: number) => `2026-11-${day}T10:00:00.000Z`
+    const same = source()
+    const rise = source({ result: 'increase', changedAt: at(18) })
+    const drop = source({ result: 'drop', changedAt: at(12) })
+    const back = source({ result: 'restocked', restockedAt: at(15) })
+    expect(sortRows('all', [same, drop, rise, back], null)).toEqual([
+      rise,
+      back,
+      drop,
+      same,
+    ])
+    const gone = source({ result: 'out_of_stock', since: at(10) })
+    const justGone = source({ result: 'out_of_stock', since: at(17) })
+    expect(sortRows('oos', [gone, justGone], null)).toEqual([justGone, gone])
+  })
+
+  it('counts a knife once, whatever its stores', () => {
+    const first = source()
+    const second = source({ knife: first.knife })
+    expect(countKnives([first, second, source()])).toBe(2)
   })
 
   it('lists a knife as out of stock only when no store sells it', () => {
