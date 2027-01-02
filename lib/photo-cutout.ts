@@ -29,6 +29,11 @@ const EDGE_SHARE = 360
 const GAP_SHARE = 120
 /** The knife has at least this share of the dark pixels of any other object. */
 const SOLID_SHARE = 0.2
+/** Sheaths are less than this much longer than wide, and knives are more. */
+const SHEATH_SHAPE = 3
+const KNIFE_SHAPE = 3.5
+/** A knife has at least this share of the length of a sheath beside it. */
+const NEARLY_AS_LONG = 0.75
 /** How far past the longest part the middle of another part of the knife may
  * be, as shares of that part's length. */
 const IN_LINE_ALONG = 0.5
@@ -38,7 +43,7 @@ const LONG_SHAPE = 2.4
 const HUE_BINS = 24
 /** What a marked pixel is. */
 const EDGE = 1
-const DARK = 2
+export const DARK = 2
 
 export function findPhotoCutout(
   pixels: ArrayLike<number>,
@@ -95,9 +100,12 @@ export function findPhotoCutout(
   // A thin line or a pale frame can be longer than the knife, but not as dark.
   const darkest = Math.max(0, ...objects.map(({ dark }) => dark))
   if (!darkest) return null
-  const longest = objects
-    .filter(({ dark }) => dark >= darkest * SOLID_SHARE)
-    .reduce((best, object) => (object.length > best.length ? object : best))
+  const solid = objects.filter(({ dark }) => dark >= darkest * SOLID_SHARE)
+  const longestOf = (candidates: readonly PhotoObject[]) =>
+    candidates.reduce((best, object) =>
+      object.length > best.length ? object : best,
+    )
+  let longest = longestOf(solid)
   const pixelsOf = (included: ReadonlySet<PhotoObject>) => {
     const points: Point[] = []
     for (let y = 0; y < height; y += 1)
@@ -107,6 +115,20 @@ export function findPhotoCutout(
           points.push([x, y])
       }
     return points
+  }
+
+  // A sheath, above all with a chain that touches it, can be the longer one.
+  const shapeOf = (object: PhotoObject) => {
+    const { box } = measureShape(pixelsOf(new Set([object])))
+    return box.width / box.height
+  }
+  if (shapeOf(longest) < SHEATH_SHAPE) {
+    const knives = solid.filter(
+      (object) =>
+        object.length >= longest.length * NEARLY_AS_LONG &&
+        shapeOf(object) >= KNIFE_SHAPE,
+    )
+    if (knives.length) longest = longestOf(knives)
   }
 
   // The faint outline of a light blade can break into pieces or off the handle,
@@ -182,7 +204,19 @@ export function findPhotoCutout(
   }
 }
 
-type Point = [x: number, y: number]
+/** Makes the background white and paints over what is beside the knife. */
+export function clearBackground(
+  pixels: Uint8ClampedArray,
+  { background, beside }: Pick<PhotoCutout, 'background' | 'beside'>,
+) {
+  for (let index = 0; index < pixels.length; index += 4)
+    for (let channel = 0; channel < 3; channel += 1)
+      pixels[index + channel] = beside[index / 4]
+        ? 255
+        : (pixels[index + channel] * 255) / background[channel]
+}
+
+export type Point = [x: number, y: number]
 
 /** Where points land when the photo is turned back by `angle`. */
 function turnBack(angle: number) {
@@ -192,7 +226,7 @@ function turnBack(angle: number) {
 }
 
 /** The turn that lays a long shape flat, and its bounds after that turn. */
-function measureShape(
+export function measureShape(
   points: readonly Point[],
 ): Pick<PhotoCutout, 'angle' | 'box'> {
   // The shape's long axis, from the spread of its pixels.
@@ -238,7 +272,7 @@ type PhotoObject = { center: Point; length: number; dark: number }
  * Groups the marked pixels into objects. Works on small squares instead of
  * pixels, so a thin gap does not split one.
  */
-function findObjects(width: number, height: number, marks: Uint8Array) {
+export function findObjects(width: number, height: number, marks: Uint8Array) {
   const size = Math.max(1, Math.round(Math.max(width, height) / GAP_SHARE))
   const columns = Math.ceil(width / size)
   const rows = Math.ceil(height / size)

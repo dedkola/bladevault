@@ -23,6 +23,7 @@ import {
 import Image from '@/components/vault-image'
 import { EmptyState } from '@/components/empty-state'
 import { PageHeader } from '@/components/page-header'
+import { UprightKnifePhoto } from '@/components/upright-knife-photo'
 import {
   KnifeStoresList,
   knifeStoresLabel,
@@ -408,6 +409,15 @@ function Thumb({ knife, size }: { knife: Knife; size: 'xs' | 'sm' | 'lg' }) {
         <Heart aria-hidden className="size-5 opacity-30" />
       )}
     </span>
+  )
+}
+
+/** The knife standing upright; the photo as it is when it cannot be turned. */
+function RowPhoto({ knife }: { knife: Knife }) {
+  return (
+    <UprightKnifePhoto image={knife.images[0]}>
+      <Thumb knife={knife} size="sm" />
+    </UprightKnifePhoto>
   )
 }
 
@@ -1070,10 +1080,10 @@ function RowGroups({
                         }
                         aria-label={`Order ${orderTitle(row.knife)}`}
                       />
-                      <Thumb knife={row.knife} size="sm" />
+                      <RowPhoto knife={row.knife} />
                     </div>
                   ) : (
-                    <Thumb knife={row.knife} size="sm" />
+                    <RowPhoto knife={row.knife} />
                   )}
                   <div data-wishlist-row-info className="min-w-0">
                     <div data-wishlist-title-line>

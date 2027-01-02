@@ -297,6 +297,10 @@ html[data-theme-style='classic'] [data-price-drops] {
 [data-price-row] [data-price-thumb] img {
   object-fit: contain;
 }
+/* A photo that kept its background can be lower than its row. */
+[data-price-row] > [data-upright-photo='scene'] {
+  align-self: center;
+}
 [data-price-title-line] {
   display: flex;
   align-items: center;
@@ -597,6 +601,18 @@ li[data-best] [data-price-store-diff] {
     grid-template-columns: 16px 60px minmax(220px, 270px) minmax(0, 1fr) 150px;
     row-gap: 10px;
   }
+  /* As in Wishlist, the knife stands beside all lines of its row and starts
+     level with the name. */
+  [data-price-row] > [data-upright-photo] {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+  [data-price-row] > [data-upright-photo='scene'] {
+    align-self: start;
+  }
+  [data-price-row] > [data-upright-photo] img {
+    object-position: top;
+  }
   [data-price-info] {
     grid-column: 3 / 5;
   }
@@ -620,6 +636,9 @@ li[data-best] [data-price-store-diff] {
 @container price-table (max-width: 900px) {
   [data-price-row] {
     grid-template-columns: 16px 60px minmax(0, 1fr) auto;
+  }
+  [data-price-row] > [data-upright-photo] {
+    grid-row-end: span 3;
   }
   [data-price-info] {
     grid-column: 3;
@@ -668,8 +687,11 @@ li[data-best] [data-price-store-diff] {
     align-items: start;
     padding: 12px;
   }
-  [data-price-row] [data-price-thumb] {
+  [data-price-row] > :is([data-price-thumb], [data-upright-photo]) {
     width: 52px;
+  }
+  [data-price-row] > [data-upright-photo] {
+    grid-row-end: span 4;
   }
   [data-price-info],
   [data-price-price],
