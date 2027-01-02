@@ -42,7 +42,7 @@ To stop all scheduled checks, turn off **Check prices automatically**. With **Ev
 - They notify only about a super sale: a price at least **Notify only about a super sale** percent (in **Settings → Notifications → Knives off the Wishlist**) below the knife's regular price (50% by default, from 20 to 90), or a drop to the knife's own target price. Smaller drops, increases, and stock changes do not notify. The setting needs a stored regular price in the store's currency to compare with.
 - A failed check of these knives comes back on its own retry delays, like any other. The AI supervisor and the daily summary stay with What to monitor.
 
-The Price Drops header shows how far the collection got today, such as **Collection: 40 of 312 checked today**.
+The status line on Price Drops counts these knives too, such as **Price checks are running · 188 of 312 knives in 24 h**.
 
 ## Add more stores for a knife
 
@@ -64,18 +64,27 @@ Each source also offers **How to load this page**. **Auto (learned per store)** 
 
 Open **Price Drops** in the sidebar. From top to bottom the page shows:
 
-- **Header** — whether **Check all** is running (such as **Check all: 12 of 38 knives**), how many stores are checking, how many links are due and waiting for their store, how many items wait for **Retry with AI**, and the time of the last successful check (see [How checks are scheduled](#how-checks-are-scheduled)). **Check all now** makes every monitored link due right away. It is unavailable while it runs or while **Check prices automatically** is off; **Check now** on a knife or store still works then.
-- **AI supervisor** — appears when AI is connected (see [Let AI supervise monitoring](#let-ai-supervise-monitoring)): its mode, latest summary, coverage of monitored sources, what it did in its last run, and stores that need you to solve a bot check.
-- **Monitoring status** — counts of sources checked in the last 24 hours, drops, rises, out of stock, sources that need attention, sources still waiting for their first check, and sources due now. Below the counts, one strip of bars shows how many knives were checked in each of the past 24 hours and how many are expected in each coming hour. Past bars are grey, with drops, rises, restocks and pages that need attention stacked on top in their colors; upcoming bars are outlined. A link that is already due shows in the hour its store is expected to reach it at the store's pace, and the **due now** marker at **Now** lists every link waiting for its store. When a store is too slow to check all its links within the interval, a line under the counts names it and how long one pass over its links takes. Select a bar or the marker to list its knives, then a knife to open it. Select **Hide timeline** to keep only the counts; the page remembers the choice.
-- **The table** — every monitored store listing, with the price now, the difference from the regular price in money and percent, and the last move. Switch between tabs:
+- **Best prices now** — the five knives you can buy furthest below their regular price, each once, at its cheapest store, with the price, the regular price, the discount, and when the price was last read. A price nobody has confirmed for more than two days shows its age in amber. Select a knife to open it in the table, or **All 30** to open **↓ Down**.
+- **Since yesterday** — knives whose best price changed: drops first, then knives back in stock, then rises. Switch between **24 h** and **7 days**; the page remembers the choice. A store that raised its price does not count while another store still sells the knife at the old price or less. Versions of one model that moved together at one store share a row, such as **×4**; select it to list them.
+- **The status line** — whether prices are being checked, and how many knives were checked in the last 24 hours:
+  - **Price checks are running** — all is well.
+  - **Catching up after 2 days off** — BladeVault was not running for a day or more, and is still going through the knives.
+  - **Waiting for the next check** — links are due, but no price was read in the last three hours. Checks go on by themselves.
+  - **Checking every knife now** — **Check all now** is running, with its progress.
+  - **2 store pages need you** — pages that cannot be read without your help. **Show them** opens **Needs attention**.
+  - **Price checks are off** — with **Turn on** beside it.
+
+  The small bars show the checks of each of the last 14 days; a hatched day had none. Select the line for the last price read, the slowest store (when a store is too slow to check all its links within the interval), what the AI supervisor did today, **Pause**, **Settings**, and **AI log**. The price checks menu in the footer has **Check all now**.
+
+- **The table** — every monitored store listing, with the price now, the difference from the regular price in money and percent, and the last move. Without a sort, the latest change comes first. Numbers on the tabs count knives, not stores. Switch between tabs:
   - **All** — every monitored source. A source that came back in stock in the last 7 days is marked like **Restocked · 2 d ago**.
-  - **↓ Down** — everything you can buy cheaper now: in-stock sources below the knife's regular price, including a store that was only just added, and sources whose latest price cut in the last 30 days is still the current price. The biggest saving is listed first.
+  - **↓ Down** — everything you can buy cheaper now: in-stock sources below the knife's regular price, including a store that was only just added, and sources whose latest price cut in the last 30 days is still the current price, unless that price is above the regular one. The biggest saving is listed first.
   - **↑ Up** — sources whose latest price rise in the last 30 days is still the current price.
   - **Out of stock** — sources that currently show the knife as unavailable, with how long, like **Out of stock · 41 d**.
-  - **Needs attention** — failed, blocked, unavailable, or doubtful readings that need you (see [Fix pages that need attention](#fix-pages-that-need-attention)); quiet and put-off ones show only under **All**. They keep their last known price, shown muted with its date (**as of Nov 3**), and show when each is checked next, such as **next in 3 hours**, **due now**, or **overdue 9 h**. Sources that have never been checked are not problems: they show as **Pending** in **All** and in their own timeline lane until their first check.
+  - **Needs attention** — shown while there is something in it: failed, blocked, unavailable, or doubtful readings that need you (see [Fix pages that need attention](#fix-pages-that-need-attention)); quiet and put-off ones show only under **All**. They keep their last known price, shown muted with its date (**as of Nov 3**), and show when each is checked next, such as **next in 3 hours**, **due now**, or **overdue 9 h**. Sources that have never been checked are not problems: they show as **Pending** in **All** until their first check.
   - **Recently checked** — the 30 latest checks.
   - **Not monitored** — every knife whose price is not checked on schedule, and why: you stopped it, all its stores are paused, it has no store link yet, it is sold and skipped in Settings, or it is outside **What to monitor**. **Resume** sets a stopped knife back to **Auto** and, when all its store links are paused, turns them on again, except a link you marked as the wrong page or the wrong knife. When at least one link is still on, the paused ones stay paused. **Add link** opens the knife's edit page, and **Settings** opens the price settings.
-  - **Supervisor** — with AI connected, the supervisor's recent runs as a timeline, newest first, each with what started it (changes, the schedule, or **Run now**). Select a run to see its summary, coverage, the changes since the run before, and every action in a table with the knife, store, reason, and result; repeated actions at one store collapse into one row you can expand. Select a knife name to open it in the table.
+  - **AI log** — opened with **AI log** in the status line, with AI connected: the supervisor's recent runs as a timeline, newest first, each with what started it (changes, the schedule, or **Run now**). Select a run to see its summary, coverage, the changes since the run before, and every action in a table with the knife, store, reason, and result; repeated actions at one store collapse into one row you can expand. Select a knife name to open it in the table.
 - **Side panel** — the selected knife's price details, the same as its Market tab (see below), including **Latest changes**, **Check all sources**, **Manage sources**, and each store's **Check now** and check history.
 
 To find a knife, search by brand, name, model number, steel, or store, or pick a store. Use the sort menu to order the list by price, 30-day move, distance from the regular price, or last check. Knives that share a name show their model number, steel, and handle so you can tell them apart. Each knife is one row with its best price, its three cheapest stores (select one to open its page), and a chart of every store's prices. Select **5 of 8 stores** or **+5 more** to see every store.
@@ -88,7 +97,7 @@ Tick rows to act on several at once: **Check now**, **Pause** (paused listings s
 
 The **Price Drops** link in the navigation shows how many price notifications are unread. If the page cannot refresh, it says how old the shown data is and offers **Retry**.
 
-While **Check all** runs, the page shows its progress, such as "12 of 38 knives checked". **Check all now** makes every monitored link due at once and says when every knife was checked; **Check now** on a source or knife checks just that one.
+**Check all now** in the footer's price checks menu makes every monitored link due at once. While it runs, the status line shows its progress, such as **Checking every knife now · 12 of 38 knives**. You rarely need it: checks run by themselves, and **Check now** on a source or knife checks just that one.
 
 Percent changes keep one decimal below 10%, so a 0.3% move does not read as 0%. Times follow **Settings → Time format** (12-hour or 24-hour) and add the date when they are not today.
 
@@ -96,7 +105,7 @@ Percent changes keep one decimal below 10%, so a 0.3% move does not read as 0%. 
 
 Price Drops counts a price change only when it reaches the **Minimum change** from [notifications](#get-notified-in-the-inbox) (5% by default), so stores that convert prices from another currency do not fill the page with tiny moves:
 
-- A smaller move shows as **Unchanged** with a muted hint such as **−0.3%**. It does not appear under drops or increases, in their counts, or in the Down and Up lanes of the status timeline.
+- A smaller move shows as **Unchanged** with a muted hint such as **−0.3%**. It does not appear under drops or increases, in their counts, or among the changes at the top of the page.
 - Small moves add up. Once the price has drifted by the Minimum change from where it started in the last 30 days, or from its last counted change, it counts as a drop or an increase.
 - When the price comes back to about a price it had earlier in the last 30 days (for example, it rose in the morning and fell back in the afternoon), the moves cancel out and the listing shows **Fluctuating** instead of a fresh drop or rise.
 
@@ -132,7 +141,7 @@ Market prices need the BladeVault server, so the static web demo does not show t
 
 ## Export price history to CSV
 
-Select **Export CSV** on a knife's **Market** tab or in the Price Drops side panel to download that knife's full price history. **Export all** in the Price Drops header downloads the history of every knife with recorded prices. In the desktop app, a save dialog asks where to put the file.
+Select **Export CSV** on a knife's **Market** tab or in the Price Drops side panel to download that knife's full price history. The download button (**Export all**) beside the sort menu on Price Drops downloads the history of every knife with recorded prices. In the desktop app, a save dialog asks where to put the file.
 
 Each row is one price state at one store: when it was first seen (`observed_at`), when a check last confirmed it (`last_seen_at`), how many checks saw it, the knife's brand, name and ID, the store and product URL, the price in normal units (for example `129.99`), currency, availability, how the price was read (`extraction_method`), and the AI review (`confirmed` or `unconfirmed`) when AI checked the reading.
 
@@ -210,7 +219,7 @@ The Inbox gets one **Daily summary** at most: from 9:00, and only when a problem
 
 The summary lists each store page with buttons, and the same buttons are in the table's row actions and bulk bar on **Price Drops**:
 
-- **Later** → **Tomorrow** or **In a week** puts a page off. It is checked again then, and if the problem is still there, it is in the next summary. Pages you put off are counted as **put off** under **Monitoring status** and shown faded under **All**, with **Show now** to bring them back.
+- **Later** → **Tomorrow** or **In a week** puts a page off. It is checked again then, and if the problem is still there, it is in the next summary. Pages you put off are shown faded under **All**, with **Show now** to bring them back.
 - **Price is right** (for a doubted price) confirms the price. AI does not doubt that price again.
 - **Wrong page** (for a doubted price) removes the store from the knife.
 - **Pause** stops checking the store page. **Remove** removes it. The knife's own product link cannot be removed, so it is paused instead.
@@ -235,7 +244,7 @@ Prices are checked store by store. Every store has its own queue and checks its 
 
 Each link is checked about once per **Check each link** interval. Every link also has a fixed place in that interval, by its order among the store's links, and its next check is moved to that place, so a store's checks spread evenly over the day instead of coming in bursts. A check that fails comes back on its own retry delays, a few minutes at first and longer after repeated failures. A store that is paused, waiting out a Retry-After, or cooling down after a bot check simply waits; its links stay due and go first when it is ready.
 
-When a store cannot check all its links within the interval at its pace (for example 150 links with 10 minutes between requests need about 26 hours), its links are checked as often as the store allows, and **Monitoring status** names the store. **Check now** and **Check all sources** check right away, at the front of the store's queue. **Check all now** makes every monitored link due at once, in Wishlist order; with **Everything, Wishlist first** that is the whole collection, after the Wishlist at each store. BladeVault never sends one store several requests at once.
+When a store cannot check all its links within the interval at its pace (for example 150 links with 10 minutes between requests need about 26 hours), its links are checked as often as the store allows, and the status line on Price Drops names the slowest store when you select it. **Check now** and **Check all sources** check right away, at the front of the store's queue. **Check all now** makes every monitored link due at once, in Wishlist order; with **Everything, Wishlist first** that is the whole collection, after the Wishlist at each store. BladeVault never sends one store several requests at once.
 
 The pace adapts by itself: a store that answers slowly, rate-limits, or shows a bot check is slowed down or paused, and speeds up again after successful checks. "Slowly" counts only how long the store takes to load a page, not the time AI spends reading or reviewing it, and is measured against the store's own usual load time once it has a few checks, so a store read in the browser is not slowed down for being slower than a plain HTTP store. When three pages in a row load without any price at links that had one, the store pauses as if it showed a bot check: that usually means a bot wall the page detection did not recognise, or a store redesign. BladeVault reads each store's `robots.txt` once a day; when it sets a `Crawl-delay`, the store's minimum gap never goes below it.
 
@@ -318,7 +327,7 @@ It never sees product links, notes, or keys. It can:
 - **Questions**: ask you a yes/no question in the Inbox when your answer changes what it does: whether to set a target price it suggests, whether to watch a knife closely, or whether a listing **Other stores** found is the right knife. At most 3 questions wait at once, one per knife, and the same question is not asked again for 30 days. Your answer acts like the knife's own controls: the target price is set, the watch starts, or **Pause listing** pauses that listing (resume it in **Manage sources**). Questions you don't answer close after a week, and the supervisor sees every answer.
 - **Remember**: keep up to 30 short notes for its later runs, about one knife or in general, for at most 30 days: what it is waiting for, a pattern it noticed (a store that restocks on Mondays), or what your answers told it. It forgets notes that are done. A note that quotes a price AI was not shown is refused. The **Supervisor** tab lists the notes under **Notes for later runs**, and **Forget** removes one.
 
-Notes and questions appear only in **Act**, in the Inbox under **System**. Every action is checked before it runs, and actions that break the rules are refused and recorded with the reason. The supervisor can change the order of checks but not their pace: each store is still checked one product at a time, and store pauses, Retry-After, and bot-check pauses still apply. It never solves a bot check. The latest run and its summary appear under **AI supervisor** on **Price Drops**; while the supervisor is off and has never run, that strip is a single line with **Turn on**, which starts it in **Observe**. Runs are kept for 30 days.
+Notes and questions appear only in **Act**, in the Inbox under **System**. Every action is checked before it runs, and actions that break the rules are refused and recorded with the reason. The supervisor can change the order of checks but not their pace: each store is still checked one product at a time, and store pauses, Retry-After, and bot-check pauses still apply. It never solves a bot check. Select the status line on **Price Drops** to see what the supervisor did today, and **AI log** there for every run with its summary. Runs are kept for 30 days.
 
 ## Find knives at other stores with AI
 

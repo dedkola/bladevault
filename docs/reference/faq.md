@@ -46,7 +46,7 @@ A store page failed several checks, showed a bot check, or AI doubts the price i
 
 ### Why are prices checked so slowly?
 
-On purpose. BladeVault sends each store one request at a time, waits **Pause between requests to a store** (60 seconds by default) between them, and respects the store's robots.txt crawl delay, so stores don't block you. Many links at one store take longer than the interval; **Monitoring status** on Price Drops names that store. See [How checks are scheduled](../guides/price-drops.md#how-checks-are-scheduled).
+On purpose. BladeVault sends each store one request at a time, waits **Pause between requests to a store** (60 seconds by default) between them, and respects the store's robots.txt crawl delay, so stores don't block you. Many links at one store take longer than the interval; select the status line on Price Drops to see the slowest store. See [How checks are scheduled](../guides/price-drops.md#how-checks-are-scheduled).
 
 ### I get too many (or too few) price notifications.
 

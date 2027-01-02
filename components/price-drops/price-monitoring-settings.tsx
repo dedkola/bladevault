@@ -410,7 +410,7 @@ export function PriceMonitoringSettings({
       >
         <SettingsRow
           label="Check each link"
-          description="How often every monitored link is checked. A store too slow for this is checked as often as it allows; Monitoring status on Price Drops names it. Other stores looks for a knife again at most once a day."
+          description="How often every monitored link is checked. A store too slow for this is checked as often as it allows; the status line on Price Drops names the slowest one. Other stores looks for a knife again at most once a day."
         >
           <SegmentedControl
             aria-label="How often each link is checked"

@@ -1,5 +1,5 @@
 /* Price Drops colors come from the --price-* tokens in the theme files, so
-   pills, badges, dots and the timeline share one meaning per color. Any
+   pills, badges and dots share one meaning per color. Any
    element sets --pd-color; tints and text derive from it. */
 [data-price-pill='drop'],
 [data-price-pill='below-paid'],
@@ -78,329 +78,6 @@
   color: var(--foreground);
 }
 
-/* Monitoring status: one strip of checks per hour. */
-.pd-status-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px 10px;
-  border-bottom: 1px solid var(--bladevault-line);
-}
-.pd-status-toggle {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
-  border: 1px solid var(--bladevault-line);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted-foreground);
-  font: inherit;
-  font-size: 11.5px;
-  padding: 3px 8px;
-  cursor: pointer;
-}
-.pd-status-toggle:hover {
-  color: var(--foreground);
-}
-.pd-status-toggle:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-.pd-status-toggle svg {
-  width: 14px;
-  height: 14px;
-  transition: transform 0.15s;
-}
-.pd-status-toggle[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
-.pd-status-body[data-collapsed] {
-  padding-bottom: 2px;
-}
-.pd-status-body[data-collapsed] .pd-counts {
-  margin: 0;
-}
-.pd-status-head h2 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 650;
-}
-.pd-status-head p {
-  margin: 2px 0 0;
-  font-size: 11.5px;
-  color: var(--muted-foreground);
-}
-.pd-status-body {
-  padding: 12px 16px 14px;
-}
-.pd-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0 0 10px;
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-.pd-counts b {
-  color: var(--foreground);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.pd-slow-stores {
-  margin: -4px 0 10px;
-  font-size: 11.5px;
-  color: var(--muted-foreground);
-}
-.pd-eyebrow {
-  font-size: 9.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-  font-weight: 500;
-}
-.pd-timeline {
-  font-size: 11px;
-}
-.pd-tl-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 8px;
-}
-.pd-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 10.5px;
-  color: var(--muted-foreground);
-}
-.pd-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.pd-legend li::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--pd-color);
-}
-.pd-legend li[data-checked]::before {
-  background: var(--pd-bar-checked);
-}
-.pd-legend li[data-upcoming]::before {
-  background: transparent;
-  border: 1px solid var(--pd-bar-scheduled);
-}
-.pd-timeline {
-  --pd-bar-checked: color-mix(in srgb, var(--price-neutral) 55%, transparent);
-  --pd-bar-scheduled: color-mix(
-    in srgb,
-    var(--muted-foreground) 55%,
-    transparent
-  );
-}
-.pd-tl-axis,
-.pd-tl-bars {
-  display: grid;
-  /* One hour is as wide on both sides when the horizon is 24 hours. */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-.pd-tl-axis {
-  color: var(--muted-foreground);
-  padding-bottom: 6px;
-}
-.pd-tl-dates {
-  position: relative;
-  height: 14px;
-}
-.pd-tl-dates > * {
-  position: absolute;
-  top: 0;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.pd-tl-dates > [data-align='start'] {
-  transform: none;
-}
-.pd-tl-dates > [data-align='end'] {
-  transform: translateX(-100%);
-}
-.pd-tl-dates b {
-  padding-left: 6px;
-  color: var(--foreground);
-  font-weight: 650;
-}
-.pd-swatch {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 4px;
-  border-radius: 2px;
-  background: var(--pd-color);
-}
-.pd-tl-past,
-.pd-tl-future {
-  position: relative;
-  min-width: 0;
-  height: 64px;
-}
-.pd-tl-past {
-  border-radius: 6px 0 0 6px;
-  background: var(--bladevault-surface-soft);
-}
-.pd-tl-future {
-  border-left: 2px solid var(--foreground);
-  border-radius: 0 6px 6px 0;
-  background: repeating-linear-gradient(
-    -45deg,
-    color-mix(in srgb, var(--muted-foreground) 6%, transparent) 0 6px,
-    transparent 6px 12px
-  );
-}
-.pd-tl-grid {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 0;
-  border-left: 1px dashed
-    color-mix(in srgb, var(--muted-foreground) 22%, transparent);
-  pointer-events: none;
-}
-/* One hour: the button fills the column so even a short bar is easy to hit. */
-.pd-bar {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  display: flex;
-  align-items: flex-end;
-  padding: 0 1px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.pd-bar:hover,
-.pd-bar[data-open] {
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
-}
-.pd-bar:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-.pd-bar-fill {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  overflow: hidden;
-  border-radius: 2px 2px 0 0;
-}
-.pd-bar-fill > i {
-  display: block;
-  min-height: 0;
-  background: var(--pd-color);
-}
-.pd-bar-fill > i[data-rest] {
-  background: var(--pd-bar-checked);
-}
-.pd-bar[data-kind='upcoming'] .pd-bar-fill {
-  border: 1px solid var(--pd-bar-scheduled);
-  border-bottom: 0;
-}
-.pd-bar[data-empty] {
-  cursor: default;
-}
-.pd-bar[data-empty]:hover {
-  background: transparent;
-}
-.pd-bar[data-empty] .pd-bar-fill {
-  height: 3px;
-  border: 0;
-  border-radius: 1px;
-  background: color-mix(in srgb, var(--muted-foreground) 25%, transparent);
-}
-.pd-bar[data-kind='upcoming'] .pd-bar-fill > i {
-  background: transparent;
-}
-.pd-queue {
-  position: absolute;
-  top: 5px;
-  left: 6px;
-  z-index: 1;
-  height: 20px;
-  padding: 0 8px;
-  border: 1.5px solid var(--foreground);
-  border-radius: 999px;
-  background: var(--card);
-  color: var(--foreground);
-  font: inherit;
-  font-size: 10.5px;
-  font-weight: 650;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.pd-queue:hover {
-  background: var(--bladevault-surface-hover);
-}
-.pd-queue:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-.pd-pin-list {
-  position: fixed;
-  z-index: 50;
-  min-width: 230px;
-  max-height: 320px;
-  overflow: auto;
-  padding: 6px;
-  border: 1px solid var(--bladevault-line);
-  border-radius: 10px;
-  background: var(--popover, var(--card));
-  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
-  font-size: 12px;
-}
-.pd-pin-list p {
-  margin: 2px 6px 6px;
-  font-size: 11px;
-  color: var(--muted-foreground);
-}
-.pd-pin-list ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pd-pin-list button {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 5px 6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.pd-pin-list button:hover,
-.pd-pin-list button:focus-visible {
-  background: var(--bladevault-surface-hover);
-}
-.pd-pin-list button small {
-  display: block;
-  color: var(--muted-foreground);
-  font-size: 10.5px;
-}
-.pd-pin-list button > span:last-child {
-  color: var(--muted-foreground);
-  white-space: nowrap;
-}
 .pd-badge {
   display: inline-flex;
   align-items: center;
@@ -430,13 +107,7 @@
   font-weight: 400;
   opacity: 0.85;
 }
-@media (max-width: 760px) {
-  .pd-tl-dates > [data-minor] {
-    display: none;
-  }
-}
-
-/* AI supervisor: coverage meter and the "needs you" note. */
+/* AI supervisor: coverage meter. */
 .pd-agent-meter {
   display: flex;
   height: 8px;
@@ -449,17 +120,6 @@
   display: block;
   height: 100%;
 }
-.pd-agent-attn {
-  border: 1px solid color-mix(in srgb, var(--price-attention) 30%, transparent);
-  border-radius: 10px;
-  padding: 8px 12px;
-  font-size: 13px;
-  background: color-mix(in srgb, var(--price-attention) 9%, transparent);
-}
-.pd-agent-attn b {
-  color: var(--foreground);
-}
-
 /* Price chart marker key (Market tab and Price Drops panel). */
 [data-price-marker] {
   display: inline-block;
@@ -516,6 +176,14 @@ html[data-theme-style='classic'] [data-price-drops] {
   justify-content: space-between;
   gap: 10px 14px;
   margin: 16px 0 12px;
+  scroll-margin-top: 16px;
+}
+/* Below the header that stays on top of Classic on a phone. */
+@media (max-width: 767px) {
+  html:not([data-theme-style='modern'], [data-theme-style='alloy'])
+    [data-price-toolbar] {
+    scroll-margin-top: 80px;
+  }
 }
 [data-price-tabs],
 [data-price-tools] {
@@ -534,6 +202,12 @@ html[data-theme-style='classic'] [data-price-drops] {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+/* On a phone the icon buttons share the last row of the filters. */
+@media (max-width: 767px) {
+  [data-price-tools]:not(.hidden) {
+    display: contents;
+  }
 }
 [data-price-tab] {
   display: inline-flex;

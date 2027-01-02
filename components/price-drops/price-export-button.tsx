@@ -19,10 +19,13 @@ export function PriceExportButton({
   knifeId,
   range,
   label = 'Export CSV',
+  iconOnly = false,
 }: {
   knifeId?: string
   range?: HistoryRange
   label?: string
+  /** Only the icon, for a toolbar; the title names it. */
+  iconOnly?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -63,26 +66,29 @@ export function PriceExportButton({
     }
   }
 
+  const title = knifeId
+    ? 'Download this knife’s price history as a CSV file'
+    : 'Download the price history of every knife as a CSV file'
+  const iconSize = iconOnly ? 'size-4' : 'size-3.5'
+
   return (
     <span data-price-export className="inline-flex items-center gap-2">
       <Button
         type="button"
-        variant="ghost"
-        size="sm"
+        variant={iconOnly ? 'outline' : 'ghost'}
+        size={iconOnly ? 'icon' : 'sm'}
+        className={iconOnly ? 'text-muted-foreground' : undefined}
         disabled={busy}
-        title={
-          knifeId
-            ? 'Download this knife’s price history as a CSV file'
-            : 'Download the price history of every knife as a CSV file'
-        }
+        aria-label={iconOnly ? title : undefined}
+        title={title}
         onClick={() => void exportCsv()}
       >
         {busy ? (
-          <Loader2 className="size-3.5 animate-spin" />
+          <Loader2 className={`${iconSize} animate-spin`} />
         ) : (
-          <Download className="size-3.5" />
+          <Download className={iconSize} />
         )}
-        {label}
+        {iconOnly ? null : label}
       </Button>
       {error ? (
         <span role="alert" className="text-xs text-destructive">
