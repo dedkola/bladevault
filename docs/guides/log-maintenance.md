@@ -102,21 +102,31 @@ Logging the care any other way also resolves the message. A due-soon message tha
 
 The Inbox also holds app messages, such as a failed Google Drive backup. Use the **All**, **Maintenance** and **System** tabs at the top to show every message or one kind.
 
-## Review care across the collection
+## Log and review care across the collection
 
-Open **Maintenance** in the main navigation, or select the **Care status** card on **Insights**, for the full care page:
+Open **Maintenance** in the main navigation, or select the **Care status** card on **Insights**. The page has three parts: the open day, the knives in care, and the history.
 
-- Overdue, due-soon and up-to-date counts, the next deadline, and how many entries you logged this month.
-- A card for each kind of care with its interval, the most overdue knife, the next deadline, the last entry, and how often you usually do it. When you usually wait clearly longer than the interval, the card suggests changing it.
-- **Coming up**: overdue jobs, then the deadlines in the next 30 days.
-- Entries per month for the last six months, and the latest entries with their notes and sharpening angle.
-- Lists of the knives that need attention and of every tracked knife.
+### Log care for a day
 
-**View all care logs** at the bottom of the page lists every maintenance entry in the vault.
+1. Under **What did you do?**, choose one or more of **Sharpen**, **Strop**, **Clean**, **Lube**, and **Take apart**. **Usual** lists the combinations you log most; the page starts with the top one.
+2. Tap each knife you did it to. Every tap saves at once, and a second tap takes those entries off again. The tiles offer the knives you carry most and the ones that need care soonest; **Another knife…** finds any other.
 
-### Reschedule a job
+The knives of the day appear beside the picker. Select an icon in a knife's row to add or remove one kind of care, **⋯** to add a rarer kind, an angle, a grit, or a note, and **×** to take all of the day's care off. Every change shows a message with **Undo**.
 
-**Coming up** shows overdue jobs on the left and the next 30 days on the right, one pin per job. Select a pin to push that job later without logging care: **Tomorrow**, **Next week**, **Next month**, or **Pick a day** (the pin is then marked **Rescheduled**). **Skip this time** moves it one full interval ahead. **Go to knife page** opens the knife. Logging the care resets the job as usual.
+Use **Previous day** and **Next day** to log or correct another day, and **Today** to come back.
+
+### Keep up with what is due
+
+**Knives in care** lists every knife with care logged, most urgent first: **Overdue**, **Due soon**, and **Up to date**.
+
+- Select the circle next to a job to log it as done today. Select it again to take it back. The knife keeps its place in the list until you leave the page.
+- Select the date next to it to log the job for another day, or to push the reminder later without logging care: **Tomorrow**, **Next week**, **Next month**, **Skip this time** (one full interval ahead), or **Pick a day**. Logging the care resets the job as usual. **Change intervals for this knife…** is there too.
+
+A dashed circle marks care you have never logged on that knife. Logging it once starts its reminder.
+
+### Look back
+
+**History** shows the last six months of the five knives cared for last, with a mark for each day; **Show all** adds the rest. Point at a mark to see what you did that day with its notes and sharpening details. On a touch screen, tap anywhere on a knife's line: the nearest day opens under it, and the arrows go to the care before and after. The link with the number of entries opens the log of every maintenance entry in the vault.
 
 ### Set the intervals
 
@@ -129,7 +139,7 @@ Open **Settings → Maintenance**:
 | **Skip sold knives**              | On: sold knives get no reminders                                                                                                                             |
 | **Per-knife intervals**           | None. Set them from **Customize…** in a knife's **Maintenance** section; **Settings → Maintenance** then shows how many knives have them and can reset them. |
 
-The care page's **Change interval** link opens the same settings.
+On a wide screen, the intervals at the top of **Knives in care** open the same settings.
 
 Open **History** and select **Maintenance** to see maintenance activity for all knives. Expand an event to inspect its details. History also records edits and deletions, so it is useful when you need to understand a change to the history.
 

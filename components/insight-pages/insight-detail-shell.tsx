@@ -11,12 +11,8 @@ export function InsightDetailShell({
   eyebrow,
   title,
   description,
-  backHref = '/insights',
-  backLabel = 'Back to insights',
   children,
 }: {
-  backHref?: string
-  backLabel?: string
   eyebrow: string
   title: string
   description?: string
@@ -28,10 +24,10 @@ export function InsightDetailShell({
       <Button
         variant="outline"
         size="sm"
-        render={<Link href={backHref} />}
+        render={<Link href="/insights" />}
         nativeButton={false}
       >
-        <ArrowLeft className="size-4" /> {backLabel}
+        <ArrowLeft className="size-4" /> Back to insights
       </Button>
       <header className="id-page-head">
         <div>

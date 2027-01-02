@@ -41,14 +41,17 @@ function OptionThumb({ knife }: { knife: Knife }) {
 }
 
 /** Any knife the collector owns, by name. */
-function KnifeSearch({
+export function KnifeSearch({
   knives,
-  carried,
+  picked,
+  pickedLabel,
   disabled,
   onPick,
 }: {
   knives: Knife[]
-  carried: ReadonlySet<string>
+  /** Ids of the knives that get a tick, read out as `pickedLabel`. */
+  picked: ReadonlySet<string>
+  pickedLabel: string
   disabled: boolean
   onPick: (knife: Knife) => void
 }) {
@@ -119,10 +122,10 @@ function KnifeSearch({
                       {knife.brand}
                     </span>
                   </span>
-                  {carried.has(knife.id) && (
+                  {picked.has(knife.id) && (
                     <>
                       <Check aria-hidden="true" className="size-4 shrink-0" />
-                      <span className="sr-only">, carried</span>
+                      <span className="sr-only">, {pickedLabel}</span>
                     </>
                   )}
                 </Combobox.Item>
@@ -234,7 +237,8 @@ export function KnifePicker({
       )}
       <KnifeSearch
         knives={carryable}
-        carried={carried}
+        picked={carried}
+        pickedLabel="carried"
         disabled={disabled}
         onPick={(knife) => change([knife], true)}
       />

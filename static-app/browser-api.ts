@@ -927,8 +927,13 @@ function handle(request: Request, body: Record<string, unknown>) {
     if (typeof body.type !== 'string' || !isMaintenanceType(body.type))
       return json({ error: 'Choose a maintenance type' }, 400)
     const now = new Date().toISOString()
+    // Several entries can be saved within one millisecond.
+    const newestId = Math.max(
+      0,
+      ...Object.values(db.maintenance).flatMap((list) => list.map((e) => e.id)),
+    )
     const event: MaintenanceEvent = {
-      id: id ?? Date.now(),
+      id: id ?? Math.max(Date.now(), newestId + 1),
       knifeId,
       type: body.type,
       occurredAt: typeof body.occurredAt === 'string' ? body.occurredAt : now,

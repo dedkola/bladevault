@@ -219,3 +219,119 @@ test('keeps the maintenance controls in place after a quick add', async ({
   expect(Math.abs(scrollTopAfter - scrollTopBefore)).toBeLessThanOrEqual(1)
   await expect(quickAdd).toBeFocused()
 })
+
+test('logs and postpones care on the Maintenance page', async ({
+  page,
+  request,
+}) => {
+  const { knife } = await seedKnife(request)
+  await page.goto('/maintenance')
+  const day = page.getByRole('region', { name: 'Care of the day' })
+  const list = page.getByRole('region', { name: 'Knives in care' })
+  await expect(day.getByText('No care logged today')).toBeVisible()
+
+  // The chosen jobs are logged with one tap on the knife.
+  const jobs = day.getByRole('group', { name: 'What did you do?' })
+  // Entries of earlier tests may have changed the jobs chosen at first.
+  for (const name of ['Sharpen', 'Strop', 'Clean', 'Lube', 'Take apart']) {
+    const job = jobs.getByRole('button', { name })
+    const wanted = String(name === 'Sharpen')
+    if ((await job.getAttribute('aria-pressed')) !== wanted) await job.click()
+    await expect(job).toHaveAttribute('aria-pressed', wanted)
+  }
+  const tile = day
+    .getByRole('list', { name: 'Knives to pick from' })
+    .getByTitle('Benchmade Bugout')
+  await tile.click()
+  await expect(tile).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    page.getByText('Logged sharpening for Bugout today'),
+  ).toBeVisible()
+  const sharpened = list.getByRole('button', {
+    name: 'Sharpening of Benchmade Bugout, done today',
+  })
+  await expect(sharpened).toHaveAttribute('aria-pressed', 'true')
+
+  // Undo takes it back, and the circle in the list logs it again.
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(day.getByText('No care logged today')).toBeVisible()
+  await day.getByRole('button', { name: 'Previous day' }).click()
+  await tile.click()
+  await expect(day.getByText('1 knife, 1 entry')).toBeVisible()
+  await expect(sharpened).toHaveAttribute('aria-pressed', 'false')
+  await sharpened.click()
+  await expect(
+    page.getByText('Logged sharpening for Bugout today'),
+  ).toBeVisible()
+  await expect(sharpened).toHaveAttribute('aria-pressed', 'true')
+  await sharpened.click()
+  await expect(
+    page.getByText('Removed today’s sharpening from Bugout'),
+  ).toBeVisible()
+
+  // A reminder moves to a later date without logging care.
+  const reminder = list.getByRole('button', {
+    name: /^Sharpening of Benchmade Bugout: /,
+  })
+  await reminder.click()
+  await expect(page.getByRole('button', { name: 'Tomorrow' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Skip this time' }).click()
+  await expect(
+    page.getByText(/^Sharpening for Benchmade Bugout moved to /),
+  ).toBeVisible()
+
+  await page.reload()
+  await expect(reminder).toHaveAccessibleName(/In 90d, moved to /)
+  const response = await request.get(`/api/knives/${knife.id}/maintenance`)
+  const { events } = (await response.json()) as { events: { type: string }[] }
+  expect(events.map(({ type }) => type)).toEqual(['sharpening'])
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('opens a day of the care history with a tap near it', async ({
+    page,
+    request,
+  }) => {
+    const { knife } = await seedKnife(request)
+    // Days next to each other share the same few pixels on a phone.
+    for (const [type, daysAgo] of [
+      ['cleaning', 22],
+      ['sharpening', 21],
+      ['lubrication', 20],
+    ] as const) {
+      const at = new Date()
+      at.setDate(at.getDate() - daysAgo)
+      const response = await request.post(
+        `/api/knives/${knife.id}/maintenance`,
+        { data: { type, occurredAt: at.toISOString() } },
+      )
+      expect(response.ok()).toBe(true)
+    }
+    await page.goto('/maintenance')
+    const history = page.getByRole('region', { name: 'History' })
+    const marks = history.getByRole('button', { name: /^Benchmade Bugout / })
+    await expect(marks).toHaveCount(3)
+    await marks.first().scrollIntoViewIfNeeded()
+    const first = (await marks.first().boundingBox())!
+    await page.touchscreen.tap(first.x - 30, first.y + first.height / 2)
+
+    const day = history.getByRole('group', { name: 'Care of Benchmade Bugout' })
+    await expect(day).toContainText('1 of 3')
+    await expect(day).toContainText('Cleaning')
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await day.getByRole('button', { name: 'Later care' }).tap()
+    await expect(day).toContainText('Sharpening')
+    await day.getByRole('button', { name: 'Later care' }).tap()
+    await expect(day).toContainText('Lubrication')
+
+    // A tap right on a mark opens it in the same place, not in the hover card.
+    await day.getByRole('button', { name: 'Close' }).tap()
+    await marks.last().tap()
+    await expect(day).toContainText('3 of 3')
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await day.getByRole('button', { name: 'Close' }).tap()
+    await expect(day).toHaveCount(0)
+  })
+})

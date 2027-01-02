@@ -44,6 +44,7 @@ const Compare = lazy(() => import('@/app/compare/page'))
 const Settings = lazy(() => import('@/app/settings/page'))
 const Logs = lazy(() => import('@/app/logs/page'))
 const Maintenance = lazy(() => import('@/app/maintenance/page'))
+const CareLog = lazy(() => import('@/app/maintenance/log/page'))
 const InboxPage = lazy(() => import('@/app/inbox/page'))
 const KnifeDetail = lazy(() => import('@/components/knife-detail'))
 const Achievements = lazy(() => import('@/app/insights/achievements/page'))
@@ -76,6 +77,7 @@ function Route() {
   if (pathname === '/settings') return <Settings />
   if (pathname === '/logs') return <Logs />
   if (pathname === '/maintenance') return <Maintenance />
+  if (pathname === '/maintenance/log') return <CareLog />
   if (pathname === '/inbox') return <InboxPage />
   const detail = pathname.match(/^\/collection\/([^/]+)$/)
   if (detail) {

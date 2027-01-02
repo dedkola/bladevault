@@ -1,0 +1,575 @@
+/* The Maintenance page. Its cards and the open day are those of the Carry
+ * page (carry-page.module.css), its tiles those of the knife picker. */
+.root {
+  --care-chosen: color-mix(in srgb, var(--primary) 10%, var(--card));
+  /* Muted text that stays readable on a tinted background. */
+  --care-muted: color-mix(
+    in srgb,
+    var(--foreground) 25%,
+    var(--muted-foreground)
+  );
+}
+
+/* What was done to one knife, in the day and in the window behind it. */
+.caredList {
+  display: grid;
+  margin: 8px -4px 0;
+  padding: 0 4px;
+  list-style: none;
+}
+.cared {
+  --plate-width: 84px;
+  --plate-height: 40px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+}
+.cared + .cared {
+  border-top: 1px solid var(--page-line);
+}
+.caredText {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.caredText p {
+  /* Room for the focus ring of the link, which the clipping would cut. */
+  margin: -3px;
+  padding: 3px;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--page-text);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.caredText a {
+  color: var(--card-foreground);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.caredText a:hover,
+.who a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.caredText > div,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 30px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 3px 7px;
+  border: 1px solid var(--page-line, var(--border));
+  border-radius: min(7px, var(--forge-radius, 7px));
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s;
+}
+.chip svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.chip span {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip:hover {
+  border-color: color-mix(in srgb, var(--foreground) 32%, var(--border));
+  color: var(--foreground);
+}
+.chip[aria-pressed='true'],
+.chip[data-filled] {
+  color: var(--foreground);
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  font-weight: 600;
+}
+.none p + p {
+  color: var(--muted-foreground);
+  font-size: var(--page-text);
+  font-weight: 400;
+}
+.root .none {
+  gap: 6px;
+}
+
+/* The jobs that a tap on a knife logs. */
+.root .pick {
+  gap: 16px;
+  align-content: start;
+}
+.jobs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.jobs button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 2px 8px;
+  border: 1px solid var(--page-line);
+  border-radius: min(9px, var(--forge-radius, 9px));
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: border-color 0.12s;
+}
+.jobs button:hover {
+  border-color: color-mix(in srgb, var(--foreground) 32%, var(--page-line));
+  color: var(--foreground);
+}
+.jobs button[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--care-chosen);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  color: var(--foreground);
+}
+.jobs svg {
+  width: 18px;
+  height: 18px;
+}
+.usual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: var(--page-small);
+}
+.usual button {
+  padding: 3px 0;
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.usual button:hover,
+.usual button[aria-pressed='true'] {
+  color: var(--foreground);
+}
+.usual button[aria-pressed='true'] {
+  text-decoration-color: var(--primary);
+  text-decoration-thickness: 2px;
+}
+.chosen {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.root .tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* A due date may take a second line, and its row keeps one height. */
+.tiles button {
+  display: grid;
+  align-content: start;
+  height: 100%;
+}
+.due {
+  display: block;
+  min-height: 1.35em;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: left;
+}
+.due:not([class*='text-']) {
+  color: var(--care-muted);
+}
+
+/* Knives in care, and the head both lower cards share. */
+.root .list {
+  padding-inline: 0;
+  padding-bottom: 0;
+}
+.listHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 0 var(--care-gutter) 12px;
+}
+.listHead p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--page-small);
+}
+.root {
+  --care-gutter: 14px;
+}
+.empty {
+  margin: 0;
+  padding: 20px var(--care-gutter) 32px;
+  border-top: 1px solid var(--page-line);
+  color: var(--muted-foreground);
+  font-size: var(--page-text);
+  text-align: center;
+}
+.empty a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.table ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.columns {
+  display: none;
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(var(--care-tracks), minmax(0, 1fr));
+  align-items: center;
+  gap: 9px 8px;
+  padding: 11px var(--care-gutter);
+  border-top: 1px solid var(--page-line);
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px var(--care-gutter);
+  border-top: 1px solid var(--page-line);
+  background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
+  font-size: var(--page-small);
+  font-weight: 600;
+}
+.group:has(> button) {
+  padding: 0;
+}
+.group button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 7px var(--care-gutter);
+  cursor: pointer;
+}
+.group i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.group span {
+  color: var(--care-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.group svg {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  transition: transform 0.15s;
+}
+.group button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.who {
+  --plate-width: 84px;
+  --plate-height: 34px;
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.who > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.who a,
+.who small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who a {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.who small {
+  color: var(--muted-foreground);
+  font-size: var(--page-small);
+}
+.job {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.circle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid color-mix(in srgb, var(--foreground) 50%, var(--card));
+  border-radius: 50%;
+  background: var(--card);
+  color: transparent;
+  cursor: pointer;
+  transition: border-color 0.12s;
+}
+.circle svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.circle[data-level='overdue'] {
+  border-color: var(--color-red-500);
+}
+.circle[data-level='due-soon'] {
+  border-color: var(--color-amber-500);
+}
+.circle[data-level='never'] {
+  border-style: dashed;
+}
+.circle:hover {
+  border-color: var(--primary);
+  color: var(--muted-foreground);
+}
+.circle[aria-pressed='true'] {
+  border-color: var(--primary);
+  border-style: solid;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.date,
+.off {
+  display: grid;
+  min-width: 0;
+  padding: 3px 4px;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: left;
+}
+.date {
+  border-radius: min(6px, var(--forge-radius, 6px));
+  font-weight: 550;
+  cursor: pointer;
+}
+.date:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.date small {
+  display: none;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.kind {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+}
+.off,
+.last {
+  color: var(--muted-foreground);
+}
+.last {
+  display: none;
+  min-width: 0;
+  font-size: var(--page-small);
+  line-height: 1.35;
+}
+.last b {
+  display: block;
+  color: var(--card-foreground);
+  font-weight: 550;
+}
+
+/* Inside the small windows, which are not part of the page element. */
+.popover,
+.form {
+  display: grid;
+  gap: 12px;
+}
+.popover {
+  margin-top: 12px;
+}
+.popover label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.popover label :is(input, textarea) {
+  color: var(--foreground);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.popoverLabel {
+  margin: 0 0 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.popoverRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.popoverOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.popoverError {
+  margin: 6px 0 0;
+  color: var(--destructive);
+  font-size: 12px;
+}
+.link {
+  width: fit-content;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.chip:focus-visible,
+.link:focus-visible,
+.root .jobs button:focus-visible,
+.root .usual button:focus-visible,
+.root .circle:focus-visible,
+.root .date:focus-visible,
+.root .group button:focus-visible,
+.root .caredText a:focus-visible,
+.root .who a:focus-visible,
+.root .columns a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.root .group button:focus-visible {
+  outline-offset: -2px;
+}
+
+@container (max-width: 859.98px) {
+  /* What was done comes first where the two stand on top of each other. */
+  .root .pick {
+    order: -1;
+    border-top: 0;
+    border-bottom: 1px solid var(--page-line);
+  }
+}
+@container (max-width: 479.98px) {
+  .row {
+    column-gap: 4px;
+  }
+  .job {
+    gap: 3px;
+  }
+  .date,
+  .off {
+    padding-inline: 2px;
+  }
+  .due {
+    min-height: 2.7em;
+  }
+}
+@container (min-width: 640px) {
+  .root > * {
+    --care-gutter: 22px;
+  }
+  .cared {
+    --plate-width: 132px;
+    --plate-height: 54px;
+    gap: 18px;
+  }
+}
+@container (min-width: 760px) {
+  .columns,
+  .row {
+    display: grid;
+    grid-template-columns:
+      minmax(190px, 1.45fr) repeat(var(--care-tracks), minmax(0, 1fr))
+      minmax(110px, 0.95fr);
+    align-items: center;
+    gap: 14px;
+  }
+  .columns {
+    padding: 8px var(--care-gutter);
+    border-top: 1px solid var(--page-line);
+    color: var(--muted-foreground);
+    font-size: var(--page-small);
+  }
+  .columns b {
+    color: var(--card-foreground);
+    font-weight: 600;
+  }
+  .columns a:hover {
+    color: var(--foreground);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .row {
+    padding-block: 7px;
+  }
+  .who {
+    --plate-width: 92px;
+    --plate-height: 38px;
+    grid-column: auto;
+  }
+  .job {
+    gap: 7px;
+  }
+  .date {
+    font-size: var(--page-text);
+  }
+  .date small,
+  .last {
+    display: block;
+  }
+  /* The column above names it; it stays there for screen readers. */
+  .kind {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Many knives in one day scroll next to the picker instead of stretching it. */
+@container (min-width: 860px) {
+  .caredList {
+    max-height: 460px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}

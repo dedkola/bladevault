@@ -1,0 +1,295 @@
+/* One lane per knife, with a mark for each day it was cared for. */
+.chart {
+  --care-sharpening: color-mix(in srgb, var(--foreground) 78%, #6b6a3a);
+  --care-cleaning: #4f86c6;
+  --care-lubrication: #c79a2b;
+  --care-service: #8a6fb8;
+  --care-other: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+  --care-note: #c2553b;
+  position: relative;
+}
+.legend {
+  --care-sharpening: color-mix(in srgb, var(--foreground) 78%, #6b6a3a);
+  --care-cleaning: #4f86c6;
+  --care-lubrication: #c79a2b;
+  --care-service: #8a6fb8;
+  --care-other: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+  --care-note: #c2553b;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted-foreground);
+  font-size: var(--page-small);
+  list-style: none;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.swatch,
+.mark i {
+  background: var(--care-other);
+}
+.swatch[data-kind='sharpening'],
+.mark i[data-kind='sharpening'] {
+  background: var(--care-sharpening);
+}
+.swatch[data-kind='cleaning'],
+.mark i[data-kind='cleaning'] {
+  background: var(--care-cleaning);
+}
+.swatch[data-kind='lubrication'],
+.mark i[data-kind='lubrication'] {
+  background: var(--care-lubrication);
+}
+.swatch[data-kind='service'],
+.mark i[data-kind='service'] {
+  background: var(--care-service);
+}
+.note,
+.mark[data-noted]::after {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--care-note);
+}
+
+.chart ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 8px var(--care-gutter) 0;
+  border-top: 1px solid var(--page-line);
+}
+.lane > :first-child:not(.track) {
+  grid-column: 1;
+}
+.track {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  height: 44px;
+  touch-action: manipulation;
+}
+.month {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px solid color-mix(in srgb, var(--page-line) 70%, transparent);
+}
+.mark {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  gap: 1px;
+  width: 9px;
+  border-radius: 4px;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+/* A mark is small: this makes it easier to point at. */
+.mark::before {
+  position: absolute;
+  inset: -6px -4px;
+  content: '';
+}
+.mark[data-noted]::after {
+  position: absolute;
+  top: -8px;
+  left: 2px;
+  content: '';
+}
+.mark i {
+  display: block;
+  height: 6px;
+}
+.mark i:first-of-type {
+  border-radius: 3px 3px 0 0;
+}
+.mark i:last-of-type {
+  border-radius: 0 0 3px 3px;
+}
+.mark i:only-of-type {
+  border-radius: 3px;
+}
+.mark[data-picked],
+.mark[aria-describedby] {
+  z-index: 1;
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+.chart .mark:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.ago {
+  color: var(--muted-foreground);
+  font-size: var(--page-small);
+  text-align: right;
+  white-space: nowrap;
+}
+.axis {
+  padding-block: 0;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+.axis .track {
+  grid-row: 1;
+  height: 24px;
+}
+.axis span {
+  position: absolute;
+  top: 4px;
+  white-space: nowrap;
+}
+
+.card {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 1px;
+  padding: 11px 13px;
+  border: 1px solid var(--page-line);
+  border-radius: min(10px, var(--forge-radius, 10px));
+  background: var(--popover);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 18%);
+  color: var(--popover-foreground);
+  font-size: 12px;
+  pointer-events: none;
+}
+.card time {
+  color: var(--muted-foreground);
+}
+.entries {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--page-line);
+  list-style: none;
+}
+.entries li {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr);
+  gap: 8px;
+}
+.entries .swatch {
+  margin-top: 4px;
+}
+.entries b,
+.card > b {
+  font-weight: 600;
+}
+.entries dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+}
+.entries dl div {
+  display: flex;
+  gap: 4px;
+}
+.entries dt {
+  color: var(--muted-foreground);
+}
+.entries dd {
+  margin: 0;
+}
+.entries q {
+  display: block;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+/* The day opened by touch: under its lane, as wide as the lane. */
+.picked {
+  grid-column: 1 / -1;
+  padding-bottom: 14px;
+  font-size: var(--page-text);
+}
+.pickedHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pickedHead p {
+  display: grid;
+  flex: 1;
+  margin: 0;
+  font-weight: 600;
+}
+.pickedHead small {
+  color: var(--muted-foreground);
+  font-size: var(--page-small);
+  font-weight: 400;
+}
+/* Buttons keep the size of the style; the area to tap is 44px for each. */
+.steps {
+  display: grid;
+  flex: none;
+  grid-auto-columns: 44px;
+  grid-auto-flow: column;
+  align-items: center;
+  justify-items: center;
+  height: 44px;
+  margin-right: -9px;
+}
+.steps button {
+  position: relative;
+  touch-action: manipulation;
+}
+.steps button::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  content: '';
+  transform: translate(-50%, -50%);
+}
+/* Kept focusable at the first and last day, so dimmed here. */
+.steps button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px calc(var(--care-gutter) - 10px);
+  border-top: 1px solid var(--page-line);
+}
+.foot > :only-child {
+  margin-left: auto;
+}
+
+@container (min-width: 760px) {
+  .lane {
+    grid-template-columns: 210px minmax(0, 1fr) 64px;
+    gap: 14px;
+    padding-block: 0;
+  }
+  .track {
+    grid-row: 1;
+    grid-column: 2;
+    height: 46px;
+  }
+}
