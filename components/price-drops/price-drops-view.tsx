@@ -1336,6 +1336,8 @@ export function PriceDropsView({
   const [roundSeen, setRoundSeen] = useState<number | null>(null)
   const queue = useQueue(roundSeen !== null, queueVersion)
   const agent = useAgentState(version)
+  // Wait for the supervisor too: its tab would push the list down later.
+  const ready = overview !== null && agent.settled
   const now = useMinuteClock()
   const { timeFormat, showFeedback } = useKnives()
   const hourCycle = getHourCycle(timeFormat)
@@ -1355,7 +1357,8 @@ export function PriceDropsView({
   const [supervisorChoice, setSupervisorChoice] = useState(
     initialSection === 'supervisor',
   )
-  const showSupervisor = supervisorChoice && hasAgentActivity(agent.state)
+  const hasSupervisorLog = hasAgentActivity(agent.state)
+  const showSupervisor = supervisorChoice && hasSupervisorLog
   const [query, setQuery] = useState('')
   const [store, setStore] = useState<string>('all')
   const [sort, setSort] = useState<Sort>(null)
@@ -1502,8 +1505,7 @@ export function PriceDropsView({
   useEffect(() => {
     const target = scrollTarget.current
     const list = listRef.current
-    if (!target || target.knifeId !== selectedKnife || !overview || !list)
-      return
+    if (!target || target.knifeId !== selectedKnife || !ready || !list) return
     const knifeId = target.knifeId
     if (
       !centerKnife(list, knifeId, target.smooth ? scrollBehavior() : 'instant')
@@ -1540,7 +1542,7 @@ export function PriceDropsView({
     }
     return detach
     // A new request scrolls again to a knife that is already open.
-  }, [selectedKnife, overview, scrollRequest])
+  }, [selectedKnife, overview, ready, scrollRequest])
 
   const changeSection = (value: Section) => {
     setSupervisorChoice(false)
@@ -1794,7 +1796,7 @@ export function PriceDropsView({
         </Button>
       </div>
     )
-  if (!overview)
+  if (!overview || !ready)
     return (
       <div data-price-drops className="w-full">
         {header}
@@ -2016,9 +2018,14 @@ export function PriceDropsView({
                   {count ? <span data-price-tab-count>{count}</span> : null}
                 </button>
               ))}
-              {/* Opened from the status line; gone once another tab opens. */}
-              {showSupervisor ? (
-                <button type="button" role="tab" aria-selected data-price-tab>
+              {hasSupervisorLog ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={showSupervisor}
+                  onClick={() => setSupervisorChoice(true)}
+                  data-price-tab
+                >
                   <Bot className="size-3.5" aria-hidden="true" />
                   AI log
                 </button>
@@ -2250,7 +2257,7 @@ export function PriceDropsView({
               <div data-price-select>{selectAll}</div>
             ) : null}
             {showSupervisor ? (
-              <div role="tabpanel" aria-label="Supervisor">
+              <div role="tabpanel" aria-label="AI log">
                 <AgentActivity
                   controls={agent}
                   onSelect={(knifeId) => {

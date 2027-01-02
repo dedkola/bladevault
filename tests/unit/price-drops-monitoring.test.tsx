@@ -72,6 +72,10 @@ let links: Record<
   Array<{ id: number; enabled: boolean; rejected?: boolean }>
 >
 let failSave: boolean
+/** The AI supervisor's state; null when it cannot be read. */
+let agentState: Record<string, unknown> | null
+/** Holds the supervisor's answer back until it resolves. */
+let agentGate: Promise<void> | null
 const saved: Array<[string, unknown]> = []
 
 const isOn = (id: string) =>
@@ -87,6 +91,8 @@ beforeEach(() => {
     mink: [{ id: 2, enabled: true }],
   }
   failSave = false
+  agentState = null
+  agentGate = null
   saved.length = 0
   showFeedback.mockClear()
   window.history.replaceState(null, '', '/price-drops')
@@ -162,6 +168,10 @@ beforeEach(() => {
           },
         })
       }
+      if (input === '/api/prices/agent') {
+        await agentGate
+        if (agentState) return respond(agentState)
+      }
       return respond({}, 501)
     }),
   )
@@ -169,6 +179,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -330,4 +341,75 @@ it('keeps a mode chosen after the Stop when Undo is pressed', async () => {
   await user.click(undo)
   await waitFor(() => expect(undo).not.toBeInTheDocument())
   expect(saved).toEqual([])
+})
+
+const supervisor = (aiConfigured: boolean) => ({
+  mode: 'act',
+  aiConfigured,
+  usage: 'limited',
+  active: aiConfigured,
+  running: false,
+  intervalMinutes: 60,
+  eventGapMinutes: 15,
+  pendingEvents: 0,
+  nextRunAt: null,
+  needsYou: { count: 0, href: null },
+  runs: [],
+  labels: { knives: {}, sources: {} },
+  notes: [],
+})
+
+it('keeps AI log as the last tab, whichever tab is open', async () => {
+  agentState = supervisor(true)
+  const user = userEvent.setup()
+  render(<PriceDropsView initialSection="all" />)
+  const log = await screen.findByRole('tab', { name: 'AI log' })
+  expect(screen.getAllByRole('tab').at(-1)).toBe(log)
+  expect(log).toHaveAttribute('aria-selected', 'false')
+
+  await user.click(log)
+  expect(log).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tabpanel', { name: 'AI log' })).toBeInTheDocument()
+  expect(window.location.search).toContain('section=supervisor')
+
+  await user.click(screen.getByRole('tab', { name: /^All/ }))
+  expect(knifeRow('Raccoon')).toBeInTheDocument()
+  expect(screen.getAllByRole('tab').at(-1)).toBe(log)
+  expect(log).toHaveAttribute('aria-selected', 'false')
+})
+
+it('has no AI log tab without AI connected', async () => {
+  agentState = supervisor(false)
+  render(<PriceDropsView initialSection="all" />)
+  await waitFor(() => expect(knifeRow('Raccoon')).toBeInTheDocument())
+  expect(screen.queryByRole('tab', { name: 'AI log' })).not.toBeInTheDocument()
+})
+
+it('shows the list only with its AI log tab, and scrolls to a linked knife then', async () => {
+  agentState = supervisor(true)
+  let release = () => {}
+  agentGate = new Promise((resolve) => {
+    release = resolve
+  })
+  // jsdom has no scrollBy, and its page has no height to centre in.
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(768)
+  const scrollBy = vi.fn()
+  Object.defineProperty(Element.prototype, 'scrollBy', {
+    configurable: true,
+    value: scrollBy,
+  })
+  render(<PriceDropsView initialKnife="raccoon" />)
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/prices/trends'),
+      expect.anything(),
+    ),
+  )
+  // The prices are there, but the supervisor has not answered yet.
+  expect(screen.queryAllByRole('tab')).toHaveLength(0)
+
+  release()
+  expect(await screen.findByRole('tab', { name: 'AI log' })).toBeInTheDocument()
+  expect(knifeRow('Raccoon')).toBeInTheDocument()
+  await waitFor(() => expect(scrollBy).toHaveBeenCalled())
 })

@@ -61,6 +61,8 @@ async function readJson<T>(response: Response, fallback: string): Promise<T> {
 /** The supervisor's state, refreshed every minute and after changes. */
 export function useAgentState(version: number) {
   const [state, setState] = useState<AgentState | null>(null)
+  /** The first answer came, or failed: the state will not appear late. */
+  const [settled, setSettled] = useState(false)
   const [busy, setBusy] = useState<'run' | 'note' | null>(null)
   const [notice, setNotice] = useState<{
     tone: 'ok' | 'error'
@@ -85,6 +87,7 @@ export function useAgentState(version: number) {
       } catch {
         // The strip stays as it was; the page works without it.
       }
+      if (!controller.signal.aborted) setSettled(true)
     }
     void load()
     return () => controller.abort()
@@ -145,7 +148,7 @@ export function useAgentState(version: number) {
     }
   }
 
-  return { state, busy, notice, run, forgetNote }
+  return { state, settled, busy, notice, run, forgetNote }
 }
 
 type AgentControls = ReturnType<typeof useAgentState>
