@@ -217,7 +217,8 @@ html[data-theme-style='classic'] [data-price-drops] {
   border: 1px solid var(--border);
   border-radius: 999px;
   background: transparent;
-  color: var(--muted-foreground);
+  /* Plain muted text is too faint on the Forge and Titanium light canvas. */
+  color: color-mix(in srgb, var(--muted-foreground) 85%, var(--foreground));
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.4;
@@ -241,7 +242,6 @@ html[data-theme-style='classic'] [data-price-drops] {
 }
 [data-price-tab-count] {
   font-size: 11px;
-  opacity: 0.75;
 }
 [data-price-table] {
   container: price-table / inline-size;
