@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useMemo, useRef } from 'react'
-import { ChevronLeft, ChevronRight, Repeat, X } from 'lucide-react'
+import { Repeat, X } from 'lucide-react'
+import { DayHead } from '@/components/carry/day-head'
 import {
   KnifePicker,
   fullKnifeName,
@@ -18,7 +19,6 @@ import { useKnives } from '@/components/providers/knives-provider'
 import { Button } from '@/components/ui/button'
 import {
   canCarry,
-  carryDayTitle,
   describeCarryRun,
   formatCarryDay,
   joinNames,
@@ -105,37 +105,12 @@ export function CarryDay({
   return (
     <section aria-label="Knives of the day" className={styles.day}>
       <div className={styles.now}>
-        <div className={styles.dayHead}>
-          <h2 ref={titleRef} tabIndex={-1} aria-live="polite">
-            {carryDayTitle(day, today)}
-          </h2>
-          {day !== today && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onSelectDay(today)}
-            >
-              Today
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Previous day"
-            onClick={() => onSelectDay(shiftCarryDay(day, -1))}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Next day"
-            disabled={day === today}
-            onClick={() => onSelectDay(shiftCarryDay(day, 1))}
-          >
-            <ChevronRight aria-hidden="true" />
-          </Button>
-        </div>
+        <DayHead
+          day={day}
+          today={today}
+          titleRef={titleRef}
+          onSelectDay={onSelectDay}
+        />
         {held.length ? (
           <ul aria-label="Carried" className={styles.pocket}>
             {held.map((knife) => (

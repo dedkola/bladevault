@@ -8,7 +8,12 @@ import {
   wishlistOnlyKnives,
 } from '@/lib/ownership'
 import { WISHLIST_REFRESH_EVENT } from '@/lib/wishlist'
-import { AlertCircle, CheckCircle2 } from 'lucide-react'
+import {
+  FeedbackToast,
+  type Feedback,
+  type FeedbackAction,
+  type FeedbackTone,
+} from '@/components/providers/feedback-toast'
 import {
   createContext,
   startTransition,
@@ -121,18 +126,20 @@ type KnivesContextValue = {
   cardFields: CardField[]
   pinnedCardFields: CardField[]
   customFieldDefinitions: CustomField[]
-  showFeedback: (message: string, tone?: FeedbackTone) => void
+  /** An action, such as Undo, keeps the message on screen for longer. */
+  showFeedback: (
+    message: string,
+    tone?: FeedbackTone,
+    action?: FeedbackAction,
+  ) => void
   scheduleVaultBackup: () => void
   cloudBackupJob: CloudBackupJobState
   // Backs up to every connected cloud, or only to `provider`.
   startVaultBackup: (provider?: CloudBackupProviderId) => Promise<void>
 }
 
-type FeedbackTone = 'success' | 'error'
-
 const KnivesContext = createContext<KnivesContextValue | null>(null)
 const AUTO_BACKUP_DEBOUNCE_MS = 30_000
-const FEEDBACK_DURATION_MS = 3200
 const VAULT_CHANGE_CHECK_INTERVAL_MS = 5_000
 
 function toImageUrls(draft: KnifeDraft): string[] {
@@ -161,11 +168,7 @@ export function KnivesProvider({
   const [compareIds, setCompareIds] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [cloudBackupJob, setCloudBackupJob] = useState(IDLE_CLOUD_BACKUP_JOB)
-  const [feedback, setFeedback] = useState<{
-    id: number
-    message: string
-    tone: FeedbackTone
-  } | null>(null)
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [isCloudConnected, setIsCloudConnected] = useState(false)
   const [isDriveAutoBackupEnabled, setIsDriveAutoBackupEnabled] = useState(
     DEFAULT_SETTINGS.driveAutoBackupEnabled,
@@ -420,12 +423,17 @@ export function KnivesProvider({
   }, [])
 
   const showFeedback = useCallback(
-    (message: string, tone: FeedbackTone = 'success') => {
+    (
+      message: string,
+      tone: FeedbackTone = 'success',
+      action?: FeedbackAction,
+    ) => {
       startTransition(() => {
         setFeedback({
           id: Date.now(),
           message,
           tone,
+          action,
         })
       })
     },
@@ -738,20 +746,6 @@ export function KnivesProvider({
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [refreshVault])
-
-  useEffect(() => {
-    if (!feedback) return
-
-    const timeout = window.setTimeout(() => {
-      startTransition(() => {
-        setFeedback((current) => (current?.id === feedback.id ? null : current))
-      })
-    }, FEEDBACK_DURATION_MS)
-
-    return () => {
-      window.clearTimeout(timeout)
-    }
-  }, [feedback])
 
   const addKnife = useCallback(
     async (draft: KnifeDraft): Promise<Knife> => {
@@ -1131,32 +1125,19 @@ export function KnivesProvider({
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 right-4 z-50 flex max-w-sm flex-col gap-3"
+        data-undo-toast={feedback?.action ? '' : undefined}
+        className="pointer-events-none fixed bottom-4 right-4 z-50 flex max-w-[min(24rem,calc(100vw-2rem))] flex-col gap-3"
       >
         {feedback && (
-          <div
-            role={feedback.tone === 'error' ? 'alert' : 'status'}
-            className={
-              feedback.tone === 'error'
-                ? 'flex items-center gap-3 rounded-xl border border-destructive/40 bg-background/95 px-3 py-2.5 text-sm text-destructive shadow-md backdrop-blur'
-                : 'flex items-center gap-3 rounded-xl border border-[var(--bladevault-line)] bg-background/95 px-3 py-2.5 text-sm text-foreground shadow-md backdrop-blur'
+          <FeedbackToast
+            key={feedback.id}
+            feedback={feedback}
+            onClose={() =>
+              setFeedback((current) =>
+                current?.id === feedback.id ? null : current,
+              )
             }
-          >
-            <div
-              className={
-                feedback.tone === 'error'
-                  ? 'flex h-8 w-8 items-center justify-center rounded-lg bg-destructive/10 text-destructive'
-                  : 'flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bladevault-surface-soft)] text-[var(--bladevault-local)] dark:text-[var(--bladevault-gold)]'
-              }
-            >
-              {feedback.tone === 'error' ? (
-                <AlertCircle className="h-4 w-4" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4" />
-              )}
-            </div>
-            <span className="font-medium">{feedback.message}</span>
-          </div>
+          />
         )}
       </div>
     </KnivesContext.Provider>

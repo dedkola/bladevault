@@ -1,22 +1,23 @@
 import type { Metadata } from 'next'
-import { CareDetail } from '@/components/insight-pages/care-detail'
-import { InsightDetailShell } from '@/components/insight-pages/insight-detail-shell'
+import { CarePage } from '@/components/maintenance/care-page'
+import { PageHeader } from '@/components/page-header'
 
 export const metadata: Metadata = {
   title: 'BladeVault | Maintenance',
-  description: 'Care status and maintenance history for your collection.',
+  description: 'Log care for your knives and see what needs it next.',
 }
 
 export default function MaintenancePage() {
   return (
-    <InsightDetailShell
-      eyebrow="Maintenance"
-      title="Care status"
-      description="Knives due for sharpening, cleaning or lubrication, based on your maintenance log."
-      backHref="/collection"
-      backLabel="Back to collection"
+    <div
+      data-page-gutter
+      className="flex w-full flex-1 flex-col p-4 sm:p-6 lg:p-8"
     >
-      <CareDetail />
-    </InsightDetailShell>
+      <PageHeader
+        title="Maintenance"
+        description="What you did today, and what needs care next."
+      />
+      <CarePage />
+    </div>
   )
 }

@@ -13,12 +13,13 @@ import { InsightDetailShell } from '@/components/insight-pages/insight-detail-sh
 import { LibraryDetail } from '@/components/insight-pages/library-detail'
 import { MeasurementDetail } from '@/components/insight-pages/measurement-detail'
 import { RecentDetail } from '@/components/insight-pages/recent-detail'
-import { CareDetail } from '@/components/insight-pages/care-detail'
+import MaintenancePage from '@/app/maintenance/page'
 import { useSearchParams } from './navigation'
 
 export function InsightPage({ slug }: { slug: string }) {
   const tab = useSearchParams().get('tab')
   if (!isInsightSlug(slug)) return <div className="p-8">Insight not found.</div>
+  if (slug === 'care') return <MaintenancePage />
   const titles = {
     library: 'Collection library',
     makers: 'Makers',
@@ -52,7 +53,6 @@ export function InsightPage({ slug }: { slug: string }) {
       {slug === 'completeness' && <CompletenessDetail />}
       {slug === 'activity' && <ActivityDetail />}
       {slug === 'recent' && <RecentDetail />}
-      {slug === 'care' && <CareDetail />}
     </InsightDetailShell>
   )
 }
