@@ -1,4 +1,3 @@
-import Database from 'better-sqlite3'
 import fsSync, { createWriteStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -423,23 +422,15 @@ describe('server-owned cloud restore job', () => {
       'snapshot image',
     )
     expect(getLocalDb().pragma('integrity_check', { simple: true })).toBe('ok')
-    const safetyCopy = (await fs.readdir(vault.dataDir)).find(
-      (entry) =>
-        entry.startsWith('._bladevault-before-restore-') &&
-        entry.endsWith('.bak'),
-    )
-    expect(safetyCopy).toEqual(expect.any(String))
-    const safetyDb = new Database(
-      path.join(vault.dataDir, safetyCopy!, 'bladevault.sqlite'),
-      { readonly: true, fileMustExist: true },
-    )
-    try {
+    // The replaced vault must not stay on disk once the restore is over.
+    const { dataDir } = vault
+    await vi.waitFor(async () =>
       expect(
-        safetyDb.prepare('SELECT brand FROM knives WHERE id = ?').get(knife.id),
-      ).toEqual({ brand: 'Live Brand' })
-    } finally {
-      safetyDb.close()
-    }
+        (await fs.readdir(dataDir)).filter((entry) =>
+          /^\._bladevault-(before-restore|restore-stage)-/.test(entry),
+        ),
+      ).toEqual([]),
+    )
     const persisted = JSON.parse(
       await fs.readFile(
         path.join(getVaultControlDir(), 'last-restore.json'),

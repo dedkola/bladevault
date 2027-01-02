@@ -40,9 +40,11 @@ If Google or Dropbox stops accepting the sign-in, for example after you remove B
 
 Restore also runs on the local server and continues when you switch pages or reload. You can browse the existing collection while BladeVault downloads and validates the backup; editing and automatic backups pause until the restore finishes.
 
-BladeVault waits for active saves, keeps a safety copy, briefly pauses access to install the restored vault, and refreshes open views and images afterward. Local MCP processes participate in the same access protection. Restoring a password-protected vault requires unlocking again with the backed-up password.
+BladeVault waits for active saves, briefly pauses access to install the restored vault, and refreshes open views and images afterward. Local MCP processes participate in the same access protection. Restoring a password-protected vault requires unlocking again with the backed-up password.
 
-Safety copies and interrupted-restore recovery files are kept in private `._bladevault-*` folders inside the data directory and are excluded from app backup archives.
+While the restored vault is being installed, the previous one is moved to a private `._bladevault-*` folder inside the data directory, so an interrupted restore can be rolled back. It is deleted as soon as the restore succeeds: BladeVault keeps no copy of the replaced vault. These folders are excluded from app backup archives. A restore replaces only the database and the `images` folder; other files you keep in the data directory stay where they are.
+
+Earlier versions kept a copy after every restore. BladeVault deletes those copies when it starts, along with temporary files of interrupted backups and restores that are more than a day old. It leaves the copies alone while the current vault has no knives, because one of them may then be your only collection, and it never deletes other files of yours that ended up in a copy. Photos you put into the `images` folder yourself count as part of the vault, so keep your own files outside it.
 
 ## The BladeVault cloud account
 

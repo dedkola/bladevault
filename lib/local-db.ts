@@ -25,6 +25,20 @@ const LEGACY_DATA_DIR = joinProjectPath('data')
 
 export const LOCAL_DB_SCHEMA_VERSION = 23
 
+/**
+ * Everything a vault consists of. The data folder can be any folder the user
+ * picked, so whatever else is in it is theirs: never move or delete it.
+ */
+export const VAULT_ENTRY_NAMES: readonly string[] = [
+  'bladevault.sqlite',
+  'bladevault.sqlite-wal',
+  'bladevault.sqlite-shm',
+  'bladevault.sqlite-journal',
+  'images',
+  // Unsaved screenshot previews, which backups leave out as well.
+  '__webpage_drafts',
+]
+
 function joinRuntimePath(basePath: string, ...segments: string[]): string {
   return path.join(/* turbopackIgnore: true */ basePath, ...segments)
 }
@@ -61,7 +75,8 @@ function hasExistingDb(dataDir: string): boolean {
   return fs.existsSync(joinRuntimePath(dataDir, 'bladevault.sqlite'))
 }
 
-function getExistingDbKnifeCount(dataDir: string): number {
+/** Knives in a vault's database, or 0 if it is missing or unreadable. */
+export function getExistingDbKnifeCount(dataDir: string): number {
   const dbPath = joinRuntimePath(dataDir, 'bladevault.sqlite')
 
   let dbHandle: Database.Database | null = null

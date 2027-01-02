@@ -64,6 +64,15 @@ function readJournal(dataDir: string): LocalRestoreJournal | null {
   }
 }
 
+/**
+ * Looks at the entry itself: a relative link stops resolving once it is moved
+ * into the safety copy. Errors other than a missing entry stop the rollback,
+ * because skipping an entry would leave the vault without it.
+ */
+function entryExists(entryPath: string): boolean {
+  return Boolean(fs.lstatSync(entryPath, { throwIfNoEntry: false }))
+}
+
 export function rollbackLocalRestore(
   dataDir: string,
   journal: LocalRestoreJournal,
@@ -73,7 +82,7 @@ export function rollbackLocalRestore(
   for (const name of journal.newEntries) {
     const staged = path.join(journal.stagingDir, name)
     const installed = path.join(dataDir, name)
-    if (!fs.existsSync(staged) && fs.existsSync(installed)) {
+    if (!entryExists(staged) && entryExists(installed)) {
       // Move back instead of deleting, making rollback restartable: a later
       // recovery sees the staged entry and never removes the restored original.
       fs.renameSync(installed, staged)
@@ -81,11 +90,24 @@ export function rollbackLocalRestore(
   }
   for (const name of journal.oldEntries) {
     const previous = path.join(journal.safetyBackupDir, name)
-    if (fs.existsSync(previous)) {
+    if (entryExists(previous)) {
       fs.rmSync(path.join(dataDir, name), { recursive: true, force: true })
       fs.renameSync(previous, path.join(dataDir, name))
     }
   }
+}
+
+/**
+ * Removes the journal of a restore that finished but could not delete it.
+ * Returns false while a journal still describes an unfinished replacement,
+ * whose safety copy must stay. Call only when no restore holds the vault.
+ */
+export function clearCommittedRestoreJournal(dataDir: string): boolean {
+  const journal = readJournal(dataDir)
+  if (!journal) return true
+  if (journal.state !== 'committed') return false
+  fs.rmSync(getLocalRestoreJournalPath(dataDir), { force: true })
+  return true
 }
 
 function journalOwnerIsAlive(dataDir: string, journal: LocalRestoreJournal) {

@@ -30,7 +30,7 @@ Keep the archive intact for restoration. A printed or PDF collection report is u
 
 3. Wait while BladeVault validates it. If validation fails, read the message and select a valid, compatible backup.
 4. Review the confirmation: it shows the backup's creation time and the number of knives and images. Cancel if this is not the backup you intended to restore.
-5. Confirm the replacement and wait for the success message. BladeVault keeps a safety copy of the current data before installing the restored vault.
+5. Confirm the replacement and wait for the success message. The restore permanently replaces the current collection and photos, and BladeVault keeps no copy of them. To be able to go back, [download a full backup](#download-a-local-zip) first.
 6. Open **Collection**, check the expected records, and open a knife to confirm that its images and details are available.
 
 BladeVault validates the archive before asking you to confirm, then checks and extracts it again during restoration. An ordinary ZIP of loose files is not a substitute for a BladeVault backup archive. A backup created with an incompatible newer database schema must be restored with a compatible BladeVault version.
@@ -66,9 +66,9 @@ Saved comparisons are included in full-vault backups, but changing a comparison 
 
 1. Open **Settings → Backup & Restore** and connect the Google account that holds the backup.
 2. Under **Restore from Google Drive**, click **Restore**.
-3. Confirm that you want to replace the local vault with the backup from Google Drive.
+3. Confirm that you want to replace the local vault with the backup from Google Drive. The current collection and photos are replaced permanently, so [download a full backup](#download-a-local-zip) first if you may need them again.
 4. Keep the desktop app or server running and check the restore status. You can browse the current collection during the download and validation, while editing and automatic backups are paused.
-5. Wait for restoration to finish. BladeVault keeps a safety copy, installs the restored vault, and refreshes open views and images.
+5. Wait for restoration to finish. BladeVault installs the restored vault and refreshes open views and images.
 6. Check the expected collection and open a saved knife. If App lock is enabled in the backup, unlock with its password.
 
 The restore continues if you switch pages or reload the browser. Access pauses briefly while BladeVault applies the restored data. See [Cloud backup](../reference/cloud-backup.md) for background operation and recovery details.
@@ -82,5 +82,5 @@ To change the data folder on the same desktop installation instead, see [Change 
 ## Related
 
 - [Your data](../reference/data.md) — default folders, local storage controls, App lock, and filesystem backups.
-- [Cloud backup](../reference/cloud-backup.md) — Google Drive, background jobs, and safety copies.
+- [Cloud backup](../reference/cloud-backup.md) — Google Drive, background jobs, and restore recovery.
 - [Docker and Podman](../installation/docker.md) — keep container data in a persistent host folder.
