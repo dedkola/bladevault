@@ -1,0 +1,30 @@
+/* A row's knife, standing upright. It takes the height the row has anyway; only
+   a row without a price chart can be lower than this minimum. */
+.photo {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 60px;
+  min-height: 140px;
+  max-height: 300px;
+  margin-block: -8px;
+}
+/* A thin rim and a soft shadow keep a light blade visible on a light row. */
+.cutout img {
+  object-fit: contain;
+  filter: drop-shadow(0 0 0.6px rgb(0 0 0 / 45%))
+    drop-shadow(0 1px 2px rgb(0 0 0 / 22%));
+}
+:global(html.dark) .cutout img {
+  filter: drop-shadow(0 0 0.8px rgb(255 255 255 / 60%));
+}
+/* A photo that kept its background. */
+.scene {
+  min-height: 144px;
+  max-height: 148px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.scene img {
+  object-fit: cover;
+}

@@ -100,6 +100,33 @@ describe('findPhotoCutout', () => {
     expect(found.beside[60 * SIZE + 60]).toBe(0)
   })
 
+  it('takes the knife and not a longer sheath with its chain', () => {
+    const pixels = draw(
+      photo({ length: 90, thickness: 12 }),
+      [6, 80, 104, 38],
+      [40, 42, 45],
+    )
+    const found = findPhotoCutout(pixels, SIZE, SIZE)!
+    expect(Math.abs(found.box.width - 91)).toBeLessThan(4)
+    expect(Math.abs(found.box.height - 13)).toBeLessThan(4)
+    expect(found.beside[100 * SIZE + 60]).toBe(1)
+    expect(found.beside[60 * SIZE + 60]).toBe(0)
+  })
+
+  it('takes the longest of the slender objects beside a sheath', () => {
+    const pixels = draw(
+      photo({ length: 96, thickness: 12 }),
+      [6, 80, 104, 38],
+      [40, 42, 45],
+    )
+    // A pen above the knife, which is found before it.
+    draw(pixels, [16, 20, 88, 12], [40, 42, 45])
+    const found = findPhotoCutout(pixels, SIZE, SIZE)!
+    expect(Math.abs(found.box.width - 97)).toBeLessThan(4)
+    expect(found.beside[26 * SIZE + 60]).toBe(1)
+    expect(found.beside[60 * SIZE + 60]).toBe(0)
+  })
+
   it('does not take a longer, thin line for the knife', () => {
     const pixels = draw(
       photo({ length: 70, thickness: 14 }),

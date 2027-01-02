@@ -15,6 +15,7 @@ import {
   SquareArrowOutUpRight,
 } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
+import { UprightKnifePhoto } from '@/components/upright-knife-photo'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -1024,11 +1025,13 @@ function KnifeRow({
         onClick={(event) => event.stopPropagation()}
         onCheckedChange={onToggleChecked}
       />
-      <KnifeThumb
-        knife={source.knife}
-        className="h-11 w-[60px] rounded-[10px]"
-        photoStage
-      />
+      <UprightKnifePhoto image={source.knife.image}>
+        <KnifeThumb
+          knife={source.knife}
+          className="h-11 w-[60px] rounded-[10px]"
+          photoStage
+        />
+      </UprightKnifePhoto>
       <div data-price-info>
         <div data-price-title-line>
           <button

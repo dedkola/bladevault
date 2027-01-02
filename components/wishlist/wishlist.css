@@ -740,6 +740,13 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
   align-items: center;
   gap: 12px;
 }
+[data-wishlist-lead]:has([data-upright-photo]) {
+  align-self: stretch;
+}
+/* This photo can be lower than its row; the checkbox stays beside it. */
+[data-wishlist-lead]:has([data-upright-photo='scene']) {
+  align-self: start;
+}
 [data-wishlist] [data-wishlist-tick] {
   width: 18px;
   height: 18px;
@@ -777,9 +784,7 @@ html[data-theme-mode='dark'] [data-wishlist-store-dot] {
 [data-wishlist-row]:first-child {
   border-top: 0;
 }
-[data-wishlist-group='out']
-  [data-wishlist-row]
-  > :is([data-wishlist-thumb], [data-wishlist-row-price]) {
+[data-wishlist-group='out'] [data-wishlist-row] > [data-wishlist-row-price] {
   opacity: 0.65;
 }
 [data-wishlist-row-price] {
@@ -935,6 +940,16 @@ html[data-theme-variant='atrium']:has([data-wishlist-order-bar])
       var(--wl-price, 150px);
     row-gap: 10px;
   }
+  /* The knife stands beside all lines of its row. */
+  [data-wishlist-row]
+    > :is([data-upright-photo], :has(> [data-upright-photo])) {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+  }
+  /* It starts level with the name when the row is higher than the knife. */
+  [data-wishlist] [data-upright-photo] img {
+    object-position: top;
+  }
   [data-wishlist-row-info] {
     grid-column: 2 / 4;
   }
@@ -968,6 +983,10 @@ html[data-theme-variant='atrium']:has([data-wishlist-order-bar])
   [data-wishlist-row] {
     grid-template-columns: var(--wl-lead, 60px) minmax(0, 1fr) auto;
   }
+  [data-wishlist-row]
+    > :is([data-upright-photo], :has(> [data-upright-photo])) {
+    grid-row-end: span 3;
+  }
   [data-wishlist-row-info] {
     grid-column: 2;
   }
@@ -994,8 +1013,16 @@ html[data-theme-variant='atrium']:has([data-wishlist-order-bar])
     grid-template-columns: 52px minmax(0, 1fr);
     align-items: start;
   }
+  [data-wishlist-row]
+    > :is([data-upright-photo], :has(> [data-upright-photo])) {
+    grid-row-end: span 4;
+  }
+  [data-wishlist] [data-upright-photo] {
+    width: 52px;
+  }
   [data-wishlist-lead] {
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     justify-items: center;
     gap: 14px;
   }

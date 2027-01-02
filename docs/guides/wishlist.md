@@ -77,6 +77,7 @@ BladeVault doesn't know shipping or tax, so the total leaves them out. Choose **
 
 Each row shows:
 
+- The knife, cut out of its first photo and standing tip up at the full height of the row. A photo with a dark, plain background is turned together with that background. When the photo doesn't show clearly how the knife lies, such as a busy scene, the row shows the small photo as it is.
 - The knife's name (opens its **Market** tab), a chart button that opens it on **Price Drops**, and the store count, such as **3 of 6 stores**, which lists every store and what [Other stores](price-drops.md#find-knives-at-other-stores-with-ai) found there.
 - Badges: **On sale −20%**, **+5% above regular**, **90-day low** (the price is at its lowest in-stock price of the last 90 days), a recent drop such as **↓ 12% 2 d**, **Back in stock**, or **Out of stock**.
 - The variant: model number, steel, handle, and blade coating, so similar knives are easy to tell apart.

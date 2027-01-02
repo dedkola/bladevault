@@ -4,7 +4,8 @@ import { useCallback, useState, useSyncExternalStore } from 'react'
 import { ImageIcon } from 'lucide-react'
 import Image from '@/components/vault-image'
 import { getImageUrl, type Knife } from '@/lib/data'
-import { findPhotoCutout } from '@/lib/photo-cutout'
+import { readPhoto } from '@/lib/photo-canvas'
+import { clearBackground, findPhotoCutout } from '@/lib/photo-cutout'
 import { hashString } from '@/lib/spotlight'
 import styles from './knife-plate.module.css'
 
@@ -105,30 +106,14 @@ function drawShadow(
 }
 
 function cutPhoto(photo: HTMLImageElement, workSize: number): Cutout {
-  const scale = Math.min(
-    1,
-    workSize / Math.max(photo.naturalWidth, photo.naturalHeight),
-  )
-  const width = Math.round(photo.naturalWidth * scale)
-  const height = Math.round(photo.naturalHeight * scale)
-  const work = document.createElement('canvas')
-  work.width = width
-  work.height = height
-  const context = work.getContext('2d', { willReadFrequently: true })
-  if (!context || !width || !height) return null
-  context.fillStyle = '#fff'
-  context.fillRect(0, 0, width, height)
-  context.drawImage(photo, 0, 0, width, height)
   try {
-    const image = context.getImageData(0, 0, width, height)
-    const found = findPhotoCutout(image.data, width, height)
+    const read = readPhoto(photo, workSize)
+    if (!read) return null
+    const { canvas: work, context, image } = read
+    const found = findPhotoCutout(image.data, image.width, image.height)
     if (!found) return null
     // A pure white background leaves the shadow drawn below it (multiply).
-    for (let index = 0; index < image.data.length; index += 4)
-      for (let channel = 0; channel < 3; channel += 1)
-        image.data[index + channel] = found.beside[index / 4]
-          ? 255
-          : (image.data[index + channel] * 255) / found.background[channel]
+    clearBackground(image.data, found)
     context.putImageData(image, 0, 0)
 
     const { angle, box, color } = found
